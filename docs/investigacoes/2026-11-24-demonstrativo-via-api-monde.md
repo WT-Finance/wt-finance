@@ -191,6 +191,29 @@ Monde. Esta investigação gerou ~200 desses registros (23 e 24/11).
 
 ---
 
+## 6a. Rodada de 02/12 — exportação lida na mesma hora (fecha o item 1 do §6)
+
+Exportação do Monde às 16:09 (sha256 `47b346fe…`, leitor conferido contra os subtotais do próprio arquivo ao
+centavo); API lida das 16:10 às 16:42, **regras congeladas** (mesmos scripts, só as fontes trocadas).
+
+| | Antes (oráculo de 19/11) | Agora (mesma hora) |
+|---|---|---|
+| Bloco da venda, 4 meses | 46/48 | **47/48** — Comissão de setembro (−6.999,00) **fechou**: era edição posterior |
+| Categorias, setembro (contas relidas agora) | 79/84 | **82/83** — Taxa do Cartão, Aluguel e Licenças **fecharam**: eram edição posterior |
+| Categorias, março (contas de 23/11) | 91/94 | 92/94 — Tarifa de Remessa fechou; Taxa do Cartão **inverteu de lado** (−469,28): edição depois da coleta de 23/11 |
+| Categorias, nov/2025 (contas de 24/11) | 91/92 | 91/92 — igual |
+
+**Resíduos que sobram, todos pequenos:**
+
+| Resíduo | Valor | Causa |
+|---|---:|---|
+| Desconto, jun/2026 | −1,58 | desconhecida (aparece igual nas duas rodadas) |
+| Acréscimos Cobrados em fatura de cliente de débito, set/2026 | 1.112,23 | **regra**: o Monde não conta essa combinação em setembro mas conta em março — critério não achado |
+| Diferença Apuração de Baixas C | 0,01 (mar) / 23,05 (nov) | desconhecida; a conta é a própria "diferença de apuração" do Monde |
+
+Conclusão: os resíduos "sem causa" de 24/11 eram, na maior parte, **edição feita no Monde entre a exportação e a
+leitura** — a remontagem acompanha o Monde vivo. Sobram ~R$ 1,1 mil em uma regra de borda e centavos.
+
 ## 7. Não verificado
 
 - Bloco de categorias em jun/2026; qualquer mês de 2024; um mês de dezembro (fechamento de ano).
