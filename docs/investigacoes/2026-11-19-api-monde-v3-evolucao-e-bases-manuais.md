@@ -208,6 +208,16 @@ e-mail, telefone, celular; cidade em `address.city{id}` → UF e país em `/citi
 **17/17 com campo.** Paridade de conteúdo **não medida**. Custo: a base tem 66.052 pessoas → ~1.320 páginas,
 ~29 min a 1,3 s, **sem filtro incremental** (pedido 5c da pauta segue aberto).
 
+### 4.6a Lançamentos por Centro de Custo (base da v6.5.1) — adendo de 02/12
+
+`/bills/{id}.apportionments.per_cost_center` (`cost_center{id}`, `percentage`, `amount`) + `/cost_centers`.
+Contra a base carregada em 09/11, nos 5.157 títulos liquidados presentes nos dois lados (amostra de nov/2025, mar e
+set/2026): **centros iguais em 5.157/5.157** (20 sem centro nos dois lados — lista vazia na API, grupo sem nome na
+base) e **% igual em todos**. O valor difere em 81 por **granularidade**: a base guarda o valor de cada movimentação
+(parcela/pagamento parcial) e a API o rateio do valor total da conta. Na base, valor = % × valor da movimentação em
+20.792/20.845 linhas (53 com diferença > 1 centavo, provável arredondamento de rateio em vários centros — não
+conferido). Remontagem: % da API × movimentações (`/account_movements`, já provadas ao centavo no §4.2). **Sim.**
+
 ### 4.7 Demonstrativo de Resultado (competência) — não substituível hoje
 
 > **Superado em 24/11** — com as permissões liberadas em 23/11, o Demonstrativo foi remontado pela API: ver
