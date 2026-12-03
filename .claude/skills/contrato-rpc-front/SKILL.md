@@ -262,6 +262,20 @@ igualdade); e um bloco condicionado a `status !== 'aberta'` renderizava *"Aprova
    `src/lib/solicitacoes/ciclo-de-vida.test.ts` (e o precedente `paridade-sql.test.ts`, v5.6.0).
 5. Se o valor novo viaja para fora (API, e-mail), **um caso por variante**: o template que
    trata dado ausente como string vazia falha em silêncio, e o gate passa verde.
+6. **O schema Zod de LEITURA também é ponto de decisão — e o pior deles.** Um `z.enum([...])`
+   literal em `schemas-rpc.ts` é mais uma cópia da lista fechada: com o valor novo, o
+   `parseRpc` recusa o payload INTEIRO e a tela cai por uma linha. Não acontece no gate nem no
+   deploy, só quando a 1ª linha real com o valor aparece. **Custou na v6.6.0 → v6.6.1:** a
+   paridade de processos comparava 4 cópias (2 CHECKs, o array da RPC, a constante TS), a
+   quinta estava no schema do painel, e `/admin/ingestao` caiu no instante do 1º tick do
+   processo novo (a linha `em_curso` já basta). Derivar o enum da constante não basta: um
+   **rollback de deploy**, com o banco já tendo o valor novo, derruba a tela de novo.
+   Receita: se o front só **rotula** o valor, o schema é `z.string()` e o rótulo cai no valor
+   cru (`rotuloX(v) ?? v`). Quem garante a validade é o CHECK do banco, e o `Record<Enum, T>` dos
+   rótulos segue exigindo rótulo no `tsc`. `z.enum` fechado só quando o front **decide**
+   comportamento pelo valor, e aí deriva de constante em módulo PURO (`schemas-rpc.ts` vai para
+   o bundle client), com um `safeParse` de cada valor no teste. Varrer com
+   `grep -rn "z.enum(\['<valor-antigo>'"`.
 
 ## 5. Duas RPCs vizinhas na mesma tela precisam CONCORDAR — vira caso de contrato
 

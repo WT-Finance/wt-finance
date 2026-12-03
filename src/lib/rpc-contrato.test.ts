@@ -2191,7 +2191,12 @@ describe.skipIf(!ON || !DB_URL)('contrato RPC — ingestao_painel ↔ ingestaoPa
     // hoje. `retencao_ultima` fica `null` até a primeira rodada REAL — o shape dela só é provado
     // contra dado vivo depois da ativação (M9); até lá vale o teste unitário do schema.
     expect(typeof p.retencao_cron_ativo).toBe('boolean')
-    expect(p.expectativas.length, 'as 9 expectativas semeadas pela 0280').toBe(9)
+    // 9 semeadas pela 0280 + 2 pela 0311 (v6.6.0: os processos de Vendas pela API). O número ficou em 9 até a
+    // v6.6.1 — vermelho desde a aplicação da 0311, pego no fechamento do patch.
+    expect(p.expectativas.length, 'as 9 expectativas da 0280 + 2 da 0311').toBe(11)
+    for (const alvo of ['monde-vendas-produto', 'monde-vendas-conferencia']) {
+      expect(p.expectativas.some(e => e.tipo === 'processo' && e.alvo === alvo), `expectativa de ${alvo} (0311)`).toBe(true)
+    }
     // 0281: toda carga feita pela rota tem autor (sessão OU chave) — `quem` nulo numa carga real
     // é o join quebrado, não "ninguém".
     for (const carga of p.cargas) expect(carga.quem, `carga ${carga.carga_id} sem quem`).toBeTruthy()

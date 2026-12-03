@@ -535,7 +535,13 @@ const ingestaoCargaSchema = z.object({
 
 const ingestaoExecucaoSchema = z.object({
   id:           z.string(),
-  processo:     z.enum(['monde-incremental', 'monde-reconciliacao', 'cdi-mensal', 'ingestao-vigia']),
+  // TEXTO, de propósito (v6.6.1). Até a v6.6.0 era um `z.enum` literal com 4 processos, e a 1ª execução de
+  // `monde-vendas-produto` em produção recusou o painel INTEIRO. Derivar o enum de PROCESSOS_AGENDADOS fecharia
+  // só esse caso: um rollback de deploy, com o banco já tendo linhas de um processo mais novo que o código, derruba
+  // a tela de novo, e esta é a tela que se abre quando algo deu errado. O front só ROTULA o processo (não decide
+  // nada por ele), então valor desconhecido degrada para o nome cru em `rotuloProcesso`. A validade do valor é do
+  // banco (CHECK `ingestao_execucao_processo_valido`), e a lista TS ↔ CHECK é conferida em `bases-paridade.test.ts`.
+  processo:     z.string(),
   status:       z.enum(['em_curso', 'ok', 'pulado', 'erro']),
   iniciado_em:  z.string(),
   concluido_em: z.string().nullable(),
