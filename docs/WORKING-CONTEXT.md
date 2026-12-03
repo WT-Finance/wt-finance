@@ -42,17 +42,19 @@ APLICADA** (03/12, aditiva) · **0311** (destrutiva, só CHECKs do vigia) **APLI
   do teto de 100 páginas da descoberta): `monde-vendas-produto` (minutos 7/22/37/52) e `monde-vendas-conferencia`
   (16:30 UTC = 13:30 BRT; a 1ª conferência agendada é 04/12). A contagem de ~4 semanas de paridade começa aqui.
 - ✅ **1º tick em produção — 03/12 14:52:02, `ok`, 31,7 s:** descoberta completa (19 vendas alteradas, 1 página,
-  checkpoint 13:38 → 14:52:02), 16 dias marcados, 14 faixas / **21 páginas** / 662 linhas relidas, zero erro, zero
+  checkpoint 13:38 → 14:52:02), 16 dias marcados, 14 faixas / **20 páginas do relatório** / 662 linhas relidas
+  (o `carga.paginas` = 21 do resultado inclui a página da descoberta), zero erro, zero
   pendência, lock liberado; execução registrada no vigia (a 0311 em ação).
 - Expectativas do vigia (criadas inativas pela 0311): `monde-vendas-produto` **LIGADA** em 03/12 14:55 (60 min, após
   o 1º tick). Falta `monde-vendas-conferencia` — ligar depois da 1ª conferência (04/12 13:30 BRT):
   `SELECT public.ingestao_expectativa_definir('monde-vendas-conferencia', true);`.
 - 🟡 **Medir as exportações reais no Histórico do Monde** (1 por página do relatório): a estimativa de 80–90/dia
   supunha cada dia alterado lido UMA vez por dia; com 4 ticks/h, um dia editado o dia inteiro (hoje, por exemplo) é
-  relido a cada tick — o 1º tick sozinho fez 21. Conferir em 04/12:
-  `SELECT sum((resultado->'carga'->>'paginas')::int) FROM ingestao.execucao WHERE processo = 'monde-vendas-produto'
-  AND iniciado_em >= '2026-12-04 00:00-03' AND iniciado_em < '2026-12-05 00:00-03';` — se incomodar, a cadência é
-  decisão do Yan (o cron é `7,22,37,52 * * * *`).
+  relido a cada tick — o 1º tick sozinho fez 20 (o 2º, 3; o 3º, 0). Conferir em 04/12. O `carga.paginas` SOMA as
+  páginas da descoberta (`/sales`, que não conta no Histórico) com as do relatório; por isso a conta subtrai:
+  `SELECT sum((resultado->'carga'->>'paginas')::int - (resultado->'carga'->'descoberta'->>'paginas')::int) FROM
+  ingestao.execucao WHERE processo = 'monde-vendas-produto' AND iniciado_em >= '2026-12-04 00:00-03' AND
+  iniciado_em < '2026-12-05 00:00-03';` — se incomodar, a cadência é decisão do Yan (o cron é `7,22,37,52 * * * *`).
 - 🔴 **Yan:** credencial do Monde só-leitura (se ainda não trocou); ciência das exportações no Histórico do Monde;
   upload de Vendas da RPA parado desde 01/12 (alarme aberto). Lista completa no §9 do out-briefing.
 - 🔴 **Yan, limpeza na raiz** (depois de mergear o PR de docs deste pós-merge): `git pull --ff-only`;
