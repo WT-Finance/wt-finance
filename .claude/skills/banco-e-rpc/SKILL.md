@@ -436,6 +436,16 @@ SQL divergindo. E "não consegui medir" é `null` com aviso, **nunca** lista vaz
 `revisor` na v6.1.0 (`operacoes_antes` de `promover_carga_operacao`); o `somaPorAno` das cinco bases
 ainda lê fora — backlog.
 
+### Alarme de ESTADO disparado da máquina local engole o alarme de produção (v6.6.0)
+
+Não há banco de staging: a rota local fala com `ingestao.alarme` de PRODUÇÃO. Um caminho que abre incidente de
+estado (chave fixa — ex.: `vendas_api_divergencia`, modo `vendas-conferencia`) rodado local abre o incidente
+real, manda o e-mail pelo `.env.local` (modo teste → `EMAIL_TESTE_DESTINO`) e o marca **notificado**. Quando a
+produção apurar a mesma condição, `abrirIncidente` devolve `novo:false` e **ninguém de verdade é avisado**; sem
+destino de teste, o incidente fica pendente e o vigia de produção é que reenvia. Para medir localmente, chame a
+RPC de apuração direto (ela só grava o próprio log) e decida o alarme olhando o resultado — nunca pelo modo da
+rota que alarma.
+
 ### Kill switch é emergência, não mais compatibilidade
 
 `app.config.auth_enforcement` + `admin_set_enforcement` permanecem como alavanca de

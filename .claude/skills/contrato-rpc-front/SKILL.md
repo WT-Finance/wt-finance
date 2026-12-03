@@ -22,6 +22,13 @@ npx supabase gen types typescript --linked > src/types/database.ts
 npx tsc --noEmit
 ```
 
+⚠️ **Versão do CLI × formato (v6.6.0).** O arquivo commitado está no formato do CLI **3.x** (função sem
+parâmetro = `Args: never`). O CLI **fixado** do projeto (`supabase@2.122.1`, o do gate) emite
+`Args: Record<PropertyKey, never>` e reescreveria dezenas de entradas sem relação com a versão; em 03/12 o
+`npx supabase` sem versão (3.5.0) saiu com erro. Se a regeneração inteira trouxer diff de FORMATO, não
+commite o arquivo todo: gere num arquivo temporário e insira só as entradas das RPCs novas/alteradas
+(texto do gerador, convertendo `Record<PropertyKey, never>` → `never`), e registre no out-briefing.
+
 **Isso mudou na v5.10.0 (ADR-0173, Decisão 1).** Até então o arquivo era tratado como "congelado
 desde ~v4.29", e cada RPC nova ganhava um *helper de tipagem frouxa*. A convenção morreu porque a
 premissa era falsa: o arquivo não era um `gen types` velho, era **manuscrito** — e cobria cerca de

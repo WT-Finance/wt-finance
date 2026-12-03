@@ -6,6 +6,53 @@ A partir de v4.4.0 este projeto adota [Versionamento Semântico](https://semver.
 
 ---
 
+## [6.6.0] — 2026-12-03
+
+MINOR · **Fonte API — etapa 1: Vendas pela API do Monde**, em paralelo ao upload "Vendas por produto". Briefing
+`docs/briefings/briefing-v6-6-0-fonte-api-vendas.md`; out-briefing
+`docs/briefings/WT_Finance_Out_Briefing_v6-6-0_Fonte_API_Vendas.md`. Migration **0310** (aditiva, APLICADA em 03/12);
+patch **0311** (destrutiva, só CHECKs do vigia — Yan em TTY). ADR-0186. Nenhuma tela troca de fonte.
+
+### Adicionado
+
+- **Base paralela de Vendas** (`monde.vendas_produto_linha` + pendência/leitura/alteração/conferência, view
+  `monde.vendas_produto_para_fato` com o predicado da view do upload), alimentada por `/reports/sales_by_products`
+  com filtros explícitos de status. Releitura por **faixas de dias contíguos** marcadas pela descoberta
+  `updated_since` (medido: 166 vendas alteradas/dia tocam 79 dias em 19 meses — por mês seriam ~475
+  exportações/dia); releitura mensal completa como rede. Substituição atômica por intervalo (≤ 32 dias, chave
+  desconhecida recusada, trava advisory própria). Modo `vendas-produto` na rota do espelho, sob o mesmo lock.
+- **Conferência diária venda a venda** (`monde_vp_conferir`, modo `vendas-conferencia`): Σ Valor Total e Σ
+  Receitas por número de venda, ao centavo, venda de um lado só também diverge, janela até a exportação do upload
+  e sem dias pendentes. Divergência de venda possivelmente editada depois da exportação (`alterada_ate ≥
+  exportação − 5 min`, limite superior do instante da edição) é "em trânsito"; o resto abre o alarme de estado
+  `vendas_api_divergencia` pelo canal do vigia, que só se resolve com comparação completa.
+- 7 RPCs `monde_vp_*` (service_role), 2 pg_cron **inativos** (`monde-vendas-produto` a cada 15 min,
+  `monde-vendas-conferencia` 13:30 BRT) com liga/desliga por `monde_vp_cron_definir`.
+- Cliente v3: `listarAlteradasDesde` e `relatorioVendasPorProduto`. `visas` no transform do espelho (rótulo
+  "Visto"; 0 vendas com visto hoje, `VERSAO_TRANSFORM` mantida).
+
+### Alterado
+
+- **Incremental do espelho por `updated_since`** (`varrerAlteradas`): lista as vendas alteradas desde o
+  checkpoint − 5 min e invalida cada uma (entra na fila mesmo com cabeçalho igual — edição só de produto/pagamento
+  passava despercebida até a revisita de 12 h). Checkpoint só avança com a listagem completa e sem linha
+  inválida (o aviso cita até 10 linhas recusadas). Reconciliação, cura e tripwire inalterados.
+- Rota `/api/monde/ingest`: modo desconhecido → 400 (antes caía no incremental).
+
+### Banco
+
+- 0310 aplicada por `db:migrate -- --aditiva` (backup-gate VERDE, 95/95, restore-test 3/3); ensaio em transação
+  revertida antes. Baseline (`ultima_migration` 0310) e `database.ts` (7 RPCs) atualizados.
+- 0311 em `supabase/patches/`: alarga os CHECKs de processo do vigia e cria as 2 expectativas inativas.
+
+### Paridade (M6)
+
+- Carga inicial completa em 03/12 (51.044 linhas / 31.039 vendas, 2023→hoje, zero erro). Conferência contra o
+  upload de 01/12 09:41: 30.847 × 30.857 vendas, **30.664 iguais ao centavo, 211 em trânsito, 0 reais**; as 211
+  estão todas na lista de vendas alteradas no Monde depois da exportação. 2023 inteiro bate ao centavo.
+
+---
+
 ## [6.5.3] — 2026-11-26
 
 PATCH (decisão do Yan; pelo critério usual seria MINOR: tela nova + migration) · **Solicitações: data limite,
