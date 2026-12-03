@@ -13,7 +13,7 @@
 
 ---
 
-## Em voo — v6.6.0 "Fonte API, etapa 1: Vendas pela API do Monde" (branch `feat/v6-6-0-fonte-api-vendas`, aguardando merge)
+## Em voo — v6.6.0 "Fonte API, etapa 1: Vendas pela API do Monde" (PR #318, branch `feat/v6-6-0-fonte-api-vendas`, aguardando merge)
 
 Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-0_Fonte_API_Vendas.md` · ADR-0186. Migration **0310
 APLICADA** (03/12, aditiva) · patch **0311** (destrutiva, só CHECKs do vigia) **NÃO aplicado**, em `supabase/patches/`

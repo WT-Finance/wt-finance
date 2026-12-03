@@ -1,6 +1,6 @@
 # Out-briefing — v6.6.0 · Fonte API, etapa 1: Vendas pela API do Monde
 
-**MINOR** · Branch `feat/v6-6-0-fonte-api-vendas` · Base `fda75220` (merge do #313, roteiro da série) · Briefing
+**MINOR** · **PR #318** (draft) · Branch `feat/v6-6-0-fonte-api-vendas` · Base `fda75220` (merge do #313, roteiro da série) · Briefing
 `docs/briefings/briefing-v6-6-0-fonte-api-vendas.md` · Migration **0310** (aditiva, **APLICADA em 03/12 13:02**) ·
 Patch **0311** (destrutiva, `supabase/patches/`, **NÃO aplicado** — Yan em TTY) · ADR-**0186** · Banco na **0310**,
 livre **0312** (a 0311 está reservada pelo patch); ADR livre **0187**.
@@ -22,7 +22,7 @@ abertura foi "valide o plano/briefing com o advisor e siga de forma autônoma".
 | M2–M4 | `c747637f` | 0310 (5 tabelas, view, 7 RPCs, 2 crons inativos) + patch 0311 + ADR-0186; cliente (`listarAlteradasDesde`, `relatorioVendasPorProduto`); transform do relatório (raw por allowlist, setor pelo classificador do upload); carga por faixas de dias; conferência + alarme de estado `vendas_api_divergencia` (template, reenvio do vigia, rótulos) |
 | M5 + rota | `fe0c28ba` | Incremental do espelho por `updated_since` (`varrerAlteradas`); `visas`; modos `vendas-produto` e `vendas-conferencia` na rota (mesmo lock do espelho; modo desconhecido → 400); 0310 aplicada; baseline e `database.ts` |
 | Revisão | `16b4a83b` | Achados MÉDIOS do `revisor` (§6) |
-| M6 / fechamento | (este commit) | Carga inicial real + paridade (§4), gates, CHANGELOGs, bump 6.6.0, este out-briefing, WORKING-CONTEXT |
+| M6 / fechamento | `69d30f08`, `6fd143af` | Carga inicial real + paridade (§4), gates, CHANGELOGs, bump 6.6.0, este out-briefing, WORKING-CONTEXT |
 
 **Como funciona, em uma linha por peça** (o detalhe é o ADR-0186):
 - **Descoberta:** `/sales?updated_since=<checkpoint − 5 min>&status=opened,closed,canceled`, instante gravado ANTES
