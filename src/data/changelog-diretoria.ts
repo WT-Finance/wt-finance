@@ -35,6 +35,19 @@ export interface ChangelogEntrada {
 
 export const CHANGELOG_DIRETORIA: ChangelogEntrada[] = [
   {
+    versao: '6.6.1',
+    data: '2026-12-03T15:06', // horário real de autoria; reconciliar ao merge no /pos-merge
+    itens: [
+      {
+        tipo: 'correcao',
+        texto:
+          'A tela Log de Ingestão voltou a abrir. Ela parou na tarde de 03/12, quando a leitura de Vendas direto do ' +
+          'Monde começou a rodar e a tela não reconhecia o nome desse processo novo. A leitura e os avisos ' +
+          'automáticos seguiram funcionando o tempo todo; só a tela ficou fora.',
+      },
+    ],
+  },
+  {
     versao: '6.6.0',
     data: '2026-12-03T14:42', // horário real do merge (PR #318), reconciliado no /pos-merge
     itens: [

@@ -4,7 +4,7 @@ import Badge, { type BadgeVariant } from '@/components/ui/badge'
 import ScrollAutoHide from '@/components/shared/scroll-auto-hide'
 import { CARD_TABELA_TH } from '@/components/shared/card-tabela'
 import { fmtDataHoraSP } from '@/lib/fmt'
-import { ROTULO_PROCESSO, ROTULO_STATUS_EXECUCAO, type IngestaoExecucao } from './tipos'
+import { rotuloProcesso, ROTULO_STATUS_EXECUCAO, type IngestaoExecucao } from './tipos'
 
 // Execuções recentes dos processos agendados (anexo v6.0.0/M6 §7): "execução mostra processo,
 // status (ok/pulado/erro) e duração. 'pulado' não pode parecer falha — é um processo saudável
@@ -51,7 +51,7 @@ export function ExecucoesTabela({ execucoes }: { execucoes: IngestaoExecucao[] }
             <tbody>
               {execucoes.map(e => (
                 <tr key={e.id} className="border-b border-zinc-50 last:border-0">
-                  <td className="px-3 py-2 text-zinc-700">{ROTULO_PROCESSO[e.processo] ?? e.processo}</td>
+                  <td className="px-3 py-2 text-zinc-700">{rotuloProcesso(e.processo)}</td>
                   <td className="px-3 py-2">
                     <Badge variant={VARIANTE_STATUS[e.status]}>{ROTULO_STATUS_EXECUCAO[e.status] ?? e.status}</Badge>
                   </td>

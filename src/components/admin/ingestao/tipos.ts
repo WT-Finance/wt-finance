@@ -6,6 +6,7 @@ export type {
   IngestaoPainel, IngestaoCarga, IngestaoExecucao, IngestaoAlarme, IngestaoExpectativa,
 } from '@/lib/schemas-rpc'
 import type { TipoAlarmeIngestao } from '@/lib/email/template'
+import type { ProcessoAgendado } from '@/lib/ingestao/processos'
 
 /** `ingestao.alarme.tipo` NÃO tem CHECK fechado no banco (migration 0280 — cresce sem
  *  migration destrutiva). A fonte da verdade dos tipos é `TipoAlarmeIngestao` (template do
@@ -27,8 +28,9 @@ export function rotuloAlarme(tipo: string): string {
   return (ROTULO_ALARME as Record<string, string>)[tipo] ?? tipo
 }
 
-/** `ingestao.execucao.processo` — CHECK fechado no banco (novo processo = nova migration). */
-export const ROTULO_PROCESSO: Record<string, string> = {
+/** `ingestao.execucao.processo` — CHECK fechado no banco (novo processo = nova migration). Chaveado pela fonte
+ *  única (`@/lib/ingestao/processos`, v6.6.1): processo novo sem rótulo reprova no `tsc`. */
+export const ROTULO_PROCESSO: Record<ProcessoAgendado, string> = {
   'monde-incremental':     'Sincronização incremental (Monde)',
   'monde-reconciliacao':   'Reconciliação diária (Monde)',
   'cdi-mensal':            'Ingestão mensal do CDI',
@@ -38,7 +40,7 @@ export const ROTULO_PROCESSO: Record<string, string> = {
 }
 
 export function rotuloProcesso(processo: string): string {
-  return ROTULO_PROCESSO[processo] ?? processo
+  return (ROTULO_PROCESSO as Record<string, string>)[processo] ?? processo
 }
 
 export const ROTULO_STATUS_CARGA: Record<string, string> = {

@@ -6,6 +6,34 @@ A partir de v4.4.0 este projeto adota [Versionamento Semântico](https://semver.
 
 ---
 
+## [6.6.1] — 2026-12-03
+
+PATCH · **Log de Ingestão volta a abrir.** Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-1_Painel_Ingestao.md`.
+Sem migration, sem ADR.
+
+### Corrigido
+- `/admin/ingestao` mostrava "Não foi possível carregar o painel de ingestão" desde a 1ª execução de
+  `monde-vendas-produto` em produção (03/12 14:52). O schema Zod do painel (`schemas-rpc.ts`) tinha uma cópia literal
+  da lista de processos com só os 4 anteriores à v6.6.0, e o `parseRpc` recusava o painel inteiro por uma linha. O
+  vigia, a carga e a conferência não leem o painel e seguiram funcionando.
+
+### Alterado
+- O `processo` da execução no schema do painel passa a ser **texto**, e o rótulo cai no nome cru quando o processo é
+  desconhecido. O front só rotula esse campo, e um rollback de deploy com o banco à frente do código derrubaria a
+  tela de novo mesmo com o enum derivado. Quem garante a validade é o CHECK do banco.
+- `PROCESSOS_AGENDADOS` vai para o módulo puro `src/lib/ingestao/processos.ts`, a fonte única do lado TS.
+  `execucao.ts` o reexporta, `ROTULO_PROCESSO` passa a ser `Record<ProcessoAgendado, string>` (processo novo sem
+  rótulo reprova no `tsc`) e a tabela de execuções usa `rotuloProcesso()`.
+- `bases-paridade.test.ts` ganha um caso: o painel aceita execução de cada processo e também de um desconhecido, e
+  todo processo conhecido tem rótulo amigável. Era a quinta cópia da lista, que o bloco de paridade da v6.6.0 não via.
+- Skill `contrato-rpc-front` §4c, item 6: o schema Zod de LEITURA é ponto de decisão.
+- `rpc-contrato.test.ts` (`ingestao_painel`): espera 11 expectativas (9 da 0280 + 2 da 0311) e confere as 2 novas.
+  Estava vermelho desde a aplicação da 0311.
+- Baseline do schema regenerado: os crons `monde-vendas-produto` e `monde-vendas-conferencia` foram ligados em
+  03/12 14:44.
+
+---
+
 ## [6.6.0] — 2026-12-03
 
 MINOR · **Fonte API — etapa 1: Vendas pela API do Monde**, em paralelo ao upload "Vendas por produto". Briefing

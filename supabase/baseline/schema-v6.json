@@ -50,14 +50,14 @@
       "username": "postgres"
     },
     "monde-vendas-conferencia": {
-      "active": false,
+      "active": true,
       "database": "postgres",
       "hash_comando": "a56d4b0d7d9277cf4c542e4da957601566bc66507eeb862af02baf08546b7027",
       "schedule": "30 16 * * *",
       "username": "postgres"
     },
     "monde-vendas-produto": {
-      "active": false,
+      "active": true,
       "database": "postgres",
       "hash_comando": "00eac72d572c7fd2a63e499db9b1922f19fc0f59dbf1cb758410e3aa822ade75",
       "schedule": "7,22,37,52 * * * *",

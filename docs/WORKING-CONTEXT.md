@@ -13,6 +13,19 @@
 
 ---
 
+## Em voo — v6.6.1 "Log de Ingestão volta a abrir" (branch `fix/v6-6-1-painel-ingestao`, empilhada sobre o #319)
+
+Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-1_Painel_Ingestao.md`. Sem migration, sem ADR.
+
+- `/admin/ingestao` caiu às 14:52 de 03/12, com a 1ª execução de `monde-vendas-produto`: o schema Zod do painel tinha
+  uma cópia literal da lista de processos com só os 4 antigos e recusava o painel inteiro. Só a tela foi afetada; o
+  vigia, a carga e os alarmes não leem o painel. Correção: `processo` vira texto com rótulo de fallback, e a fonte
+  única fica em `src/lib/ingestao/processos.ts`. Verificado com o payload REAL de produção.
+- 🔴 **Yan:** mergear o #319 e o PR deste patch, em qualquer ordem. Depois do deploy, recarregar `/admin/ingestao`.
+  No pós-merge, reconciliar a data da entrada 6.6.1 do CHANGELOG_DIRETORIA.
+
+---
+
 ## Em produção — v6.6.0 "Fonte API, etapa 1: Vendas pela API do Monde" (PR #318, mergeado 03/12 às 14:42)
 
 Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-0_Fonte_API_Vendas.md` · ADR-0186. Migration **0310

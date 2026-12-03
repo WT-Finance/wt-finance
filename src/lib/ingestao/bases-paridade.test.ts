@@ -1,12 +1,10 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { BASES_INGESTAO, BASES_COM_ESCOPO_DE_CHAVE, BASES_MULTIARQUIVO } from './bases'
-import { PROCESSOS_AGENDADOS } from './execucao'
-
-// `execucao.ts` é `server-only` — neutralizado no vitest (molde de execucao.test.ts). Só a constante é
-// lida; o cliente admin não é chamado (lê env só quando invocado).
-vi.mock('server-only', () => ({}))
+import { PROCESSOS_AGENDADOS } from './processos'
+import { ingestaoPainelSchema } from '@/lib/schemas-rpc'
+import { rotuloProcesso } from '@/components/admin/ingestao/tipos'
 
 // As bases do contrato vivem em VÁRIOS lugares: `bases.ts` (rota, UI, escopo), o CHECK de
 // `app.api_chave.escopo_bases` na migration 0274, o CHECK `ingestao_carga_base_valida` de
@@ -212,8 +210,12 @@ describe('paridade — bases do contrato de ingestão: bases.ts ↔ ingestao.pro
 // decisão declarada (sem expectativa de vigia por ora).
 // O mesmo CHECK repete os PROCESSOS de `ingestao.execucao` — e uma divergência ali deixaria o
 // vigia esperando um processo que não consegue gravar execução (ou o contrário). A lista de processos
-// mora em QUATRO lugares (os dois CHECKs, o array de `ingestao_execucao_abrir` e `PROCESSOS_AGENDADOS`
-// em execucao.ts, que tipa quem chama a RPC) — os quatro são comparados aqui.
+// mora em TRÊS lugares no banco (os dois CHECKs e o array de `ingestao_execucao_abrir`) e em UM no
+// TypeScript (`PROCESSOS_AGENDADOS`, módulo puro `./processos`) — os quatro são comparados aqui. Na v6.6.0
+// havia uma QUINTA cópia, literal, no schema Zod do painel, que este bloco não via: ficou com 4 processos e
+// a 1ª execução de `monde-vendas-produto` em produção derrubou a tela /admin/ingestao inteira. Desde a
+// v6.6.1 o schema não guarda lista nenhuma (texto + rótulo com fallback). O último caso abaixo prende essa
+// tolerância: nenhum processo, conhecido ou não, pode recusar o painel.
 describe('paridade — bases e processos da ingestão: 0311 (expectativa, execução, ingestao_execucao_abrir)', () => {
   function listaDoRamo(ramo: 'processo' | 'base'): string[] {
     const m = SQL_VIGIA.match(
@@ -253,5 +255,21 @@ describe('paridade — bases e processos da ingestão: 0311 (expectativa, execu�
     const m = corpo.match(/p_processo\s*=\s*ANY\s*\(\s*ARRAY\[([\s\S]*?)\]::text\[\]\s*\)/)
     expect(m, `lista ARRAY[…] de ingestao_execucao_abrir não encontrada (${arquivo})`).not.toBeNull()
     expect([...m![1].matchAll(/'([a-z-]+)'/g)].map(x => x[1])).toEqual([...PROCESSOS_AGENDADOS])
+  })
+  it('o painel (ingestao_painel → /admin/ingestao) aceita execução de CADA processo e também de um desconhecido (rollback de deploy) — o rótulo degrada para o nome cru', () => {
+    const painel = (processo: string) => ({
+      cargas: [], alarmes_abertos: [], alarmes_recentes: [], expectativas: [],
+      vigia_ultima_verificacao: null, vigia_cron_ativo: true,
+      execucoes: [{
+        id: '00000000-0000-0000-0000-000000000000', processo, status: 'ok',
+        iniciado_em: '2026-12-03T17:52:02Z', concluido_em: '2026-12-03T17:52:33Z', duracao_ms: 31658, erro: null,
+      }],
+    })
+    for (const p of PROCESSOS_AGENDADOS) {
+      expect(ingestaoPainelSchema.safeParse(painel(p)).success, `painel recusou execução de '${p}'`).toBe(true)
+      expect(rotuloProcesso(p), `processo '${p}' sem rótulo amigável`).not.toBe(p)
+    }
+    expect(ingestaoPainelSchema.safeParse(painel('processo-do-futuro')).success).toBe(true)
+    expect(rotuloProcesso('processo-do-futuro')).toBe('processo-do-futuro')
   })
 })

@@ -20,17 +20,11 @@ import type { Json } from '@/types/database'
 // objeto (nunca destacado numa variável) preserva o `this` por construção — é a atribuição
 // solta que perde o `this` (lição v5.3.5), não a ausência do cast.
 
-/**
- * Os processos do CHECK `ingestao_execucao_processo_valido` (migration 0280: os quatro primeiros). Os dois
- * últimos (v6.6.0, Vendas pela API) só são aceitos DEPOIS da migration 0311, que alarga o CHECK e a lista
- * interna de `ingestao_execucao_abrir`; antes dela `abrirExecucao` devolve `null` (RPC recusa com
- * `PROCESSO_INVALIDO`, vira `console.error`) e a carga segue sem registro de execução.
- */
-export const PROCESSOS_AGENDADOS = [
-  'monde-incremental', 'monde-reconciliacao', 'cdi-mensal', 'ingestao-vigia',
-  'monde-vendas-produto', 'monde-vendas-conferencia',
-] as const
-export type ProcessoAgendado = (typeof PROCESSOS_AGENDADOS)[number]
+// Os processos do CHECK `ingestao_execucao_processo_valido` (0280 → 0311) moram em `./processos` — módulo puro,
+// porque o schema Zod do painel (lado client) também deriva deles (v6.6.1). Reexportados aqui para quem já
+// importava desta camada.
+import type { ProcessoAgendado } from './processos'
+export { PROCESSOS_AGENDADOS, type ProcessoAgendado } from './processos'
 
 export type StatusExecucao = 'ok' | 'pulado' | 'erro'
 
