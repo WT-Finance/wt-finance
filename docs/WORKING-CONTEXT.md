@@ -9,11 +9,11 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-03 (fechamento da v6.6.0 — aguardando merge).
+Última atualização: 2026-12-03 (pós-merge da v6.6.0 — PR #318 mergeado às 14:42; crons ligados às 14:44).
 
 ---
 
-## Em voo — v6.6.0 "Fonte API, etapa 1: Vendas pela API do Monde" (PR #318, branch `feat/v6-6-0-fonte-api-vendas`, aguardando merge)
+## Em produção — v6.6.0 "Fonte API, etapa 1: Vendas pela API do Monde" (PR #318, mergeado 03/12 às 14:42)
 
 Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-0_Fonte_API_Vendas.md` · ADR-0186. Migration **0310
 APLICADA** (03/12, aditiva) · **0311** (destrutiva, só CHECKs do vigia) **APLICADA** pelo Yan em TTY (03/12, entre
@@ -25,12 +25,27 @@ APLICADA** (03/12, aditiva) · **0311** (destrutiva, só CHECKs do vigia) **APLI
   medida em 03/12: 30.664 vendas iguais ao centavo, 211 em trânsito (todas editadas no Monde após a exportação),
   0 reais.** Contagem regressiva de ~4 semanas de paridade antes de trocar telas começa quando o cron ligar. Nenhuma tela
   troca de fonte. Incremental do espelho passa a usar `updated_since`.
-- Os 2 crons novos (`monde-vendas-produto`, `monde-vendas-conferencia`) estão **desligados**. Ordem: (0311 ✅ aplicada) →
-  merge → `SELECT public.monde_vp_cron_definir(true);` **em até ~2 semanas** desta carga (a descoberta tem teto de 100
-  páginas a partir do checkpoint de 03/12; passou disso, recuar `vp_updated_since` — comando no §9 do out-briefing)
-  → ligar as 2 expectativas do vigia após a 1ª execução.
-- 🔴 **Yan:** credencial do Monde só-leitura; ciência das exportações no Histórico do Monde; upload de Vendas da RPA
-  parado desde 01/12 (alarme aberto). Lista completa no §9 do out-briefing.
+- ✅ **Crons LIGADOS em 03/12 às 14:44** (`monde_vp_cron_definir(true)`, ~1 h depois do checkpoint de 13:38 — longe
+  do teto de 100 páginas da descoberta): `monde-vendas-produto` (minutos 7/22/37/52) e `monde-vendas-conferencia`
+  (16:30 UTC = 13:30 BRT; a 1ª conferência agendada é 04/12). A contagem de ~4 semanas de paridade começa aqui.
+- ✅ **1º tick em produção — 03/12 14:52:02, `ok`, 31,7 s:** descoberta completa (19 vendas alteradas, 1 página,
+  checkpoint 13:38 → 14:52:02), 16 dias marcados, 14 faixas / **21 páginas** / 662 linhas relidas, zero erro, zero
+  pendência, lock liberado; execução registrada no vigia (a 0311 em ação).
+- Expectativas do vigia (criadas inativas pela 0311): `monde-vendas-produto` **LIGADA** em 03/12 14:55 (60 min, após
+  o 1º tick). Falta `monde-vendas-conferencia` — ligar depois da 1ª conferência (04/12 13:30 BRT):
+  `SELECT public.ingestao_expectativa_definir('monde-vendas-conferencia', true);`.
+- 🟡 **Medir as exportações reais no Histórico do Monde** (1 por página do relatório): a estimativa de 80–90/dia
+  supunha cada dia alterado lido UMA vez por dia; com 4 ticks/h, um dia editado o dia inteiro (hoje, por exemplo) é
+  relido a cada tick — o 1º tick sozinho fez 21. Conferir em 04/12:
+  `SELECT sum((resultado->'carga'->>'paginas')::int) FROM ingestao.execucao WHERE processo = 'monde-vendas-produto'
+  AND iniciado_em >= '2026-12-04 00:00-03' AND iniciado_em < '2026-12-05 00:00-03';` — se incomodar, a cadência é
+  decisão do Yan (o cron é `7,22,37,52 * * * *`).
+- 🔴 **Yan:** credencial do Monde só-leitura (se ainda não trocou); ciência das exportações no Histórico do Monde;
+  upload de Vendas da RPA parado desde 01/12 (alarme aberto). Lista completa no §9 do out-briefing.
+- 🔴 **Yan, limpeza na raiz** (depois de mergear o PR de docs deste pós-merge): `git pull --ff-only`;
+  `git worktree unlock` + `git worktree remove --force` da worktree `feat-v6-6-0-fonte-api-vendas`; apagar as
+  branches `feat/v6-6-0-fonte-api-vendas` e `docs/pos-merge-v6-6-0`. As 17 fixtures git-ignored da worktree têm cópia
+  idêntica (sha256 conferido em 03/12) em `~/projects/arquivo-worktrees-janus/`.
 - Série seguinte: v6.6.1 (espelho de contas + avaliar webhooks), ~4 semanas de paridade antes de trocar telas.
 
 ---
@@ -487,10 +502,10 @@ patches de segurança encadeados: v5.9.7 (`next`), v5.10.1 (`vitest`/`esbuild`) 
 
 | | |
 |---|---|
-| Produção | **v6.5.3** (PR #316, mergeado 26/11 às 16:42); v6.6.0 aguardando merge |
+| Produção | **v6.6.0** (PR #318, mergeado 03/12 às 14:42; deploy `dpl_J5uX…` READY do merge `dff62763`) |
 | Última migration aplicada | **0311** (v6.6.0 — vigia aceita os 2 processos de Vendas da API, destrutiva, aplicada pelo Yan em TTY, 03/12) · 0310 (base de Vendas pela API, aditiva, 03/12) · próxima livre: **0312** |
 | Último ADR | **0186** (v6.6.0 — Vendas pela API do Monde em paralelo) · próximo livre: **0187** |
-| Suíte | **2.963 verdes + 6 skipped**, 162 arquivos (fechamento da v6.6.0, 03/12); vermelhos esperados: 2 oráculos de ingestão sem fixture (`demonstrativo-cru`, B-38; `contas-receber-cru-24`). Contratos do `rpc-contrato` dão 57014 se a suíte rodar junto com carga pesada no banco |
+| Suíte | **2.964 verdes + 6 skipped**, 162 arquivos (v6.6.0 com a 0311, 03/12); vermelhos esperados: 2 oráculos de ingestão sem fixture (`demonstrativo-cru`, B-38; `contas-receber-cru-24`). Contratos do `rpc-contrato` dão 57014 se a suíte rodar junto com carga pesada no banco |
 
 A v5 está encerrada: auditada, triada e limpa. O que ficou para a v6 está em `docs/backlog-v6.md` (30 itens); como o sistema funciona, em `docs/estado-do-projeto.md`.
 
