@@ -170,6 +170,9 @@ export async function varrerAlteradas(
 
   // Tudo em memória até a listagem TERMINAR: orçamento ou teto no meio não registram nem invalidam nada.
   const linhas = new Map<string, Record<string, unknown>>()
+  // Identificação das linhas recusadas (até 10), para o operador achar a venda no Monde: sem isso o checkpoint
+  // fica parado e o log só diz "N inválidas".
+  const recusadas: string[] = []
   try {
     let cursor: string | null = null
     for (;;) {
@@ -178,7 +181,12 @@ export async function varrerAlteradas(
       for (const c of pagina.data) {
         const l = linhaDeCabecalho(c)
         if (l) linhas.set(String(l.sale_id), l)
-        else r.invalidos++
+        else {
+          r.invalidos++
+          if (recusadas.length < 10) {
+            recusadas.push(`id=${c.id ?? '?'} nº=${c.sale_number ?? '?'} data=${c.sale_date ?? '?'} criada=${c.created_at ?? '?'}`)
+          }
+        }
       }
       if (!pagina.pagination.has_next_page) break
       if (r.paginas >= teto) {
@@ -219,7 +227,10 @@ export async function varrerAlteradas(
     r.checkpoint = inicio.dataHora
     r.chegou_no_corte = true
   } else {
-    opts.onLog?.(`ATENÇÃO: ${r.invalidos} linha(s) da lista de alteradas sem id/data — checkpoint NÃO avançou`)
+    opts.onLog?.(
+      `ATENÇÃO: ${r.invalidos} linha(s) da lista de alteradas sem id/número/data/criação — checkpoint NÃO avançou ` +
+      `(a janela é refeita a cada tick até a linha ser corrigida no Monde): ${recusadas.join('; ')}`,
+    )
   }
   opts.onLog?.(
     `varredura por alteração: ${r.paginas} pág. · ${r.alteradas} venda(s) desde ${desde} · ${r.novos} novas, ${r.pendentes} p/ ler` +

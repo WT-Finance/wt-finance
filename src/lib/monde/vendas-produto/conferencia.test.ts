@@ -86,6 +86,13 @@ describe('decidirAlarmeConferencia — decisão pura', () => {
   it('reais > 0 com dias pendentes ⇒ abre mesmo assim (divergência real é real)', () => {
     expect(decidirAlarmeConferencia(lerResultadoConferencia({ ...COM_REAIS, dias_pendentes: 2 })).acao).toBe('abrir')
   })
+  it('dias_pendentes ausente ou malformado ⇒ ilegível (nunca vira 0 e resolve)', () => {
+    const semCampo: Record<string, unknown> = { ...OK }
+    delete semCampo.dias_pendentes
+    expect(lerResultadoConferencia(semCampo)).toBeNull()
+    expect(lerResultadoConferencia({ ...OK, dias_pendentes: 'x' })).toBeNull()
+    expect(decidirAlarmeConferencia(lerResultadoConferencia(semCampo))).toEqual({ acao: 'nada', motivo: 'resultado_ilegivel' })
+  })
   it('sem upload ⇒ não alarma nem resolve', () => {
     expect(decidirAlarmeConferencia(lerResultadoConferencia({ sem_upload: true }))).toEqual({ acao: 'nada', motivo: 'sem_upload' })
   })

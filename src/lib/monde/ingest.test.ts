@@ -154,9 +154,12 @@ describe('varrerAlteradas — incremental por updated_since (v6.6.0)', () => {
   it('linha sem id: registra as válidas mas NÃO avança o checkpoint', async () => {
     const { db, ordem } = base()
     const cliente = clienteCom(async () => pagina([cab(1, '2026-10-01T09:00:00'), cab(2, '2026-10-01T09:00:00', { id: null })], null))
-    const r = await varrerAlteradas(db, cliente, { agora: AGORA })
+    const logs: string[] = []
+    const r = await varrerAlteradas(db, cliente, { agora: AGORA, onLog: (m) => logs.push(m) })
     expect(r).toMatchObject({ invalidos: 1, alteradas: 1, chegou_no_corte: false, checkpoint: null })
     expect(ordem()).not.toContain('monde_ingest_control_set')
+    // o aviso identifica a linha recusada (o operador precisa achar a venda no Monde)
+    expect(logs.find((m) => m.startsWith('ATENÇÃO'))).toMatch(/id=\? nº=2 /)
   })
 
   it('sincronizar com porAlteracao: venda de cabeçalho igual entra na fila (invalidada) e o varrerCabecalhos não é usado', async () => {

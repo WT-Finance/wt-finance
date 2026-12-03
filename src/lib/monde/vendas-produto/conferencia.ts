@@ -16,7 +16,7 @@ import { enviarAlarmeIngestao } from '@/lib/email/alarme-ingestao'
 //   sem upload / retorno ilegível → NÃO abre e NÃO resolve (não se sabe nada).
 // Por isso NÃO usa `dispararAlarmeDeEvento`, que resolve o incidente logo depois de notificar.
 
-/** `ingestao.alarme.tipo` — o literal é o da delegação (kebab, destoa dos demais, que são snake_case). */
+/** `ingestao.alarme.tipo` — snake_case, como os demais tipos de alarme de ingestão. */
 export const TIPO_ALARME_DIVERGENCIA = 'vendas_api_divergencia' as const
 /** Chave ESTÁVEL do incidente: há uma única condição "base da API diverge do upload". */
 export const CHAVE_ALARME_DIVERGENCIA = 'vendas-api'
@@ -76,14 +76,17 @@ export function lerResultadoConferencia(data: unknown): ResultadoConferencia | n
   const vendasUpload = inteiro(o.vendas_upload)
   const vendasApi = inteiro(o.vendas_api)
   const iguais = inteiro(o.iguais)
-  if (reais === null || emTransito === null || vendasUpload === null || vendasApi === null || iguais === null) return null
+  // `dias_pendentes` ilegível NÃO vira 0: zero é o que autoriza resolver o alarme (comparação completa).
+  const diasPendentes = inteiro(o.dias_pendentes)
+  if (reais === null || emTransito === null || vendasUpload === null || vendasApi === null || iguais === null
+    || diasPendentes === null) return null
   const janela = objeto(o.janela)
   return {
     sem_upload: false,
     janela_de: dataOuNulo(janela?.de ?? janela?.inicio),
     janela_ate: dataOuNulo(janela?.ate ?? janela?.fim),
     vendas_upload: vendasUpload, vendas_api: vendasApi, iguais, reais, em_transito: emTransito,
-    dias_pendentes: inteiro(o.dias_pendentes) ?? 0,
+    dias_pendentes: diasPendentes,
     amostra: Array.isArray(o.amostra) ? o.amostra : [],
   }
 }

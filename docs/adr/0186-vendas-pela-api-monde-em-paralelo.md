@@ -82,6 +82,10 @@ no Monde depois da exportação** (`updated_since=2026-12-01T09:36` as devolve).
   largura da janela; na 1ª execução, 7 dias de edições virariam alarme falso. Trocado antes da aplicação.)
 - Sem a 0311 (destrutiva, humano em TTY) o vigia não registra execução nem expectativa dos dois processos — a carga e a conferência rodam igual. O
   alarme de divergência não depende dela (`ingestao.alarme.tipo` é aberto).
+- **Linha malformada na listagem de alteradas trava o checkpoint até alguém agir.** Venda sem id, número ou data não pode ser enfileirada; avançar
+  o checkpoint perderia a alteração. Na base nova, a descoberta aborta com id/número/data no erro; no espelho (`varrerAlteradas`) as válidas são
+  registradas, o checkpoint fica parado e o log cita até 10 linhas recusadas. Nos dois casos a janela é refeita a cada tick até a venda ser
+  corrigida no Monde: é ação de operador, não se cura sozinha (o atraso aparece no marcador `ultimo_incremental` e no alarme de atraso de /metas).
 - `monde.vendas_produto_alteracao` e os logs (`..._leitura`, `..._conferencia`) crescem sem retenção (a primeira tem uma linha por venda alterada já vista; as
   outras, até ~100 leituras e uma conferência por dia) — decidir retenção junto das demais bases da série.
 - A conferência só vale para o recorte que o upload cobre e a API já carregou (`vp_cobertura_inicio`); dias pendentes ficam fora e são contados, e a

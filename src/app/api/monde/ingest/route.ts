@@ -22,9 +22,10 @@
 //
 // ── v6.2.0: POR QUE A FORMA MUDOU ──────────────────────────────────────────────────────────
 // A `monde-data` (TTARS) foi desligada em 02/10/2026. A v3 não filtra por data, ordena por CRIAÇÃO, não
-// tem "alterado desde" nem `total`, e aceita 1 chamada a cada 1,3 s. Ver o topo de `ingest.ts`. A rede
-// AUTO-CURATIVA da v5.4.4 continua: a reconciliação é a varredura FUNDA + a cura; a venda lançada com
-// atraso entra pelo incremental, porque aparece no topo da lista (é recém-criada).
+// tem `total`, e aceita 1 chamada a cada 1,3 s. Ver o topo de `ingest.ts`. A rede AUTO-CURATIVA da
+// v5.4.4 continua: a reconciliação é a varredura FUNDA + a cura.
+// v6.6.0: o `updated_since` (que a v3 ganhou depois da v6.2.0; estudo de 19/11) substituiu a varredura por criação NO
+// INCREMENTAL — a venda editada entra pela listagem de alteradas, mesmo antiga; a reconciliação não mudou.
 export const runtime = 'nodejs'
 export const maxDuration = 300
 
