@@ -4,7 +4,10 @@ import { describe, it, expect, vi } from 'vitest'
 // design — mock vazio, mesmo padrão dos testes de email/asaas.
 vi.mock('server-only', () => ({}))
 
-import { varrerCabecalhos, drenarFila, bloqueioDaApuracao, linhaDeCabecalho, corteDoDia, type MondeDb, type ResultadoVarredura } from './ingest'
+import {
+  varrerCabecalhos, varrerAlteradas, sincronizar, CONTROLE_ALTERADAS, drenarFila, bloqueioDaApuracao, linhaDeCabecalho, corteDoDia,
+  type MondeDb, type ResultadoVarredura,
+} from './ingest'
 import { OrcamentoEsgotado, ErroMonde, ErroTransitorio, type ClienteMonde } from './client'
 import { CacheNomes } from './nomes'
 
@@ -94,6 +97,85 @@ describe('varrerCabecalhos — corte por CRIAÇÃO (a lista da v3 vem desc por c
     } as unknown as ClienteMonde
     const r = await varrerCabecalhos(db, cliente, { corte: corteDoDia('2026-01-01') })
     expect(r).toMatchObject({ paginas: 1, chegou_no_corte: false, cursor_final: 'proximo' })
+  })
+})
+
+describe('varrerAlteradas — incremental por updated_since (v6.6.0)', () => {
+  // 2026-10-05T15:00:00Z = 12:00:00 em Brasília (UTC-3)
+  const AGORA = () => new Date('2026-10-05T15:00:00Z')
+  const base = (extra: Record<string, (a: Record<string, unknown> | undefined) => unknown> = {}) =>
+    bancoFalso({ monde_ingest_control_get: () => null, monde_cabecalho_registrar: REGISTRAR, monde_cabecalho_invalidar: () => 1, ...extra })
+  const clienteCom = (fn: (desde: string, cursor: string | null) => Promise<unknown>) =>
+    ({ listarAlteradasDesde: vi.fn(fn) }) as unknown as ClienteMonde & { listarAlteradasDesde: ReturnType<typeof vi.fn> }
+
+  it('sem checkpoint: desde = agora − 7 dias; lista até has_next_page=false, registra, invalida por número e avança o checkpoint', async () => {
+    const { db, chamadas, ordem } = base()
+    const paginas = [pagina([cab(1, '2026-10-01T09:00:00')], 'c2'), pagina([cab(2, '2026-10-02T09:00:00')], null)]
+    const cliente = clienteCom(async () => paginas.shift())
+    const r = await varrerAlteradas(db, cliente, { agora: AGORA })
+    expect(cliente.listarAlteradasDesde.mock.calls[0]).toEqual(['2026-09-28T12:00:00', null])
+    expect(cliente.listarAlteradasDesde.mock.calls[1]).toEqual(['2026-09-28T12:00:00', 'c2'])
+    expect(r).toMatchObject({ paginas: 2, alteradas: 2, chegou_no_corte: true, checkpoint: '2026-10-05T12:00:00' })
+    const invalidar = chamadas.find((c) => c.fn === 'monde_cabecalho_invalidar')!
+    expect(invalidar.args).toEqual({ p_numeros: ['1', '2'] })
+    const set = chamadas.find((c) => c.fn === 'monde_ingest_control_set')!
+    expect(set.args).toEqual({ p_chave: CONTROLE_ALTERADAS, p_valor: '2026-10-05T12:00:00' })
+    // checkpoint por ÚLTIMO: depois de registrar e invalidar
+    expect(ordem().indexOf('monde_ingest_control_set')).toBeGreaterThan(ordem().indexOf('monde_cabecalho_invalidar'))
+  })
+
+  it('com checkpoint: recomeça 5 min ANTES dele', async () => {
+    const { db } = base({ monde_ingest_control_get: () => '2026-10-05T11:45:00' })
+    const cliente = clienteCom(async () => pagina([], null))
+    const r = await varrerAlteradas(db, cliente, { agora: AGORA })
+    expect(cliente.listarAlteradasDesde.mock.calls[0][0]).toBe('2026-10-05T11:40:00')
+    expect(r.checkpoint).toBe('2026-10-05T12:00:00') // lista vazia também avança: a listagem terminou
+  })
+
+  it('TETO de páginas: erro, nada registrado/invalidado e checkpoint intacto', async () => {
+    const { db, ordem } = base()
+    const cliente = clienteCom(async () => pagina([cab(1, '2026-10-01T09:00:00')], 'mais'))
+    await expect(varrerAlteradas(db, cliente, { agora: AGORA, tetoPaginas: 3 })).rejects.toThrow(/mais de 3 páginas/)
+    expect(ordem()).not.toContain('monde_cabecalho_registrar')
+    expect(ordem()).not.toContain('monde_cabecalho_invalidar')
+    expect(ordem()).not.toContain('monde_ingest_control_set')
+  })
+
+  it('orçamento esgotado no meio: não registra, não invalida, não avança', async () => {
+    const { db, ordem } = base()
+    let n = 0
+    const cliente = clienteCom(async () => { if (n++ === 0) return pagina([cab(1, '2026-10-01T09:00:00')], 'c2'); throw new OrcamentoEsgotado() })
+    const r = await varrerAlteradas(db, cliente, { agora: AGORA })
+    expect(r).toMatchObject({ chegou_no_corte: false, checkpoint: null, paginas: 1 })
+    expect(ordem()).not.toContain('monde_cabecalho_registrar')
+    expect(ordem()).not.toContain('monde_ingest_control_set')
+  })
+
+  it('linha sem id: registra as válidas mas NÃO avança o checkpoint', async () => {
+    const { db, ordem } = base()
+    const cliente = clienteCom(async () => pagina([cab(1, '2026-10-01T09:00:00'), cab(2, '2026-10-01T09:00:00', { id: null })], null))
+    const r = await varrerAlteradas(db, cliente, { agora: AGORA })
+    expect(r).toMatchObject({ invalidos: 1, alteradas: 1, chegou_no_corte: false, checkpoint: null })
+    expect(ordem()).not.toContain('monde_ingest_control_set')
+  })
+
+  it('sincronizar com porAlteracao: venda de cabeçalho igual entra na fila (invalidada) e o varrerCabecalhos não é usado', async () => {
+    const banco = bancoFalso({
+      monde_ingest_control_get: () => null, monde_cabecalho_registrar: REGISTRAR, monde_cabecalho_invalidar: () => 1,
+      monde_catalogo_obter: () => ({ k: { nome: 'x' } }),
+      monde_cabecalho_fila: () => [],
+    })
+    const cliente = {
+      listarAlteradasDesde: vi.fn(async () => pagina([cab(7, '2026-10-01T09:00:00')], null)),
+      listarVendas: vi.fn(),
+      camposPersonalizados: async () => ({ data: [{ id: 7, name: 'Setor' }] }),
+      metricas: { chamadas: 0, c429: 0 },
+    } as unknown as ClienteMonde
+    const r = await sincronizar(banco.db, cliente, { corte: '2026-01-01T00:00:00', revisitaDesde: '2026-08-01', revisitaAntes: '2026-10-05T00:00:00Z', porAlteracao: { agora: AGORA } })
+    expect((cliente.listarVendas as unknown as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled()
+    expect(r.varredura.chegou_no_corte).toBe(true)
+    expect(banco.ordem()).toContain('monde_cabecalho_invalidar')
+    expect(banco.ordem().indexOf('monde_cabecalho_invalidar')).toBeLessThan(banco.ordem().indexOf('monde_cabecalho_fila'))
   })
 })
 

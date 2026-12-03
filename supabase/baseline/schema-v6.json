@@ -48,6 +48,20 @@
       "hash_comando": "5cccbe9fc318499d416665941085690871c9708c71f7df9f205cc1cd5c786d75",
       "schedule": "35 6 * * *",
       "username": "postgres"
+    },
+    "monde-vendas-conferencia": {
+      "active": false,
+      "database": "postgres",
+      "hash_comando": "a56d4b0d7d9277cf4c542e4da957601566bc66507eeb862af02baf08546b7027",
+      "schedule": "30 16 * * *",
+      "username": "postgres"
+    },
+    "monde-vendas-produto": {
+      "active": false,
+      "database": "postgres",
+      "hash_comando": "00eac72d572c7fd2a63e499db9b1922f19fc0f59dbf1cb758410e3aa822ade75",
+      "schedule": "7,22,37,52 * * * *",
+      "username": "postgres"
     }
   },
   "default_acl": {
@@ -6161,6 +6175,139 @@
       "retorno": "jsonb",
       "security_definer": true,
       "volatilidade": "STABLE"
+    },
+    "public.monde_vp_conferir(integer, integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "e28c3cf03e904fcea1195904745afd9e8d715e9dc860e4c89fcbf16e9692e823",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_vp_cron_definir(boolean)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "7d29106e80a03aaaf41fc9b9d378345d8dbee738089ac4c1897c2ed9a283fef1",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_vp_marcar_dias(date, date, text)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "9e2d0a5a8c35862cba2459685ecdfc1c56819657016b5df85a684c6926ccacf6",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "integer",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_vp_pendencias(integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "8ffe5f94f1ff26349b8dc9f791efae8997267515a8403dc1e2d8fc1ef4df0588",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "record",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
+    "public.monde_vp_registrar_alteracoes(jsonb, timestamp with time zone)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "0952b1802d306ae785a1f45cc915cb1e84b930d323208304b71747fe5097ae13",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_vp_status()": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "ac39db4cf8384019158722ba509900fc6be3dabf4bd0cf314b60abfa42355d9b",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
+    "public.monde_vp_substituir_intervalo(date, date, jsonb, timestamp with time zone)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "2f0dfdcd2d13c20362cf582ce4b58f24e9e312000488b8cf09cb2ef83f87d9c1",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
     },
     "public.nota_existentes(text[])": {
       "acl": {
@@ -14875,6 +15022,532 @@
       "tipo": "tabela",
       "triggers": {}
     },
+    "monde.vendas_produto_alteracao": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "alterada_ate": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "data_venda": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "date"
+        },
+        "venda_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "venda_numero": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "integer"
+        },
+        "visto_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        }
+      },
+      "constraints": {
+        "vendas_produto_alteracao_pkey": "PRIMARY KEY (venda_id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "idx_vendas_produto_alteracao_venda_numero": "CREATE INDEX idx_vendas_produto_alteracao_venda_numero ON monde.vendas_produto_alteracao USING btree (venda_numero)",
+        "vendas_produto_alteracao_pkey": "CREATE UNIQUE INDEX vendas_produto_alteracao_pkey ON monde.vendas_produto_alteracao USING btree (venda_id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.vendas_produto_conferencia": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "amostra": {
+          "default": "'[]'::jsonb",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "jsonb"
+        },
+        "dias_pendentes": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "em_transito": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "executada_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "id": {
+          "default": "nextval('monde.vendas_produto_conferencia_id_seq'::regclass)",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "bigint"
+        },
+        "iguais": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "janela_ate": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "date"
+        },
+        "janela_de": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "date"
+        },
+        "reais": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "t_upload": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "vendas_api": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "vendas_upload": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        }
+      },
+      "constraints": {
+        "vendas_produto_conferencia_pkey": "PRIMARY KEY (id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "idx_vendas_produto_conferencia_executada": "CREATE INDEX idx_vendas_produto_conferencia_executada ON monde.vendas_produto_conferencia USING btree (executada_em DESC)",
+        "vendas_produto_conferencia_pkey": "CREATE UNIQUE INDEX vendas_produto_conferencia_pkey ON monde.vendas_produto_conferencia USING btree (id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.vendas_produto_leitura": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "ate": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "date"
+        },
+        "concluido_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "de": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "date"
+        },
+        "id": {
+          "default": "nextval('monde.vendas_produto_leitura_id_seq'::regclass)",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "bigint"
+        },
+        "inicio_leitura": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "inseridas": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "removidas": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "soma_receitas": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "numeric(16,2)"
+        },
+        "soma_valor_total": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "numeric(16,2)"
+        }
+      },
+      "constraints": {
+        "vendas_produto_leitura_pkey": "PRIMARY KEY (id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "idx_vendas_produto_leitura_concluido": "CREATE INDEX idx_vendas_produto_leitura_concluido ON monde.vendas_produto_leitura USING btree (concluido_em DESC)",
+        "vendas_produto_leitura_pkey": "CREATE UNIQUE INDEX vendas_produto_leitura_pkey ON monde.vendas_produto_leitura USING btree (id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.vendas_produto_linha": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "data_inicio": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "date"
+        },
+        "data_venda": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "date"
+        },
+        "documento": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "empresa": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "fornecedor": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "intermediario": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "lido_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "moeda": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "operacao_propria": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "pagante": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "passageiros": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "produto": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "produto_venda_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "raw": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "jsonb"
+        },
+        "receitas": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "numeric(14,2)"
+        },
+        "reembolso_cliente": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "numeric(14,2)"
+        },
+        "setor": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "setor_macro": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "setor_micro": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "situacao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "total_produtos_moeda_origem": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "numeric(14,2)"
+        },
+        "valor_total": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "numeric(14,2)"
+        },
+        "venda_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "venda_numero": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "vendedor": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        }
+      },
+      "constraints": {
+        "vendas_produto_linha_pkey": "PRIMARY KEY (produto_venda_id)",
+        "vendas_produto_linha_situacao_check": "CHECK (situacao IS NULL OR (situacao = ANY (ARRAY['Aberta'::text, 'Fechada'::text])))"
+      },
+      "dono": "postgres",
+      "indices": {
+        "idx_vendas_produto_linha_data_venda": "CREATE INDEX idx_vendas_produto_linha_data_venda ON monde.vendas_produto_linha USING btree (data_venda)",
+        "idx_vendas_produto_linha_venda_id": "CREATE INDEX idx_vendas_produto_linha_venda_id ON monde.vendas_produto_linha USING btree (venda_id)",
+        "idx_vendas_produto_linha_venda_numero": "CREATE INDEX idx_vendas_produto_linha_venda_numero ON monde.vendas_produto_linha USING btree (venda_numero)",
+        "vendas_produto_linha_pkey": "CREATE UNIQUE INDEX vendas_produto_linha_pkey ON monde.vendas_produto_linha USING btree (produto_venda_id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.vendas_produto_pendencia": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "data": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "date"
+        },
+        "marcado_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "motivo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        }
+      },
+      "constraints": {
+        "vendas_produto_pendencia_motivo_check": "CHECK (motivo = ANY (ARRAY['inicial'::text, 'incremental'::text, 'mensal'::text, 'manual'::text]))",
+        "vendas_produto_pendencia_pkey": "PRIMARY KEY (data)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "vendas_produto_pendencia_pkey": "CREATE UNIQUE INDEX vendas_produto_pendencia_pkey ON monde.vendas_produto_pendencia USING btree (data)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
     "patrimonio.area": {
       "acl": {
         "postgres": {
@@ -17473,7 +18146,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0309",
+  "ultima_migration": "0310",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {
@@ -17802,6 +18475,24 @@
       "acl": {},
       "dono": "postgres",
       "hash_definicao": "67dfcf10286a779c744b80f9b5fe593d437ebe37eb793ad462d77d0ca35d065e",
+      "reloptions": null,
+      "tipo": "view"
+    },
+    "monde.vendas_produto_para_fato": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_definicao": "5a71f40187f59711165f6fd43e3f62adbf8c291fa71240d34290f42393c467af",
       "reloptions": null,
       "tipo": "view"
     },

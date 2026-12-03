@@ -63,6 +63,9 @@ const zProduto = z.object({
   accommodation_kind: zTextoOpc,
   package_name: zTextoOpc,
   ship_name: zTextoOpc,
+  /** Visto (`visas`, v6.6.0): campos próprios do tipo pela doc oficial — sem amostra real ainda. */
+  visa_type: zTextoOpc,
+  destination_country: zTextoOpc,
   check_in: zTextoOpc,
   check_out: zTextoOpc,
   begin_date: zTextoOpc,
@@ -110,6 +113,7 @@ export const zVendaDetalhe = z.object({
   operations: zListaProdutos,
   cvc_packages: zListaProdutos,
   excursions: zListaProdutos,
+  visas: zListaProdutos,
 }).passthrough()
 
 // ── Cadastros ─────────────────────────────────────────────────────────────────────────────

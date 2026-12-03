@@ -939,6 +939,37 @@ export type Database = {
         Args: { p_from: string; p_numeros: string[]; p_to: string }
         Returns: Json
       }
+      monde_vp_conferir: {
+        Args: { p_amostra?: number; p_folga_min?: number }
+        Returns: Json
+      }
+      monde_vp_cron_definir: { Args: { p_ativo: boolean }; Returns: Json }
+      monde_vp_marcar_dias: {
+        Args: { p_ate: string; p_de: string; p_motivo: string }
+        Returns: number
+      }
+      monde_vp_pendencias: {
+        Args: { p_limite?: number }
+        Returns: {
+          ate: string
+          de: string
+          dias: number
+        }[]
+      }
+      monde_vp_registrar_alteracoes: {
+        Args: { p_listagem_inicio: string; p_vendas: Json }
+        Returns: Json
+      }
+      monde_vp_status: { Args: never; Returns: Json }
+      monde_vp_substituir_intervalo: {
+        Args: {
+          p_ate: string
+          p_de: string
+          p_inicio_leitura: string
+          p_linhas: Json
+        }
+        Returns: Json
+      }
       nota_existentes: { Args: { p_refs: string[] }; Returns: Json }
       onboarding_visto: { Args: never; Returns: boolean }
       patrimonio_atualizar_ativo: {

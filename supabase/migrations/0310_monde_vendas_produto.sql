@@ -30,7 +30,8 @@
 --     meses e 79 dias distintos; reler por mês custaria ~475 exportações/dia (cada página do relatório é UMA
 --     exportação no Histórico do Monde), por faixa de dias contíguos ~80–90. `monde.vendas_produto_pendencia` guarda
 --     DIAS; `monde_vp_pendencias` devolve FAIXAS de dias contíguos, cada uma dentro de um único mês civil. A releitura
---     mensal completa (rede de segurança) continua existindo: o código marca todos os dias do mês com motivo `mensal`.
+--     mensal completa (rede de segurança, briefing §1) continua: no 1º tick de cada mês o código marca TODOS os dias
+--     da cobertura (desde 2023-01-01) com motivo `mensal` — ~900 páginas/exportações por mês (ciência do Yan, briefing §6).
 --   • TRAVA PRÓPRIA: `monde_vp_substituir_intervalo` toma `pg_advisory_xact_lock(hashtextextended('monde.vendas_produto', 0))`
 --     — não a 4017001 do pipeline de carga (outro domínio; compartilhar serializaria duas coisas que não se tocam).
 --   • RPCs DE MÁQUINA: nenhuma chama `app.exigir_acesso` — não há sessão de usuário (quem chama é a rota
@@ -245,7 +246,7 @@ BEGIN
            NULLIF(x ->> 'sale_date', '')::date       AS sale_date
       FROM jsonb_array_elements(p_vendas) AS x
      WHERE NULLIF(x ->> 'sale_id', '') IS NOT NULL
-     ORDER BY (x ->> 'sale_id')::uuid, NULLIF(x ->> 'sale_date', '')::date DESC NULLS LAST
+     ORDER BY (x ->> 'sale_id')::uuid, NULLIF(x ->> 'sale_date', '')::date DESC NULLS LAST, x ->> 'venda_numero'
   ), up AS (
     INSERT INTO monde.vendas_produto_alteracao AS a (venda_id, venda_numero, data_venda, alterada_ate, visto_em)
     SELECT e.sale_id, e.venda_numero, e.sale_date, p_listagem_inicio, now() FROM e
@@ -326,8 +327,8 @@ AS $$
   SELECT min(t.data) AS de, max(t.data) AS ate, count(*)::integer AS dias
     FROM (
       SELECT p.data,
-             date_trunc('month', p.data) AS mes,
-             p.data - (row_number() OVER (PARTITION BY date_trunc('month', p.data) ORDER BY p.data))::integer AS grupo
+             date_trunc('month', p.data::timestamp) AS mes,
+             p.data - (row_number() OVER (PARTITION BY date_trunc('month', p.data::timestamp) ORDER BY p.data))::integer AS grupo
         FROM monde.vendas_produto_pendencia p
     ) t
    GROUP BY t.mes, t.grupo
@@ -372,6 +373,11 @@ BEGIN
   IF p_ate < p_de THEN
     RAISE EXCEPTION 'INTERVALO_INVALIDO: p_ate (%) anterior a p_de (%)', p_ate, p_de USING ERRCODE = '22023';
   END IF;
+  -- Freio proporcional: a faixa da carga cabe num mes civil. Intervalo largo por bug de chamada, somado a um
+  -- payload [] (legitimo para dia sem venda), apagaria a base inteira "com sucesso".
+  IF p_ate - p_de > 31 THEN
+    RAISE EXCEPTION 'INTERVALO_GRANDE_DEMAIS: % dias (maximo 32 por substituicao)', p_ate - p_de + 1 USING ERRCODE = '22023';
+  END IF;
   IF p_inicio_leitura IS NULL THEN
     RAISE EXCEPTION 'INICIO_LEITURA_OBRIGATORIO: monde_vp_substituir_intervalo exige p_inicio_leitura' USING ERRCODE = '22023';
   END IF;
@@ -391,6 +397,23 @@ BEGIN
 
   -- Trava PROPRIA desta base (nao a 4017001 do pipeline de carga do upload).
   PERFORM pg_advisory_xact_lock(hashtextextended('monde.vendas_produto', 0));
+
+  -- Chave que nao e coluna seria ignorada em silencio por jsonb_populate_record: uma coluna renomeada no TS viraria
+  -- NULL sem alarme (com setor_macro, a linha sumiria da view da conferencia). Recusa citando posicao e chave.
+  SELECT t.pos, k
+    INTO v_pos, v_campo
+    FROM jsonb_array_elements(p_linhas) WITH ORDINALITY AS t(x, pos),
+         LATERAL jsonb_object_keys(t.x) AS k
+   WHERE k NOT IN (SELECT a.attname::text
+                     FROM pg_catalog.pg_attribute a
+                    WHERE a.attrelid = 'monde.vendas_produto_linha'::regclass
+                      AND a.attnum > 0 AND NOT a.attisdropped AND a.attname <> 'lido_em')
+   ORDER BY t.pos
+   LIMIT 1;
+  IF FOUND THEN
+    RAISE EXCEPTION 'CHAVE_DESCONHECIDA: linha % traz a chave "%", que nao e coluna gravavel de monde.vendas_produto_linha', v_pos, v_campo
+      USING ERRCODE = '22023';
+  END IF;
 
   -- Validacao ANTES de gravar, citando so posicao (1-based) e nome de campo — nunca o conteudo da linha.
   SELECT t.pos,

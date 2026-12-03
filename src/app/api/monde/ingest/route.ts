@@ -8,8 +8,11 @@
 //   • Disparo manual (backfill/window/auditoria) → sessão com área `admin/uploads`.
 //
 // Modos (?mode=):
-//   • incremental (default, cron de 15 min) — varre a lista até as vendas CRIADAS há 7 dias e drena a
-//     fila sob orçamento; o que não couber fica para o próximo tick.
+//   • incremental (default quando `mode` ausente, cron de 15 min) — v6.6.0: lista as vendas ALTERADAS
+//     (`/sales?updated_since`, checkpoint − 5 min) e drena a fila sob orçamento; o que não couber fica
+//     para o próximo tick. Modo desconhecido → 400.
+//   • vendas-produto — um tick da carga da base de Vendas pela API (v6.6.0, ADR-0186).
+//   • vendas-conferencia — um tick da carga + a conferência contra o upload (e o alarme de divergência).
 //   • reconciliacao (3×/dia, um mês por invocação em ciclo) — varre fundo (janela de 3 meses + margem
 //     de criação), drena, e APURA o mês pela tabela de cabeçalhos para a CURA e o TRIPWIRE.
 //   • auditoria&from&to — SÓ LEITURA: lista a API e pergunta ao banco quais vendas faltam.
@@ -47,12 +50,16 @@ import {
 } from '@/lib/monde/reconciliacao'
 import { listarJanelaDaApi, menosDias, MARGEM_CRIACAO_DIAS } from '@/lib/monde/auditoria'
 import { abrirExecucao, concluirExecucao } from '@/lib/ingestao/execucao'
+import { executarCargaVendasProduto } from '@/lib/monde/vendas-produto/carga'
+import { executarConferenciaVendas, formatarAmostra } from '@/lib/monde/vendas-produto/conferencia'
 
 // v5.10.0/D4-011: `unknown` em vez de `any` — o retorno já é estreitado por cast/validação.
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>
 
-/** Dias de CRIAÇÃO que o incremental varre (o atraso mediano de registro é 0–4 dias; p99 11). */
-const DIAS_INCREMENTAL = 7
+/** Modos aceitos em `?mode=` (ausente = `incremental`). */
+const MODOS = [
+  'incremental', 'reconciliacao', 'auditoria', 'window', 'backfill', 'vendas-produto', 'vendas-conferencia',
+] as const
 
 /**
  * Orçamento de chamadas à API por invocação. A 1 chamada / 1,3 s cabem ~175 chamadas; o resto do
@@ -102,7 +109,12 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   const sp = req.nextUrl.searchParams
+  // `mode` AUSENTE = incremental (o cron de 15 min). Modo desconhecido NÃO cai mais em incremental em
+  // silêncio (v6.6.0): um erro de digitação num disparo manual rodaria o modo errado sem aviso.
   const mode = sp.get('mode') ?? 'incremental'
+  if (!(MODOS as readonly string[]).includes(mode)) {
+    return NextResponse.json({ error: `modo desconhecido: "${mode}"`, modos: MODOS }, { status: 400 })
+  }
   const admin = getAdminClient()
   const db: MondeDb = { rpc: (fn, args) => (admin.rpc as unknown as Rpc)(fn, args) }
   const log: string[] = []
@@ -362,25 +374,74 @@ async function handle(req: NextRequest): Promise<Response> {
       }
     }
 
+    // ── vendas-produto / vendas-conferencia (v6.6.0, ADR-0186) ─────────────────────────────
+    // Base paralela de Vendas pela API (`monde.vendas_produto_linha`). Mesmo lock do espelho: o RITMO da
+    // API (1 chamada / 1,3 s) é compartilhado. `abrirExecucao` devolve `null` até o banco aceitar o
+    // processo (patch aplicado pelo Yan): sem registro, mas a rota funciona.
+    if (mode === 'vendas-produto' || mode === 'vendas-conferencia') {
+      const comConferencia = mode === 'vendas-conferencia'
+      const execIdVendas = await abrirExecucao(comConferencia ? 'monde-vendas-conferencia' : 'monde-vendas-produto')
+      try {
+        const saida = await comLock(mode, async () => {
+          // Na conferência, a carga roda ANTES: traz a API para "agora" (descoberta + pendências).
+          const carga = await executarCargaVendasProduto({ db, cliente: novoCliente(), onLog })
+          const conferencia = comConferencia ? await executarConferenciaVendas({ db }) : null
+          return { carga, conferencia }
+        })
+        if (saida === null) {
+          await concluirExecucao(execIdVendas, 'pulado', { motivo: 'lock_ocupado' })
+          return NextResponse.json({ mode, pulado: 'lock', log })
+        }
+        // Sem nomes de pessoa: só o resumo da carga e, da conferência, contagens + amostra por allowlist.
+        const conf = saida.conferencia
+        const conferencia = conf === null ? null : {
+          decisao: conf.decisao.acao,
+          motivo: conf.decisao.acao === 'nada' ? conf.decisao.motivo : null,
+          notificado: conf.notificado,
+          resultado: conf.resultado === null ? null : {
+            ...conf.resultado,
+            amostra: formatarAmostra(conf.resultado.amostra),
+          },
+        }
+        const corpo = { carga: saida.carga, conferencia }
+        // `OrcamentoEsgotado` não é erro (o resto fica pendente); erro de conteúdo na carga é.
+        if (saida.carga.erros.length > 0) {
+          await concluirExecucao(execIdVendas, 'erro', corpo, saida.carga.erros.join(' | ').slice(0, 500))
+        } else {
+          await concluirExecucao(execIdVendas, 'ok', corpo)
+        }
+        return NextResponse.json({ mode, ...corpo, log })
+      } catch (e) {
+        await concluirExecucao(execIdVendas, 'erro', null, e instanceof Error ? e.message : String(e))
+        throw e
+      }
+    }
+
     // ── incremental (default) ──────────────────────────────────────────────────────────────
+    // v6.6.0: lista por ALTERAÇÃO (`/sales?updated_since=<checkpoint − 5 min>`), não mais por criação —
+    // a edição só de produto/pagamento também entra. A fila (`drenarFila`) e a revisita de 12 h seguem.
     const execIdIncremental = await abrirExecucao('monde-incremental')
     try {
-      const corte = corteDoDia(menosDias(hoje, DIAS_INCREMENTAL))
       const resultado = await comLock('incremental', () =>
-        sincronizar(db, novoCliente(), { corte, revisitaDesde: inicioJanela, revisitaAntes, onLog }))
-      // Lock ocupado é NORMAL (o tick caiu durante uma reconciliação, que cobre os mesmos dias).
+        sincronizar(db, novoCliente(), {
+          corte: '', // ignorado com `porAlteracao`
+          porAlteracao: {},
+          revisitaDesde: inicioJanela, revisitaAntes, onLog,
+        }))
+      // Lock ocupado é NORMAL (o tick caiu durante uma reconciliação).
       // Responde 200 e NÃO grava o marcador: pular não é sincronizar.
       if (resultado === null) {
-        await concluirExecucao(execIdIncremental, 'pulado', { corte, motivo: 'lock_ocupado' })
+        await concluirExecucao(execIdIncremental, 'pulado', { motivo: 'lock_ocupado' })
         return NextResponse.json({ mode: 'incremental', pulado: 'lock', log })
       }
-      // Marcador do alarme de atraso de /metas: só quando a varredura alcançou o corte — aí o índice
-      // está em dia com a lista; a fila que sobrar é drenada nos próximos ticks.
-      if (resultado.varredura.chegou_no_corte) {
-        await rpc('monde_ingest_control_set', { p_chave: 'ultimo_incremental', p_valor: `criadas desde ${corte}` })
+      // Marcador do alarme de atraso de /metas: só quando a listagem por alteração TERMINOU (e o
+      // checkpoint avançou) — aí o índice está em dia; a fila que sobrar é drenada nos próximos ticks.
+      const varredura = resultado.varredura as typeof resultado.varredura & { desde?: string }
+      if (varredura.chegou_no_corte) {
+        await rpc('monde_ingest_control_set', { p_chave: 'ultimo_incremental', p_valor: `alteradas desde ${varredura.desde ?? 'checkpoint'}` })
       }
-      await concluirExecucao(execIdIncremental, 'ok', { corte, varredura: resultado.varredura, fila: resultado.fila, api: resultado.api })
-      return NextResponse.json({ mode: 'incremental', corte, resultado, log })
+      await concluirExecucao(execIdIncremental, 'ok', { varredura: resultado.varredura, fila: resultado.fila, api: resultado.api })
+      return NextResponse.json({ mode: 'incremental', resultado, log })
     } catch (e) {
       await concluirExecucao(execIdIncremental, 'erro', null, e instanceof Error ? e.message : String(e))
       throw e

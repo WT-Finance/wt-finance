@@ -32,7 +32,7 @@ export class ErroRelatorioVendas extends Error {
   }
 }
 
-/** As chaves são as colunas de `monde.vendas_produto_linha` que a carga grava (`mes` e `lido_em` o banco deriva). */
+/** As chaves são as colunas de `monde.vendas_produto_linha` que a carga grava (`lido_em` o banco preenche). */
 export interface LinhaVendaProduto {
   produto_venda_id: string
   venda_id: string
