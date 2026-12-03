@@ -36,7 +36,7 @@ export interface ChangelogEntrada {
 export const CHANGELOG_DIRETORIA: ChangelogEntrada[] = [
   {
     versao: '6.6.1',
-    data: '2026-12-03T15:06', // horário real de autoria; reconciliar ao merge no /pos-merge
+    data: '2026-12-03T15:27', // horário real do merge (PR #320), reconciliado no /pos-merge
     itens: [
       {
         tipo: 'correcao',

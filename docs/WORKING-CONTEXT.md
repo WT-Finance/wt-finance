@@ -9,11 +9,11 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-03 (pós-merge da v6.6.0 — PR #318 mergeado às 14:42; crons ligados às 14:44).
+Última atualização: 2026-12-03 (pós-merge da v6.6.1 — PR #320 mergeado às 15:27; #319, pós-merge da v6.6.0, às 15:27).
 
 ---
 
-## Em voo — v6.6.1 "Log de Ingestão volta a abrir" (branch `fix/v6-6-1-painel-ingestao`, empilhada sobre o #319)
+## Em produção — v6.6.1 "Log de Ingestão volta a abrir" (PR #320, mergeado 03/12 às 15:27)
 
 Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-1_Painel_Ingestao.md`. Sem migration, sem ADR.
 
@@ -21,8 +21,8 @@ Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-1_Painel_Ingestao.md`.
   uma cópia literal da lista de processos com só os 4 antigos e recusava o painel inteiro. Só a tela foi afetada; o
   vigia, a carga e os alarmes não leem o painel. Correção: `processo` vira texto com rótulo de fallback, e a fonte
   única fica em `src/lib/ingestao/processos.ts`. Verificado com o payload REAL de produção.
-- 🔴 **Yan:** mergear o #319 e o PR deste patch, em qualquer ordem. Depois do deploy, recarregar `/admin/ingestao`.
-  No pós-merge, reconciliar a data da entrada 6.6.1 do CHANGELOG_DIRETORIA.
+- 🔴 **Yan:** recarregar `/admin/ingestao` (o deploy do merge `d9b4cdaa` é a v6.6.1; a sessão não tem login para
+  conferir a tela).
 
 ---
 
@@ -42,24 +42,28 @@ APLICADA** (03/12, aditiva) · **0311** (destrutiva, só CHECKs do vigia) **APLI
   do teto de 100 páginas da descoberta): `monde-vendas-produto` (minutos 7/22/37/52) e `monde-vendas-conferencia`
   (16:30 UTC = 13:30 BRT; a 1ª conferência agendada é 04/12). A contagem de ~4 semanas de paridade começa aqui.
 - ✅ **1º tick em produção — 03/12 14:52:02, `ok`, 31,7 s:** descoberta completa (19 vendas alteradas, 1 página,
-  checkpoint 13:38 → 14:52:02), 16 dias marcados, 14 faixas / **21 páginas** / 662 linhas relidas, zero erro, zero
+  checkpoint 13:38 → 14:52:02), 16 dias marcados, 14 faixas / **20 páginas do relatório** / 662 linhas relidas
+  (o `carga.paginas` = 21 do resultado inclui a página da descoberta), zero erro, zero
   pendência, lock liberado; execução registrada no vigia (a 0311 em ação).
 - Expectativas do vigia (criadas inativas pela 0311): `monde-vendas-produto` **LIGADA** em 03/12 14:55 (60 min, após
   o 1º tick). Falta `monde-vendas-conferencia` — ligar depois da 1ª conferência (04/12 13:30 BRT):
   `SELECT public.ingestao_expectativa_definir('monde-vendas-conferencia', true);`.
 - 🟡 **Medir as exportações reais no Histórico do Monde** (1 por página do relatório): a estimativa de 80–90/dia
   supunha cada dia alterado lido UMA vez por dia; com 4 ticks/h, um dia editado o dia inteiro (hoje, por exemplo) é
-  relido a cada tick — o 1º tick sozinho fez 21. Conferir em 04/12:
-  `SELECT sum((resultado->'carga'->>'paginas')::int) FROM ingestao.execucao WHERE processo = 'monde-vendas-produto'
-  AND iniciado_em >= '2026-12-04 00:00-03' AND iniciado_em < '2026-12-05 00:00-03';` — se incomodar, a cadência é
-  decisão do Yan (o cron é `7,22,37,52 * * * *`).
+  relido a cada tick — o 1º tick sozinho fez 20 (o 2º, 3; o 3º, 0). Conferir em 04/12. O `carga.paginas` SOMA as
+  páginas da descoberta (`/sales`, que não conta no Histórico) com as do relatório; por isso a conta subtrai:
+  `SELECT sum((resultado->'carga'->>'paginas')::int - (resultado->'carga'->'descoberta'->>'paginas')::int) FROM
+  ingestao.execucao WHERE processo = 'monde-vendas-produto' AND iniciado_em >= '2026-12-04 00:00-03' AND
+  iniciado_em < '2026-12-05 00:00-03';` — se incomodar, a cadência é decisão do Yan (o cron é `7,22,37,52 * * * *`).
 - 🔴 **Yan:** credencial do Monde só-leitura (se ainda não trocou); ciência das exportações no Histórico do Monde;
   upload de Vendas da RPA parado desde 01/12 (alarme aberto). Lista completa no §9 do out-briefing.
 - 🔴 **Yan, limpeza na raiz** (depois de mergear o PR de docs deste pós-merge): `git pull --ff-only`;
-  `git worktree unlock` + `git worktree remove --force` da worktree `feat-v6-6-0-fonte-api-vendas`; apagar as
-  branches `feat/v6-6-0-fonte-api-vendas` e `docs/pos-merge-v6-6-0`. As 17 fixtures git-ignored da worktree têm cópia
+  `git worktree unlock` + `git worktree remove --force` da worktree `feat-v6-6-0-fonte-api-vendas` (também usada
+  pela v6.6.1); apagar as branches `feat/v6-6-0-fonte-api-vendas`, `docs/pos-merge-v6-6-0`,
+  `fix/v6-6-1-painel-ingestao` e `docs/pos-merge-v6-6-1`. As 17 fixtures git-ignored da worktree têm cópia
   idêntica (sha256 conferido em 03/12) em `~/projects/arquivo-worktrees-janus/`.
-- Série seguinte: v6.6.1 (espelho de contas + avaliar webhooks), ~4 semanas de paridade antes de trocar telas.
+- Série seguinte: **v6.6.2** (espelho de contas + avaliar webhooks — o número v6.6.1 foi usado pelo patch do Log de
+  Ingestão), ~4 semanas de paridade antes de trocar telas.
 
 ---
 
@@ -515,7 +519,7 @@ patches de segurança encadeados: v5.9.7 (`next`), v5.10.1 (`vitest`/`esbuild`) 
 
 | | |
 |---|---|
-| Produção | **v6.6.0** (PR #318, mergeado 03/12 às 14:42; deploy `dpl_J5uX…` READY do merge `dff62763`) |
+| Produção | **v6.6.1** (PR #320, mergeado 03/12 às 15:27, merge `d9b4cdaa`) · v6.6.0 (PR #318, 03/12 às 14:42) |
 | Última migration aplicada | **0311** (v6.6.0 — vigia aceita os 2 processos de Vendas da API, destrutiva, aplicada pelo Yan em TTY, 03/12) · 0310 (base de Vendas pela API, aditiva, 03/12) · próxima livre: **0312** |
 | Último ADR | **0186** (v6.6.0 — Vendas pela API do Monde em paralelo) · próximo livre: **0187** |
 | Suíte | **2.964 verdes + 6 skipped**, 162 arquivos (v6.6.0 com a 0311, 03/12); vermelhos esperados: 2 oráculos de ingestão sem fixture (`demonstrativo-cru`, B-38; `contas-receber-cru-24`). Contratos do `rpc-contrato` dão 57014 se a suíte rodar junto com carga pesada no banco |
