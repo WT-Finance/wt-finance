@@ -44,9 +44,6 @@ APLICADA** (26/11, aditiva). Banco na **0309**, livre **0310**. ADR livre **0186
   (linha do tempo + comentários + e-mail); coluna **%** (taxa ÷ antecipado) no Registro de Antecipações.
 - 🔴 **Yan, agora que está no ar:** conferir no Safari do Mac (roteiro no §7 do out-briefing; o `verificador-visual`
   não rodou — sessão sem login); avisar a usuária do print e os integradores da API (moeda opcional).
-- 🔴 **Yan, limpeza na raiz** (depois de mergear o PR de docs deste pós-merge): `git pull --ff-only`; remover a
-  worktree `fix-v6-5-3-solicitacoes` e as branches `fix/v6-5-3-solicitacoes` e `docs/pos-merge-v6-5-3` (as fixtures
-  git-ignored da worktree são cópias de `~/projects/arquivo-worktrees-janus/fixtures-ingestao/`).
 - 🔴 Dependabot: 26 alertas na `main` (2 críticos) — abrir patch de segurança.
 
 ---

@@ -235,8 +235,6 @@ convenção de migration/RPC — o checklist do `revisor-db` fica intocado de pr
    `contas-receber-cru-24.xlsx`.
 10. Dependabot: o GitHub reporta 26 alertas na `main` (2 críticos, 3 altos) — fora desta versão; abrir patch de
     segurança.
-11. O PR do pós-merge da v6.5.3 (#317) ainda está aberto: mexe em WORKING-CONTEXT e CHANGELOG_DIRETORIA, então
-    deve conflitar com este — quem mergear por último resolve (manter as duas entradas).
 
 ## 10. Fora desta versão (registrado)
 
