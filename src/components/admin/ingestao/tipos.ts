@@ -20,6 +20,7 @@ export const ROTULO_ALARME: Record<TipoAlarmeIngestao, string> = {
   carga_esperada_nao_chegou: 'Carga esperada não chegou',
   operacoes_puladas:         'Operações puladas pela RPA',
   operacoes_removidas:       'Operações removidas',
+  vendas_api_divergencia:    'Vendas pela API divergem do upload',
 }
 
 export function rotuloAlarme(tipo: string): string {
@@ -32,6 +33,8 @@ export const ROTULO_PROCESSO: Record<string, string> = {
   'monde-reconciliacao':   'Reconciliação diária (Monde)',
   'cdi-mensal':            'Ingestão mensal do CDI',
   'ingestao-vigia':        'O próprio vigia',
+  'monde-vendas-produto':  'Vendas pela API (Monde)',
+  'monde-vendas-conferencia': 'Conferência Vendas API × upload',
 }
 
 export function rotuloProcesso(processo: string): string {

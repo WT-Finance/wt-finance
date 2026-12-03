@@ -24,7 +24,7 @@ import type {
   AlarmeIngestao, TipoAlarmeIngestao,
   AlarmeChecksumFalho, AlarmeAnoFechadoAlterado, AlarmeParNovoBandeja,
   AlarmeProcessoSemResultado, AlarmeCargaEsperadaNaoChegou,
-  AlarmeOperacoesPuladas, AlarmeOperacoesRemovidas,
+  AlarmeOperacoesPuladas, AlarmeOperacoesRemovidas, AlarmeVendasApiDivergencia,
 } from '@/lib/email/template'
 import type { BaseIngestao } from './bases'
 import type { Json } from '@/types/database'
@@ -305,6 +305,13 @@ export function comoAlarmeIngestao(tipoEsperado: string, detalhe: unknown): Alar
       return typeof o.cargaId === 'string' && Array.isArray(o.operacoes)
         && o.operacoes.every((n) => typeof n === 'string')
         ? (o as unknown as AlarmeOperacoesRemovidas) : null
+    // v6.6.0 — sem este ramo o e-mail que falhou NUNCA seria reenviado (o `default` devolve null e o
+    // vigia pula o pendente).
+    case 'vendas_api_divergencia':
+      return typeof o.reais === 'number' && typeof o.emTransito === 'number'
+        && typeof o.vendasUpload === 'number' && typeof o.vendasApi === 'number'
+        && Array.isArray(o.amostra) && o.amostra.every((s) => typeof s === 'string')
+        ? (o as unknown as AlarmeVendasApiDivergencia) : null
     default:
       return null
   }

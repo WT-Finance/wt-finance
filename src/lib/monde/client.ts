@@ -1,5 +1,5 @@
 import 'server-only'
-import type { z } from 'zod'
+import { z } from 'zod'
 import {
   zPaginaVendas, zVendaDetalhe, zPessoa, zProdutoCatalogoDetalhe, zPaginaCatalogo, zCamposPersonalizados,
   type PaginaVendas, type VendaDetalhe, type Pessoa,
@@ -32,6 +32,17 @@ export const TAMANHO_PAGINA = 50
  * da lista, sai de `espelhaveis_ids` e a cura a REMOVE do espelho (havia 23 no espelho em 05/10).
  */
 export const STATUS_LISTA = 'opened,closed,canceled'
+
+/**
+ * Status e situação de produto do RELATÓRIO `sales_by_products` (v6.6.0). Filtros SEMPRE explícitos: o
+ * padrão da API já é este par, mas um padrão que mude sem aviso alteraria a base paralela em silêncio —
+ * e o upload (contra o qual ela é conferida) exporta exatamente "ativos de vendas abertas/fechadas".
+ */
+export const STATUS_RELATORIO_VENDAS = 'opened,closed'
+export const STATUS_PRODUTO_RELATORIO = 'active'
+
+const RE_DATA = /^\d{4}-\d{2}-\d{2}$/
+const RE_DATA_HORA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/
 
 const TIMEOUT_MS = 20_000
 const MAX_TENTATIVAS_429 = 4
@@ -80,6 +91,10 @@ export interface OpcoesCliente {
 
 export interface ClienteMonde {
   listarVendas(cursor: string | null): Promise<PaginaVendas>
+  /** v6.6.0: página de `/sales?updated_since=` (vendas alteradas; `desde` em Brasília, `AAAA-MM-DDTHH:MM:SS`). */
+  listarAlteradasDesde(desde: string, cursor: string | null): Promise<PaginaVendas>
+  /** v6.6.0: página de `/reports/sales_by_products` por data da venda (`de`/`ate` = `AAAA-MM-DD`, inclusivos). */
+  relatorioVendasPorProduto(de: string, ate: string, cursor: string | null): Promise<PaginaRelatorioVendas>
   detalheVenda(id: string): Promise<{ detalhe: VendaDetalhe; raw: unknown }>
   /** `null` quando o Monde não tem a pessoa (404). */
   pessoa(id: string): Promise<Pessoa | null>
@@ -105,6 +120,40 @@ export function queryListaVendas(cursor: string | null): string {
   const base = `size=${TAMANHO_PAGINA}&status=${STATUS_LISTA}`
   return cursor ? `${base}&cursor=${encodeURIComponent(cursor)}` : `${base}&page=1`
 }
+
+/**
+ * Query de `/sales?updated_since=` (v6.6.0): vendas ALTERADAS desde um instante, com os três status
+ * (a venda cancelada tem de aparecer — é alteração). `desde` é relógio de parede de BRASÍLIA, sem fuso
+ * (`AAAA-MM-DDTHH:MM:SS`); o formato é validado antes de ser interpolado na URL.
+ */
+export function queryAlteradasDesde(desde: string, cursor: string | null): string {
+  if (!RE_DATA_HORA.test(desde)) throw new Error(`[monde:sales] updated_since inválido: "${desde}" (esperado AAAA-MM-DDTHH:MM:SS).`)
+  const base = `updated_since=${desde}&status=${STATUS_LISTA}&size=${TAMANHO_PAGINA}`
+  return cursor ? `${base}&cursor=${encodeURIComponent(cursor)}` : `${base}&page=1`
+}
+
+/**
+ * Query de `/reports/sales_by_products` (v6.6.0): vendas por data da VENDA, `de`/`ate` inclusivos
+ * (`AAAA-MM-DD`). Os filtros viajam também nas páginas com cursor.
+ */
+export function queryRelatorioVendasPorProduto(de: string, ate: string, cursor: string | null): string {
+  if (!RE_DATA.test(de) || !RE_DATA.test(ate)) {
+    throw new Error(`[monde:sales_by_products] intervalo inválido: "${de}" a "${ate}" (esperado AAAA-MM-DD).`)
+  }
+  const base = `date_field=sale_date&date_from=${de}&date_to=${ate}` +
+    `&status=${STATUS_RELATORIO_VENDAS}&product_status=${STATUS_PRODUTO_RELATORIO}&size=${TAMANHO_PAGINA}`
+  return cursor ? `${base}&cursor=${encodeURIComponent(cursor)}` : `${base}&page=1`
+}
+
+/** Envelope da página do relatório. As linhas são validadas uma a uma no transform (`vendas-produto/transform.ts`). */
+const zPaginaRelatorioVendas = z.object({
+  data: z.array(z.record(z.string(), z.unknown())),
+  pagination: z.object({
+    has_next_page: z.boolean(),
+    next_cursor: z.string().nullable().optional(),
+  }).passthrough(),
+}).passthrough()
+export type PaginaRelatorioVendas = z.infer<typeof zPaginaRelatorioVendas>
 
 export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
   const key = chaveV3()
@@ -197,6 +246,18 @@ export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
       const json = await get(`/sales?${queryListaVendas(cursor)}`, 'sales')
       if (json === null) throw new ErroMonde(404, 'sales')
       return validar(zPaginaVendas, json, 'sales')
+    },
+
+    async listarAlteradasDesde(desde, cursor) {
+      const json = await get(`/sales?${queryAlteradasDesde(desde, cursor)}`, 'sales')
+      if (json === null) throw new ErroMonde(404, 'sales')
+      return validar(zPaginaVendas, json, 'sales')
+    },
+
+    async relatorioVendasPorProduto(de, ate, cursor) {
+      const json = await get(`/reports/sales_by_products?${queryRelatorioVendasPorProduto(de, ate, cursor)}`, 'sales_by_products')
+      if (json === null) throw new ErroMonde(404, 'sales_by_products')
+      return validar(zPaginaRelatorioVendas, json, 'sales_by_products')
     },
 
     async detalheVenda(id) {

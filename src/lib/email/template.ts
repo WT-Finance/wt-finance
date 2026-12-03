@@ -520,6 +520,7 @@ export type TipoAlarmeIngestao =
   | 'carga_esperada_nao_chegou'
   | 'operacoes_puladas'
   | 'operacoes_removidas'
+  | 'vendas_api_divergencia'
 
 /** Carga rejeitada por checksum (ou outra rejeição de conteúdo) — chave do incidente = `cargaId`. */
 export interface AlarmeChecksumFalho {
@@ -598,6 +599,22 @@ export interface AlarmeOperacoesRemovidas {
   operacoes: string[]
 }
 
+/** Conferência diária (v6.6.0): a base de Vendas lida da API do Monde diverge do upload em vendas que NÃO
+ *  foram editadas depois da exportação ("reais"). Alarme de ESTADO — fica aberto até a divergência acabar.
+ *  A amostra já vem aparada (número da venda e valores, nada de pessoa) e truncada. */
+export interface AlarmeVendasApiDivergencia {
+  tipo:         'vendas_api_divergencia'
+  reais:        number
+  /** Divergentes por edição posterior ao upload — registradas, não alarmadas. */
+  emTransito:   number
+  vendasUpload: number
+  vendasApi:    number
+  /** 'AAAA-MM-DD' (primeiro/último dia conferido) — `null` se o banco não informou. */
+  janelaDe:     string | null
+  janelaAte:    string | null
+  amostra:      string[]
+}
+
 /** Um alarme de ingestão JÁ DECIDIDO — `enviarAlarmeIngestao`/este template não decidem se
  *  há alarme, só formatam e enviam o que outro módulo decidiu (anexo v6.0.0/M6 §5). */
 export type AlarmeIngestao =
@@ -608,6 +625,13 @@ export type AlarmeIngestao =
   | AlarmeCargaEsperadaNaoChegou
   | AlarmeOperacoesPuladas
   | AlarmeOperacoesRemovidas
+  | AlarmeVendasApiDivergencia
+
+/** 'AAAA-MM-DD' → 'DD/MM/AAAA' sem passar por `Date` (nenhum deslocamento de fuso possível). */
+function dataIsoParaBR(iso: string): string {
+  const [a, m, d] = iso.split('-')
+  return `${d}/${m}/${a}`
+}
 
 /** Par rótulo/valor da caixa de detalhe — MÓDULO-level (não local a uma função) para ser
  *  reusado pelo template de alarme sem duplicar o helper de `templateNotificacaoAcessoSolicitado`. */
@@ -724,6 +748,20 @@ function montarCorpoAlarme(a: AlarmeIngestao): CorpoAlarme {
         ],
         lista: { rotulo: 'Operações removidas', itens: listaTruncadaAlarme(a.operacoes) },
       }
+    case 'vendas_api_divergencia':
+      return {
+        titulo: `${numPt(a.reais)} venda(s) da API divergem do upload — Vendas`,
+        linhas: [
+          ['Vendas divergentes', numPt(a.reais)],
+          ['Em trânsito (editadas após o upload)', numPt(a.emTransito)],
+          ['Vendas no upload', numPt(a.vendasUpload)],
+          ['Vendas na API', numPt(a.vendasApi)],
+          ...(a.janelaDe && a.janelaAte
+            ? [['Período conferido', `${dataIsoParaBR(a.janelaDe)} a ${dataIsoParaBR(a.janelaAte)}`] as [string, string]]
+            : []),
+        ],
+        lista: { rotulo: 'Amostra (venda — diferença)', itens: listaTruncadaAlarme(a.amostra) },
+      }
   }
 }
 
@@ -751,6 +789,8 @@ function primeiraLinhaAlarme(a: AlarmeIngestao): string {
       return `A RPA PULOU ${numPt(a.puladas.length)} operação(ões) ao extrair "${ROTULO_BASE['lancamentos-operacao']}" — elas não estão no arquivo da carga aplicada.`
     case 'operacoes_removidas':
       return `Uma carga aplicada REMOVEU ${numPt(a.operacoes.length)} operação(ões) que a base "${ROTULO_BASE['lancamentos-operacao']}" tinha.`
+    case 'vendas_api_divergencia':
+      return `A conferência diária entre o upload de Vendas e a base lida da API do Monde achou ${numPt(a.reais)} venda(s) com valor diferente (ou presente só de um lado) que NÃO foram editadas depois da exportação. O alarme fica aberto até a divergência acabar.`
   }
 }
 
@@ -765,6 +805,7 @@ function assuntoBaseAlarme(a: AlarmeIngestao): string {
     case 'carga_esperada_nao_chegou': return `Carga esperada não chegou — ${ROTULO_BASE[a.base]}`
     case 'operacoes_puladas':         return `${numPt(a.puladas.length)} operação(ões) pulada(s) pela RPA — ${ROTULO_BASE['lancamentos-operacao']}`
     case 'operacoes_removidas':       return `${numPt(a.operacoes.length)} operação(ões) removida(s) — ${ROTULO_BASE['lancamentos-operacao']}`
+    case 'vendas_api_divergencia':    return `${numPt(a.reais)} venda(s) da API divergem do upload — Vendas`
   }
 }
 
