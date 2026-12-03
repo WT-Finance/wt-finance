@@ -3,7 +3,7 @@
 **Status:** aceito (v6.6.0, em implementação) · **Data:** 2026-12-03 ·
 **Contexto:** v6.6.0, "Fonte API, etapa 1: Vendas pela API do Monde" (primeira da série v6.6.0 → v6.6.4 → v7.0.0, decidida pelo Yan em 03/12/2026; Rota A) ·
 **Briefing:** `docs/briefings/briefing-v6-6-0-fonte-api-vendas.md` ·
-**Migrations:** `0310` (aditiva: tabelas, view, 7 RPCs, 2 crons inativos) e `0311` (destrutiva por classificação — alarga CHECKs do vigia; patch em `supabase/patches/`, aplicação humana em TTY, a versão funciona sem ela) ·
+**Migrations:** `0310` (aditiva: tabelas, view, 7 RPCs, 2 crons inativos) e `0311` (destrutiva por classificação — alarga CHECKs do vigia; nasceu como patch em `supabase/patches/`, aplicada pelo Yan em TTY em 03/12; a versão funciona sem ela) ·
 **Código:** `src/lib/monde/` (cliente do relatório, transform, orquestração), `src/app/api/monde/ingest/route.ts` (modos `vendas-produto` e `vendas-conferencia`)
 
 > Numeração conferida contra `docs/adr/` (último real: ADR 0185) e contra as worktrees irmãs (nenhum `0186*`) em 03/12/2026.

@@ -11,7 +11,7 @@ A partir de v4.4.0 este projeto adota [Versionamento Semântico](https://semver.
 MINOR · **Fonte API — etapa 1: Vendas pela API do Monde**, em paralelo ao upload "Vendas por produto". Briefing
 `docs/briefings/briefing-v6-6-0-fonte-api-vendas.md`; out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-0_Fonte_API_Vendas.md`. Migration **0310** (aditiva, APLICADA em 03/12);
-patch **0311** (destrutiva, só CHECKs do vigia — Yan em TTY). ADR-0186. Nenhuma tela troca de fonte.
+**0311** (destrutiva, só CHECKs do vigia — APLICADA pelo Yan em TTY em 03/12). ADR-0186. Nenhuma tela troca de fonte.
 
 ### Adicionado
 
@@ -43,7 +43,9 @@ patch **0311** (destrutiva, só CHECKs do vigia — Yan em TTY). ADR-0186. Nenhu
 
 - 0310 aplicada por `db:migrate -- --aditiva` (backup-gate VERDE, 95/95, restore-test 3/3); ensaio em transação
   revertida antes. Baseline (`ultima_migration` 0310) e `database.ts` (7 RPCs) atualizados.
-- 0311 em `supabase/patches/`: alarga os CHECKs de processo do vigia e cria as 2 expectativas inativas.
+- 0311 (nasceu em `supabase/patches/`; `git mv` + ensaio revertido verde, aplicada pelo Yan com
+  `db:migrate -- --destrutiva` em 03/12): alarga os CHECKs de processo do vigia e cria as 2 expectativas inativas.
+  Conferida no catálogo e via REST; baseline regenerado (`ultima_migration` 0311).
 
 ### Paridade (M6)
 

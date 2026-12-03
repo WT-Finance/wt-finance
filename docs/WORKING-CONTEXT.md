@@ -16,17 +16,16 @@
 ## Em voo — v6.6.0 "Fonte API, etapa 1: Vendas pela API do Monde" (PR #318, branch `feat/v6-6-0-fonte-api-vendas`, aguardando merge)
 
 Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-0_Fonte_API_Vendas.md` · ADR-0186. Migration **0310
-APLICADA** (03/12, aditiva) · **0311** (destrutiva, só CHECKs do vigia) **pronta para aplicação** em
-`supabase/migrations/` desde 03/12 14:27 (`git mv`; pré-voo + ensaio em transação revertida verdes; é a ÚNICA
-pendente) — **falta só o Yan rodar `npm run db:migrate -- --destrutiva` em TTY**; depois a sessão regenera o
-baseline. Banco na **0310**, livre **0312**. ADR livre **0187**.
+APLICADA** (03/12, aditiva) · **0311** (destrutiva, só CHECKs do vigia) **APLICADA** pelo Yan em TTY (03/12, entre
+14:27 e 14:34; conferida no catálogo e via REST; baseline regenerado). Banco na **0311**, livre **0312**. ADR livre
+**0187**.
 
 - Base de Vendas paralela pela API (`monde.vendas_produto_*`), carregada por inteiro (2023→hoje) em 03/12 a partir
   da worktree; conferência diária venda a venda contra o upload com alarme `vendas_api_divergencia`. **Paridade
   medida em 03/12: 30.664 vendas iguais ao centavo, 211 em trânsito (todas editadas no Monde após a exportação),
   0 reais.** Contagem regressiva de ~4 semanas de paridade antes de trocar telas começa quando o cron ligar. Nenhuma tela
   troca de fonte. Incremental do espelho passa a usar `updated_since`.
-- Os 2 crons novos (`monde-vendas-produto`, `monde-vendas-conferencia`) estão **desligados**. Ordem: 0311 em TTY →
+- Os 2 crons novos (`monde-vendas-produto`, `monde-vendas-conferencia`) estão **desligados**. Ordem: (0311 ✅ aplicada) →
   merge → `SELECT public.monde_vp_cron_definir(true);` **em até ~2 semanas** desta carga (a descoberta tem teto de 100
   páginas a partir do checkpoint de 03/12; passou disso, recuar `vp_updated_since` — comando no §9 do out-briefing)
   → ligar as 2 expectativas do vigia após a 1ª execução.
@@ -489,7 +488,7 @@ patches de segurança encadeados: v5.9.7 (`next`), v5.10.1 (`vitest`/`esbuild`) 
 | | |
 |---|---|
 | Produção | **v6.5.3** (PR #316, mergeado 26/11 às 16:42); v6.6.0 aguardando merge |
-| Última migration aplicada | **0310** (v6.6.0 — base de Vendas pela API, aditiva, 03/12) · **0311** (destrutiva) em `supabase/migrations/`, pendente de aplicação pelo Yan em TTY · próxima livre: **0312** |
+| Última migration aplicada | **0311** (v6.6.0 — vigia aceita os 2 processos de Vendas da API, destrutiva, aplicada pelo Yan em TTY, 03/12) · 0310 (base de Vendas pela API, aditiva, 03/12) · próxima livre: **0312** |
 | Último ADR | **0186** (v6.6.0 — Vendas pela API do Monde em paralelo) · próximo livre: **0187** |
 | Suíte | **2.963 verdes + 6 skipped**, 162 arquivos (fechamento da v6.6.0, 03/12); vermelhos esperados: 2 oráculos de ingestão sem fixture (`demonstrativo-cru`, B-38; `contas-receber-cru-24`). Contratos do `rpc-contrato` dão 57014 se a suíte rodar junto com carga pesada no banco |
 

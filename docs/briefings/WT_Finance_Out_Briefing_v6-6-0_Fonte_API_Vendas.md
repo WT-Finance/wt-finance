@@ -2,8 +2,9 @@
 
 **MINOR** · **PR #318** (draft) · Branch `feat/v6-6-0-fonte-api-vendas` · Base `fda75220` (merge do #313, roteiro da série) · Briefing
 `docs/briefings/briefing-v6-6-0-fonte-api-vendas.md` · Migration **0310** (aditiva, **APLICADA em 03/12 13:02**) ·
-Migration **0311** (destrutiva; nasceu em `supabase/patches/`, movida para `supabase/migrations/` em 03/12 14:27
-para aplicação; **NÃO aplicada** — Yan em TTY) · ADR-**0186** · Banco na **0310**, livre **0312**; ADR livre **0187**.
+Migration **0311** (destrutiva; nasceu em `supabase/patches/`, movida para `supabase/migrations/` em 03/12 14:27;
+**APLICADA pelo Yan em TTY em 03/12**, entre 14:27 e 14:34) · ADR-**0186** · Banco na **0311**, livre **0312**; ADR
+livre **0187**.
 
 ## 1. Origem
 
@@ -51,7 +52,7 @@ abertura foi "valide o plano/briefing com o advisor e siga de forma autônoma".
   saída do gerador — o arquivo inteiro NÃO foi regenerado porque o CLI fixado (2.122.1) emite outro formato
   (`Record<PropertyKey, never>`) e o 3.x falha; regenerar tudo traria um diff de formato sem relação com a versão.
   Desvio consciente do item 5 do DoD, registrado aqui.
-- **Patch 0311 (destrutiva, NÃO aplicada):** alarga os 2 CHECKs fechados do vigia (`ingestao_execucao_processo_valido`,
+- **0311 (destrutiva, APLICADA pelo Yan em TTY em 03/12 — nasceu como patch):** alarga os 2 CHECKs fechados do vigia (`ingestao_execucao_processo_valido`,
   `ingestao_expectativa_alvo_valido`) com `monde-vendas-produto` e `monde-vendas-conferencia`, recria
   `ingestao_execucao_abrir` com os 6 processos e cria as 2 expectativas **inativas** (60 min / 30 h). Sem ela o código
   roda igual: `abrirExecucao` devolve `null` (um `console.error` por tick) e o vigia não acompanha os 2 processos.
@@ -71,6 +72,14 @@ abertura foi "valide o plano/briefing com o advisor e siga de forma autônoma".
   DEFINER`/`search_path` iguais. Depois do `ROLLBACK`, hashes dos 2 CHECKs e da função, ACL e expectativas idênticos
   ao estado anterior. Único rastro: números consumidos da sequência `ingestao.expectativa_id_seq` (buraco
   inofensivo na numeração).
+  **Aplicada pelo Yan em TTY (03/12, entre 14:27 e 14:34) e conferida às 14:34:** `migration list --linked` com a
+  0311 local = remoto; os 2 CHECKs vivos com os 6 processos (ramo `base` com as mesmas 5 bases, `ELSE false`
+  preservado); `ingestao_execucao_abrir` com os 2 nomes novos, ACL só `service_role`, `SECURITY DEFINER`,
+  `search_path=''`; 2 expectativas **inativas** (60 min / 30 h); nenhuma execução dos processos novos ainda (crons
+  desligados). **Via REST com service_role** o corpo novo executou e recusou um nome inventado (HTTP 400
+  `PROCESSO_INVALIDO`, sem gravar — a aceitação dos nomes novos foi provada no ensaio, sem deixar execução órfã em
+  produção). Baseline regenerado (`ultima_migration` 0311; diff = só o hash da função e os 2 CHECKs) e teste de
+  drift verde.
 
 ## 4. Carga inicial e paridade de período longo (M6)
 
@@ -226,11 +235,8 @@ convenção de migration/RPC — o checklist do `revisor-db` fica intocado de pr
    "de outros", comissão/receitas e Webhooks), trocar a da Vercel por ela e deixar a que grava só para a
    conciliação. O código só faz GET; a troca separa o rastro no Histórico do Monde e tira o poder de escrita do
    servidor.
-2. **0311 em TTY** (recomendado ANTES de ligar os crons). **Preparada em 03/12 14:27** (§3): o arquivo já está em
-   `supabase/migrations/`, o teste foi reapontado e o ensaio revertido deu verde. Falta só, num terminal de verdade:
-   `cd /home/yan-wt/projects/wt-finance/.claude/worktrees/feat-v6-6-0-fonte-api-vendas && npm run db:migrate -- --destrutiva`
-   (abortou por `lock_timeout`? repetir). Depois avise a sessão: ela regenera o baseline (`npm run db:baseline`) e
-   commita no PR.
+2. ✅ **0311 em TTY — FEITO em 03/12** (preparada 14:27, aplicada pelo Yan, conferida e baseline regenerado às
+   14:34 — §3).
 3. **Mergear** (a 0310 já está aplicada; a rota antiga convive com ela — os crons novos estão desligados).
 4. **Depois do deploy, ligar os crons:** `SELECT public.monde_vp_cron_definir(true);` no SQL editor (ou peça à
    sessão). ⚠️ Fazer em até ~2 semanas desta carga: a descoberta parte do checkpoint de hoje e tem teto de 100
