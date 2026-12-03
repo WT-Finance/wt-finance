@@ -300,6 +300,24 @@ Desenho que os números sugerem (decisão técnica de uma versão futura, não d
 
 ---
 
+## 7b. Roteiro decidido pelo Yan (03/12)
+
+Série "Fonte API", uma versão mergeada e em produção por etapa, cada base em paralelo com o upload do mesmo dia
+(~4 semanas de oráculo) antes de a tela trocar de fonte:
+
+| Versão | Etapa |
+|---|---|
+| **v6.6.0** | Fonte API — etapa 1: Vendas pelo relatório `sales_by_products`; `updated_since` no espelho de vendas; `visas` no transform |
+| **v6.6.1** | etapa 2: espelho de contas (`/bills` + categorias + itens + rateio por centro), webhooks `bills.changed` + conferência diária; sem trocar fonte de tela |
+| **v6.6.2** | etapa 3: Em aberto e Contas a receber, depois Movimentação, Centro de custo e Operação (aposenta a RPA) |
+| **v6.6.3** | etapa 4: Demonstrativo remontado sobre o espelho de contas |
+| **v6.6.4** | etapa 5: Pessoas |
+| **v7.0.0** | desligar os uploads (cards, conferências, migrations destrutivas aplicadas pelo Yan em TTY) |
+
+Os números seguem a ordem de merge: uma melhoria paralela mergeada no meio da série pega o próximo número livre e
+desloca as etapas seguintes. A série é identificada pelo título "Fonte API — etapa N". Cada etapa tem briefing próprio
+(Rota A): tolerância de resíduo, telas que trocam de fonte, tratamento da Welcome.
+
 ## 7a. Adendo de 23/11 — permissões liberadas
 
 Mesma chave, os 13 `GET` que davam 403 em 19/11 repetidos:
