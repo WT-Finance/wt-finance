@@ -1,7 +1,12 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { BASES_INGESTAO, BASES_COM_ESCOPO_DE_CHAVE, BASES_MULTIARQUIVO } from './bases'
+import { PROCESSOS_AGENDADOS } from './execucao'
+
+// `execucao.ts` é `server-only` — neutralizado no vitest (molde de execucao.test.ts). Só a constante é
+// lida; o cliente admin não é chamado (lê env só quando invocado).
+vi.mock('server-only', () => ({}))
 
 // As bases do contrato vivem em VÁRIOS lugares: `bases.ts` (rota, UI, escopo), o CHECK de
 // `app.api_chave.escopo_bases` na migration 0274, o CHECK `ingestao_carga_base_valida` de
@@ -35,10 +40,20 @@ import { BASES_INGESTAO, BASES_COM_ESCOPO_DE_CHAVE, BASES_MULTIARQUIVO } from '.
 //   • as três RPCs com `BASE_INVALIDA` são redefinidas pela `0304_centro_custo_base.sql` com a 7ª base (o
 //     teste pega a definição vigente por nome, então já a segue);
 //   • sem RPA nem expectativa do vigia: segunda exceção DECLARADA.
+//
+// v6.6.0 (Vendas pela API do Monde — dois PROCESSOS novos, nenhuma base nova):
+//   • os dois CHECKs do vigia (`ingestao_execucao_processo_valido`, `ingestao_expectativa_alvo_valido`) e a
+//     lista interna de `ingestao_execucao_abrir` passam a 6 processos na destrutiva
+//     `0311_ingestao_processos_vendas_produto.sql` (nasceu em supabase/patches/; `git mv` em 03/12 para o Yan
+//     aplicar em TTY) — a 0280 fica com a lista de 4, como registro. O ramo `base` da expectativa segue IDÊNTICO.
 const RAIZ = join(__dirname, '..', '..', '..')
 const PASTA_MIGRATIONS = join(RAIZ, 'supabase/migrations')
 const SQL = readFileSync(join(PASTA_MIGRATIONS, '0274_role_ingestor_e_escopo_api_chave.sql'), 'utf8')
-const SQL_0280 = readFileSync(join(PASTA_MIGRATIONS, '0280_ingestao_execucao_alarmes_vigia.sql'), 'utf8')
+/** Os CHECKs VIGENTES do vigia (expectativa e execução) — a 0311 recriou os dois (a 0280 os criou). Sem os
+ *  comentários: o DOWN, comentado no fim do arquivo, repete os CHECKs com a lista antiga de 4 processos. */
+const SQL_VIGIA = semComentariosSql(
+  readFileSync(join(PASTA_MIGRATIONS, '0311_ingestao_processos_vendas_produto.sql'), 'utf8'),
+)
 const SQL_PATCH = semComentariosSql(
   readFileSync(join(PASTA_MIGRATIONS, '0305_centro_custo_checks_ingestao.sql'), 'utf8'),
 )
@@ -192,14 +207,16 @@ describe('paridade — bases do contrato de ingestão: bases.ts ↔ ingestao.pro
   })
 })
 
-// A QUINTA repetição (0280, M6): o CHECK `ingestao_expectativa_alvo_valido` (as bases que o vigia
-// pode esperar). `contas-receber` e `lancamentos-centro-custo` ficam FORA por decisão declarada (sem
-// expectativa de vigia por ora).
+// A QUINTA repetição (0280, M6; recriada pela 0311, v6.6.0): o CHECK `ingestao_expectativa_alvo_valido`
+// (as bases que o vigia pode esperar). `contas-receber` e `lancamentos-centro-custo` ficam FORA por
+// decisão declarada (sem expectativa de vigia por ora).
 // O mesmo CHECK repete os PROCESSOS de `ingestao.execucao` — e uma divergência ali deixaria o
-// vigia esperando um processo que não consegue gravar execução (ou o contrário).
-describe('paridade — bases e processos da ingestão: 0280 (expectativa, execução)', () => {
+// vigia esperando um processo que não consegue gravar execução (ou o contrário). A lista de processos
+// mora em QUATRO lugares (os dois CHECKs, o array de `ingestao_execucao_abrir` e `PROCESSOS_AGENDADOS`
+// em execucao.ts, que tipa quem chama a RPC) — os quatro são comparados aqui.
+describe('paridade — bases e processos da ingestão: 0311 (expectativa, execução, ingestao_execucao_abrir)', () => {
   function listaDoRamo(ramo: 'processo' | 'base'): string[] {
-    const m = SQL_0280.match(
+    const m = SQL_VIGIA.match(
       new RegExp(`CONSTRAINT ingestao_expectativa_alvo_valido CHECK \\([\\s\\S]*?WHEN '${ramo}' THEN alvo IN \\(([\\s\\S]*?)\\)`),
     )
     expect(m, `ramo '${ramo}' do CHECK ingestao_expectativa_alvo_valido não encontrado`).not.toBeNull()
@@ -210,14 +227,31 @@ describe('paridade — bases e processos da ingestão: 0280 (expectativa, execu�
     expect(listaDoRamo('base')).toEqual([...BASES_COM_RPA])
   })
   it('o CHECK da expectativa fecha em ELSE false (CASE sem ELSE é fail-open sob CHECK)', () => {
-    const inicio = SQL_0280.indexOf('CONSTRAINT ingestao_expectativa_alvo_valido')
-    expect(SQL_0280.slice(inicio, SQL_0280.indexOf('END', inicio))).toMatch(/ELSE false\s*$/)
+    const inicio = SQL_VIGIA.indexOf('CONSTRAINT ingestao_expectativa_alvo_valido')
+    expect(SQL_VIGIA.slice(inicio, SQL_VIGIA.indexOf('END', inicio))).toMatch(/ELSE false\s*$/)
   })
-  it('os processos esperáveis são exatamente os processos que gravam execução (mesma ordem)', () => {
-    const m = SQL_0280.match(/CONSTRAINT ingestao_execucao_processo_valido CHECK \(\s*processo IN \(([\s\S]*?)\)\s*\)/)
+  it('os processos esperáveis são exatamente os processos que gravam execução e os de PROCESSOS_AGENDADOS (mesma ordem)', () => {
+    const m = SQL_VIGIA.match(/CONSTRAINT ingestao_execucao_processo_valido CHECK \(\s*processo IN \(([\s\S]*?)\)\s*\)/)
     expect(m, 'CHECK ingestao_execucao_processo_valido não encontrado').not.toBeNull()
     const daExecucao = [...m![1].matchAll(/'([a-z-]+)'/g)].map(x => x[1])
-    expect(daExecucao).toHaveLength(4)
+    expect(daExecucao).toHaveLength(6)
     expect(listaDoRamo('processo')).toEqual(daExecucao)
+    expect([...PROCESSOS_AGENDADOS]).toEqual(daExecucao)
+  })
+  it('ingestao_execucao_abrir (definição VIGENTE: a 0311 ou posterior) aceita exatamente PROCESSOS_AGENDADOS', () => {
+    // Pega a ÚLTIMA migration (ordem do nome) que recria a função — uma redefinição futura é seguida sozinha.
+    const abertura = /CREATE\s+(OR\s+REPLACE\s+)?FUNCTION\s+public\.ingestao_execucao_abrir\s*\(/i
+    const vigentes = readdirSync(PASTA_MIGRATIONS)
+      .filter(f => /^\d{4}_.*\.sql$/.test(f))
+      .sort()
+      .map(f => ({ arquivo: f, sql: semComentariosSql(readFileSync(join(PASTA_MIGRATIONS, f), 'utf8')) }))
+      .filter(x => abertura.test(x.sql))
+    expect(vigentes.length, 'nenhuma migration cria ingestao_execucao_abrir').toBeGreaterThan(0)
+    const { arquivo, sql } = vigentes[vigentes.length - 1]
+    expect(arquivo >= '0311', `vigente: ${arquivo} — a 0311 trouxe os processos de vendas da API`).toBe(true)
+    const corpo = sql.slice(sql.search(abertura))
+    const m = corpo.match(/p_processo\s*=\s*ANY\s*\(\s*ARRAY\[([\s\S]*?)\]::text\[\]\s*\)/)
+    expect(m, `lista ARRAY[…] de ingestao_execucao_abrir não encontrada (${arquivo})`).not.toBeNull()
+    expect([...m![1].matchAll(/'([a-z-]+)'/g)].map(x => x[1])).toEqual([...PROCESSOS_AGENDADOS])
   })
 })

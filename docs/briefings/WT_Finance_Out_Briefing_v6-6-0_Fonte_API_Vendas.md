@@ -2,8 +2,8 @@
 
 **MINOR** · **PR #318** (draft) · Branch `feat/v6-6-0-fonte-api-vendas` · Base `fda75220` (merge do #313, roteiro da série) · Briefing
 `docs/briefings/briefing-v6-6-0-fonte-api-vendas.md` · Migration **0310** (aditiva, **APLICADA em 03/12 13:02**) ·
-Patch **0311** (destrutiva, `supabase/patches/`, **NÃO aplicado** — Yan em TTY) · ADR-**0186** · Banco na **0310**,
-livre **0312** (a 0311 está reservada pelo patch); ADR livre **0187**.
+Migration **0311** (destrutiva; nasceu em `supabase/patches/`, movida para `supabase/migrations/` em 03/12 14:27
+para aplicação; **NÃO aplicada** — Yan em TTY) · ADR-**0186** · Banco na **0310**, livre **0312**; ADR livre **0187**.
 
 ## 1. Origem
 
@@ -57,8 +57,20 @@ abertura foi "valide o plano/briefing com o advisor e siga de forma autônoma".
   roda igual: `abrirExecucao` devolve `null` (um `console.error` por tick) e o vigia não acompanha os 2 processos.
   **Pré-voo feito em 03/12 (só leitura):** o corpo vivo de `ingestao_execucao_abrir` é **idêntico** ao do patch
   menos os 2 processos novos (comparação byte a byte do `prosrc`; `SECURITY DEFINER`, `search_path=''`, `VOLATILE`
-  iguais), e os 2 CHECKs vivos são exatamente os que o patch assume. Nenhuma migration destrutiva ficou em
-  `supabase/migrations/`.
+  iguais), e os 2 CHECKs vivos são exatamente os que o patch assume. Até o fechamento, nenhuma migration destrutiva
+  ficou em `supabase/migrations/`.
+  **Preparada para aplicação em 03/12 14:27 (pedido do Yan):** `git mv` para
+  `supabase/migrations/0311_ingestao_processos_vendas_produto.sql` (conteúdo idêntico, numeração conferida em todas
+  as branches locais e remotas); `bases-paridade.test.ts` passa a ler a 0311 e agora amarra as QUATRO cópias da lista
+  de processos (os 2 CHECKs, o array de `ingestao_execucao_abrir` e `PROCESSOS_AGENDADOS`). O classificador do gate a
+  dá como **destrutiva** e `migration list --linked` a mostra como a **única pendente**. **Ensaio contra produção em
+  transação revertida — verde:** o corpo vivo conferido de novo; a 0311 rodou em 850 ms com o guard `DO`;
+  `ingestao_execucao_abrir` aceitou os 2 processos novos e um antigo e recusou um inventado (`PROCESSO_INVALIDO`); o
+  CHECK de execução recusou INSERT direto com processo inválido; o ramo `base` segue recusando `contas-receber` e o
+  `ELSE false` segue fechando tipo desconhecido; 2 expectativas inativas (60 min / 30 h); ACL/`SECURITY
+  DEFINER`/`search_path` iguais. Depois do `ROLLBACK`, hashes dos 2 CHECKs e da função, ACL e expectativas idênticos
+  ao estado anterior. Único rastro: números consumidos da sequência `ingestao.expectativa_id_seq` (buraco
+  inofensivo na numeração).
 
 ## 4. Carga inicial e paridade de período longo (M6)
 
@@ -214,9 +226,11 @@ convenção de migration/RPC — o checklist do `revisor-db` fica intocado de pr
    "de outros", comissão/receitas e Webhooks), trocar a da Vercel por ela e deixar a que grava só para a
    conciliação. O código só faz GET; a troca separa o rastro no Histórico do Monde e tira o poder de escrita do
    servidor.
-2. **Patch 0311 em TTY** (recomendado ANTES de ligar os crons; o pré-voo do §3 já foi feito). Quando for aplicar,
-   peça à sessão para preparar: ela move o arquivo para `supabase/migrations/` e reaponta o `bases-paridade.test.ts`
-   (que hoje lê a 0280 com 4 processos); você roda `npm run db:migrate -- --destrutiva`.
+2. **0311 em TTY** (recomendado ANTES de ligar os crons). **Preparada em 03/12 14:27** (§3): o arquivo já está em
+   `supabase/migrations/`, o teste foi reapontado e o ensaio revertido deu verde. Falta só, num terminal de verdade:
+   `cd /home/yan-wt/projects/wt-finance/.claude/worktrees/feat-v6-6-0-fonte-api-vendas && npm run db:migrate -- --destrutiva`
+   (abortou por `lock_timeout`? repetir). Depois avise a sessão: ela regenera o baseline (`npm run db:baseline`) e
+   commita no PR.
 3. **Mergear** (a 0310 já está aplicada; a rota antiga convive com ela — os crons novos estão desligados).
 4. **Depois do deploy, ligar os crons:** `SELECT public.monde_vp_cron_definir(true);` no SQL editor (ou peça à
    sessão). ⚠️ Fazer em até ~2 semanas desta carga: a descoberta parte do checkpoint de hoje e tem teto de 100
@@ -248,7 +262,7 @@ convenção de migration/RPC — o checklist do `revisor-db` fica intocado de pr
 ## 11. Arquivos
 
 Ver `git diff --stat fda75220..HEAD`. Novos: `supabase/migrations/0310_monde_vendas_produto.sql`,
-`supabase/patches/0311_ingestao_processos_vendas_produto.sql`, `docs/adr/0186-vendas-pela-api-monde-em-paralelo.md`,
+`supabase/migrations/0311_ingestao_processos_vendas_produto.sql` (nasceu em `supabase/patches/`), `docs/adr/0186-vendas-pela-api-monde-em-paralelo.md`,
 `src/lib/monde/vendas-produto/{transform,carga,conferencia}.ts` (+ testes), a fixture anonimizada
 `src/lib/monde/__fixtures__/sales-by-products-2026-10-01.json` (pagantes, passageiros, vendedores, fornecedores e
 documentos substituídos), o briefing e este out-briefing. Alterados: `client.ts`, `ingest.ts`, `transform.ts`,
