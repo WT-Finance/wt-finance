@@ -25,6 +25,7 @@ import { OrcamentoEsgotado, ErroMonde, ErroTransitorio, type ClienteMonde } from
 import { transformSale, type VendaEspelho } from './transform'
 import { CacheNomes, carregarCampos } from './nomes'
 import type { Cabecalho, VendaDetalhe } from './schemas'
+import { brasilia, recuarMinutos } from './vendas-produto/carga'
 
 /** Client mínimo (supabase-js/admin) — só o que a ingestão usa. Evita acoplar a database.ts. */
 export interface MondeDb {
@@ -121,6 +122,126 @@ export async function varrerCabecalhos(
     (r.invalidos ? ` · ${r.invalidos} INVÁLIDOS` : '') + ` · corte ${opts.corte} ${r.chegou_no_corte ? 'alcançado' : 'NÃO alcançado'}`,
   )
   return r
+}
+
+// ── 1b. Varredura por ALTERAÇÃO (v6.6.0) — só o modo `incremental` ───────────────────────
+//
+// `/sales?updated_since=` lista as vendas alteradas desde um instante (a edição só de produto ou de
+// pagamento aparece aqui; na lista por criação, não). Substitui a varredura por criação no incremental;
+// reconciliação/auditoria/window/backfill continuam com `varrerCabecalhos` (precisam de TODOS os
+// cabeçalhos do trimestre).
+
+/** Chave em `monde.ingest_control`. Distinta de `vp_updated_since` (checkpoint da base de Vendas por produto). */
+export const CONTROLE_ALTERADAS = 'monde_updated_since'
+/** Recomeça este tanto de minutos ANTES do checkpoint (folga contra relógio/commit em trânsito). */
+export const FOLGA_ALTERADAS_MIN = 5
+/** Sem checkpoint: olha 7 dias para trás (equivale ao corte antigo do incremental). */
+export const JANELA_ALTERADAS_DIAS = 7
+/** Estourou ⇒ a API ignorou o filtro em silêncio (devolveria as ~30 mil vendas): nada é gravado. */
+export const TETO_PAGINAS_ALTERADAS = 100
+const LOTE_REGISTRO = 500
+
+export interface ResultadoVarreduraAlteradas extends ResultadoVarredura {
+  /** `updated_since` usado nesta rodada (Brasília, `AAAA-MM-DDTHH:MM:SS`). */
+  desde: string
+  /** Checkpoint gravado (`null` = não avançou). */
+  checkpoint: string | null
+  /** Vendas listadas e enfileiradas para releitura. */
+  alteradas: number
+}
+
+export async function varrerAlteradas(
+  db: MondeDb,
+  cliente: ClienteMonde,
+  opts: { agora?: () => Date; tetoPaginas?: number; onLog?: (m: string) => void } = {},
+): Promise<ResultadoVarreduraAlteradas> {
+  const teto = opts.tetoPaginas ?? TETO_PAGINAS_ALTERADAS
+  const checkpointAnterior = await controleGet(db, CONTROLE_ALTERADAS)
+  // Instante de início capturado ANTES da 1ª página: o que mudar durante a listagem fica para o próximo tick.
+  const inicio = brasilia((opts.agora ?? (() => new Date()))())
+  const desde = checkpointAnterior !== null && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(checkpointAnterior)
+    ? recuarMinutos(checkpointAnterior, FOLGA_ALTERADAS_MIN)
+    : recuarMinutos(inicio.dataHora, JANELA_ALTERADAS_DIAS * 24 * 60)
+  const r: ResultadoVarreduraAlteradas = {
+    paginas: 0, registrados: 0, novos: 0, pendentes: 0, invalidos: 0,
+    chegou_no_corte: false, cursor_final: null, inicio_banco: null,
+    desde, checkpoint: null, alteradas: 0,
+  }
+
+  // Tudo em memória até a listagem TERMINAR: orçamento ou teto no meio não registram nem invalidam nada.
+  const linhas = new Map<string, Record<string, unknown>>()
+  // Identificação das linhas recusadas (até 10), para o operador achar a venda no Monde: sem isso o checkpoint
+  // fica parado e o log só diz "N inválidas".
+  const recusadas: string[] = []
+  try {
+    let cursor: string | null = null
+    for (;;) {
+      const pagina = await cliente.listarAlteradasDesde(desde, cursor)
+      r.paginas++
+      for (const c of pagina.data) {
+        const l = linhaDeCabecalho(c)
+        if (l) linhas.set(String(l.sale_id), l)
+        else {
+          r.invalidos++
+          if (recusadas.length < 10) {
+            recusadas.push(`id=${c.id ?? '?'} nº=${c.sale_number ?? '?'} data=${c.sale_date ?? '?'} criada=${c.created_at ?? '?'}`)
+          }
+        }
+      }
+      if (!pagina.pagination.has_next_page) break
+      if (r.paginas >= teto) {
+        throw new Error(`[monde:incremental] updated_since: mais de ${teto} páginas — filtro ignorado ou paginação sem fim; nada foi registrado nem o checkpoint avançou.`)
+      }
+      cursor = pagina.pagination.next_cursor ?? null
+      if (!cursor) throw new Error('[monde:incremental] updated_since: has_next_page sem next_cursor.')
+    }
+  } catch (e) {
+    if (!(e instanceof OrcamentoEsgotado)) throw e
+    opts.onLog?.(`varredura por alteração parou por orçamento em ${r.paginas} página(s) — nada registrado; repete no próximo tick`)
+    return r
+  }
+
+  const todas = [...linhas.values()]
+  for (let i = 0; i < todas.length; i += LOTE_REGISTRO) {
+    const parte = todas.slice(i, i + LOTE_REGISTRO)
+    const res = (await rpc(db, 'monde_cabecalho_registrar', { p_cabecalhos: parte })) as
+      { registrados: number; novos: number; pendentes: number; agora: string }
+    r.registrados += res.registrados
+    r.novos += res.novos
+    r.pendentes += res.pendentes
+    r.inicio_banco ??= res.agora
+  }
+  // Edição só de produto/pagamento não muda o hash do cabeçalho: sem invalidar, a venda não entraria na
+  // fila. `monde_cabecalho_invalidar(text[])` (por NÚMERO) é a única RPC de invalidação por venda — as outras
+  // são por intervalo de data (`forcar`) ou só marcam o resultado.
+  const numeros = todas.map((l) => String(l.venda_numero))
+  for (let i = 0; i < numeros.length; i += LOTE_REGISTRO) {
+    await rpc(db, 'monde_cabecalho_invalidar', { p_numeros: numeros.slice(i, i + LOTE_REGISTRO) })
+  }
+  r.alteradas = todas.length
+
+  // Linha sem id/data NÃO é enfileirável: avançar o checkpoint perderia essa alteração. Fica sem avançar
+  // (a janela inteira é refeita no tick seguinte) e o alarme de atraso de /metas enxerga pelo marcador.
+  if (r.invalidos === 0) {
+    await rpc(db, 'monde_ingest_control_set', { p_chave: CONTROLE_ALTERADAS, p_valor: inicio.dataHora })
+    r.checkpoint = inicio.dataHora
+    r.chegou_no_corte = true
+  } else {
+    opts.onLog?.(
+      `ATENÇÃO: ${r.invalidos} linha(s) da lista de alteradas sem id/número/data/criação — checkpoint NÃO avançou ` +
+      `(a janela é refeita a cada tick até a linha ser corrigida no Monde): ${recusadas.join('; ')}`,
+    )
+  }
+  opts.onLog?.(
+    `varredura por alteração: ${r.paginas} pág. · ${r.alteradas} venda(s) desde ${desde} · ${r.novos} novas, ${r.pendentes} p/ ler` +
+    ` · checkpoint ${r.checkpoint ?? 'NÃO avançou'}`,
+  )
+  return r
+}
+
+async function controleGet(db: MondeDb, chave: string): Promise<string | null> {
+  const v = await rpc(db, 'monde_ingest_control_get', { p_chave: chave })
+  return v === null || v === undefined || v === '' ? null : String(v)
 }
 
 // ── 2. Fila de detalhe ────────────────────────────────────────────────────────────────────
@@ -294,6 +415,11 @@ export async function sincronizar(
      * centenas de páginas e sobraria quase nada para a fila (MÉDIO do revisor).
      */
     varrer?: boolean
+    /**
+     * v6.6.0 — modo `incremental`: varre por ALTERAÇÃO (`/sales?updated_since`) em vez de por criação.
+     * `corte`/`cursorInicial` são ignorados. `agora` é o relógio injetável (teste).
+     */
+    porAlteracao?: { agora?: () => Date; tetoPaginas?: number }
     antesDaFila?: () => Promise<void>
     onLog?: (m: string) => void
   },
@@ -303,7 +429,9 @@ export async function sincronizar(
   await nomes.iniciar()
   const varredura: ResultadoVarredura = opts.varrer === false
     ? { paginas: 0, registrados: 0, novos: 0, pendentes: 0, invalidos: 0, chegou_no_corte: true, cursor_final: null, inicio_banco: null }
-    : await varrerCabecalhos(db, cliente, { corte: opts.corte, cursorInicial: opts.cursorInicial, onLog: opts.onLog })
+    : opts.porAlteracao
+      ? await varrerAlteradas(db, cliente, { ...opts.porAlteracao, onLog: opts.onLog })
+      : await varrerCabecalhos(db, cliente, { corte: opts.corte, cursorInicial: opts.cursorInicial, onLog: opts.onLog })
   await opts.antesDaFila?.()
   const fila = await drenarFila(db, cliente, nomes, campos, {
     limite: opts.limiteFila ?? 400, revisitaDesde: opts.revisitaDesde, revisitaAntes: opts.revisitaAntes, onLog: opts.onLog,

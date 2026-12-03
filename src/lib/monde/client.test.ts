@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('server-only', () => ({}))
 
 import {
-  criarClienteMonde, queryListaVendas, OrcamentoEsgotado, ErroMonde, ErroTransitorio, STATUS_LISTA, INTERVALO_MS, BASE_URL_V3,
+  criarClienteMonde, queryListaVendas, queryAlteradasDesde, queryRelatorioVendasPorProduto, OrcamentoEsgotado, ErroMonde, ErroTransitorio, STATUS_LISTA, INTERVALO_MS, BASE_URL_V3,
 } from './client'
 
 /** Relógio e `fetch` falsos: `dormir` avança o relógio, então o teste mede o RITMO sem esperar. */
@@ -122,5 +122,82 @@ describe('criarClienteMonde', () => {
   it('sem MONDE_V3_API_KEY falha cedo, com mensagem de configuração', () => {
     delete process.env.MONDE_V3_API_KEY
     expect(() => criarClienteMonde()).toThrow(/MONDE_V3_API_KEY ausente/)
+  })
+})
+
+// ── v6.6.0: vendas alteradas (`updated_since`) e relatório `sales_by_products` ─────────────────
+describe('queryAlteradasDesde', () => {
+  it('1ª página por page=1 e depois por cursor codificado; três status; size 50', () => {
+    expect(queryAlteradasDesde('2026-12-03T09:55:00', null))
+      .toBe('updated_since=2026-12-03T09:55:00&status=opened,closed,canceled&size=50&page=1')
+    expect(queryAlteradasDesde('2026-12-03T09:55:00', 'eyJ--a=b'))
+      .toBe('updated_since=2026-12-03T09:55:00&status=opened,closed,canceled&size=50&cursor=eyJ--a%3Db')
+  })
+  it('recusa instante fora do formato (nada é interpolado na URL sem validar)', () => {
+    expect(() => queryAlteradasDesde('2026-12-03', null)).toThrow(/updated_since inválido/)
+    expect(() => queryAlteradasDesde('2026-12-03T09:55:00&status=x', null)).toThrow(/updated_since inválido/)
+  })
+})
+
+describe('queryRelatorioVendasPorProduto', () => {
+  it('filtros explícitos na 1ª página e TAMBÉM com cursor', () => {
+    const base = 'date_field=sale_date&date_from=2026-10-01&date_to=2026-10-01&status=opened,closed&product_status=active&size=50'
+    expect(queryRelatorioVendasPorProduto('2026-10-01', '2026-10-01', null)).toBe(`${base}&page=1`)
+    expect(queryRelatorioVendasPorProduto('2026-10-01', '2026-10-01', 'c=1')).toBe(`${base}&cursor=c%3D1`)
+  })
+  it('recusa data fora do formato', () => {
+    expect(() => queryRelatorioVendasPorProduto('01/10/2026', '2026-10-01', null)).toThrow(/intervalo inválido/)
+    expect(() => queryRelatorioVendasPorProduto('2026-10-01', '2026-10-01T00:00:00', null)).toThrow(/intervalo inválido/)
+  })
+})
+
+describe('criarClienteMonde — métodos da v6.6.0', () => {
+  it('listarAlteradasDesde: chama /sales com updated_since e devolve a página com o cursor', async () => {
+    const amb = ambiente([{ status: 200, body: { data: [], pagination: { has_next_page: true, next_cursor: 'cur' } } }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    const pagina = await c.listarAlteradasDesde('2026-12-03T09:55:00', null)
+    expect(amb.chamadas[0].url).toBe(`${BASE_URL_V3}/sales?updated_since=2026-12-03T09:55:00&status=opened,closed,canceled&size=50&page=1`)
+    expect(pagina.pagination.next_cursor).toBe('cur')
+  })
+
+  it('relatorioVendasPorProduto: chama o relatório com os filtros e valida o envelope', async () => {
+    const amb = ambiente([{ status: 200, body: { data: [{ id: 'a' }], pagination: { has_next_page: false, next_cursor: null } } }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    const pagina = await c.relatorioVendasPorProduto('2026-10-01', '2026-10-02', null)
+    expect(amb.chamadas[0].url).toBe(
+      `${BASE_URL_V3}/reports/sales_by_products?date_field=sale_date&date_from=2026-10-01&date_to=2026-10-02` +
+      '&status=opened,closed&product_status=active&size=50&page=1',
+    )
+    expect(pagina.data).toHaveLength(1)
+  })
+
+  it('relatório com envelope malformado LANÇA (não vira página vazia)', async () => {
+    const amb = ambiente([{ status: 200, body: { data: 'oops' } }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    await expect(c.relatorioVendasPorProduto('2026-10-01', '2026-10-01', null)).rejects.toThrow(/formato inesperado/)
+  })
+
+  it('mesmo ritmo e mesmo orçamento do /sales: duas chamadas a ≥1,3 s e prazo vencido não chama a API', async () => {
+    const amb = ambiente([{ status: 200, body: PAGINA }, { status: 200, body: PAGINA }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    await c.relatorioVendasPorProduto('2026-10-01', '2026-10-01', null)
+    await c.listarAlteradasDesde('2026-12-03T09:55:00', null)
+    expect(amb.chamadas[1].em - amb.chamadas[0].em).toBeGreaterThanOrEqual(INTERVALO_MS)
+
+    const amb2 = ambiente([{ status: 200, body: PAGINA }])
+    const c2 = criarClienteMonde({ fetchImpl: amb2.fetchImpl, agora: amb2.agora, dormir: amb2.dormir, prazo: amb2.agora() - 1 })
+    await expect(c2.relatorioVendasPorProduto('2026-10-01', '2026-10-01', null)).rejects.toBeInstanceOf(OrcamentoEsgotado)
+    await expect(c2.listarAlteradasDesde('2026-12-03T09:55:00', null)).rejects.toBeInstanceOf(OrcamentoEsgotado)
+    expect(amb2.chamadas).toHaveLength(0)
+  })
+
+  it('429 e 5xx seguem o mesmo tratamento (espera/ErroTransitorio)', async () => {
+    const amb = ambiente([{ status: 429, headers: { 'retry-after': '3' } }, { status: 200, body: PAGINA }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    await c.relatorioVendasPorProduto('2026-10-01', '2026-10-01', null)
+    expect(c.metricas.c429).toBe(1)
+    const amb2 = ambiente([{ status: 502 }, { status: 503 }, { status: 500 }])
+    const c2 = criarClienteMonde({ fetchImpl: amb2.fetchImpl, agora: amb2.agora, dormir: amb2.dormir })
+    await expect(c2.listarAlteradasDesde('2026-12-03T09:55:00', null)).rejects.toBeInstanceOf(ErroTransitorio)
   })
 })

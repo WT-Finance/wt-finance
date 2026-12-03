@@ -9,7 +9,29 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-11-26 (pós-merge da v6.5.3 — PR #316 mergeado às 16:42).
+Última atualização: 2026-12-03 (fechamento da v6.6.0 — aguardando merge).
+
+---
+
+## Em voo — v6.6.0 "Fonte API, etapa 1: Vendas pela API do Monde" (PR #318, branch `feat/v6-6-0-fonte-api-vendas`, aguardando merge)
+
+Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-0_Fonte_API_Vendas.md` · ADR-0186. Migration **0310
+APLICADA** (03/12, aditiva) · **0311** (destrutiva, só CHECKs do vigia) **APLICADA** pelo Yan em TTY (03/12, entre
+14:27 e 14:34; conferida no catálogo e via REST; baseline regenerado). Banco na **0311**, livre **0312**. ADR livre
+**0187**.
+
+- Base de Vendas paralela pela API (`monde.vendas_produto_*`), carregada por inteiro (2023→hoje) em 03/12 a partir
+  da worktree; conferência diária venda a venda contra o upload com alarme `vendas_api_divergencia`. **Paridade
+  medida em 03/12: 30.664 vendas iguais ao centavo, 211 em trânsito (todas editadas no Monde após a exportação),
+  0 reais.** Contagem regressiva de ~4 semanas de paridade antes de trocar telas começa quando o cron ligar. Nenhuma tela
+  troca de fonte. Incremental do espelho passa a usar `updated_since`.
+- Os 2 crons novos (`monde-vendas-produto`, `monde-vendas-conferencia`) estão **desligados**. Ordem: (0311 ✅ aplicada) →
+  merge → `SELECT public.monde_vp_cron_definir(true);` **em até ~2 semanas** desta carga (a descoberta tem teto de 100
+  páginas a partir do checkpoint de 03/12; passou disso, recuar `vp_updated_since` — comando no §9 do out-briefing)
+  → ligar as 2 expectativas do vigia após a 1ª execução.
+- 🔴 **Yan:** credencial do Monde só-leitura; ciência das exportações no Histórico do Monde; upload de Vendas da RPA
+  parado desde 01/12 (alarme aberto). Lista completa no §9 do out-briefing.
+- Série seguinte: v6.6.1 (espelho de contas + avaliar webhooks), ~4 semanas de paridade antes de trocar telas.
 
 ---
 
@@ -23,9 +45,6 @@ APLICADA** (26/11, aditiva). Banco na **0309**, livre **0310**. ADR livre **0186
   (linha do tempo + comentários + e-mail); coluna **%** (taxa ÷ antecipado) no Registro de Antecipações.
 - 🔴 **Yan, agora que está no ar:** conferir no Safari do Mac (roteiro no §7 do out-briefing; o `verificador-visual`
   não rodou — sessão sem login); avisar a usuária do print e os integradores da API (moeda opcional).
-- 🔴 **Yan, limpeza na raiz** (depois de mergear o PR de docs deste pós-merge): `git pull --ff-only`; remover a
-  worktree `fix-v6-5-3-solicitacoes` e as branches `fix/v6-5-3-solicitacoes` e `docs/pos-merge-v6-5-3` (as fixtures
-  git-ignored da worktree são cópias de `~/projects/arquivo-worktrees-janus/fixtures-ingestao/`).
 - 🔴 Dependabot: 26 alertas na `main` (2 críticos) — abrir patch de segurança.
 
 ---
@@ -468,10 +487,10 @@ patches de segurança encadeados: v5.9.7 (`next`), v5.10.1 (`vitest`/`esbuild`) 
 
 | | |
 |---|---|
-| Produção | **v6.4.2** (PR #306, mergeado 26/10 às 10:40) · banco na **0300** |
-| Última migration aplicada | **0300** (v6.4.2 — `IMOB` dissolvido no `INV`, destrutiva aplicada pelo Yan em TTY em 26/10) · próxima livre: **0301** |
-| Último ADR | **0183** (v6.4.0 — indicadores gerais do Financeiro) · próximo livre: **0184** |
-| Suíte | **2.567 verdes + 6 skipped**, 146 arquivos; com a 0300 aplicada, os 2 contratos do `IMOB` ficam verdes; vermelhos esperados: 2 oráculos de ingestão sem fixture (`demonstrativo-cru`, B-38; `contas-receber-cru-24`) — fechamento da v6.4.2, 26/10 |
+| Produção | **v6.5.3** (PR #316, mergeado 26/11 às 16:42); v6.6.0 aguardando merge |
+| Última migration aplicada | **0311** (v6.6.0 — vigia aceita os 2 processos de Vendas da API, destrutiva, aplicada pelo Yan em TTY, 03/12) · 0310 (base de Vendas pela API, aditiva, 03/12) · próxima livre: **0312** |
+| Último ADR | **0186** (v6.6.0 — Vendas pela API do Monde em paralelo) · próximo livre: **0187** |
+| Suíte | **2.963 verdes + 6 skipped**, 162 arquivos (fechamento da v6.6.0, 03/12); vermelhos esperados: 2 oráculos de ingestão sem fixture (`demonstrativo-cru`, B-38; `contas-receber-cru-24`). Contratos do `rpc-contrato` dão 57014 se a suíte rodar junto com carga pesada no banco |
 
 A v5 está encerrada: auditada, triada e limpa. O que ficou para a v6 está em `docs/backlog-v6.md` (30 itens); como o sistema funciona, em `docs/estado-do-projeto.md`.
 
@@ -566,7 +585,7 @@ só então puxar. Nunca `reset`.
   `npm run lint` e `db:migrate -- --aditiva` passam sem consulta ao classificador na primeira
   sessão interativa. A validação headless já foi exercitada.
 - **Sem CI.** Os gates são disciplina local (item B-16 do backlog v6).
-- **Dependabot:** 7 alertas no branch default (1 high, 5 moderate, 1 low) — triagem pendente. A
+- **Dependabot:** 26 alertas no branch default (2 critical, 3 high, 20 moderate, 1 low — push de 03/12) — triagem pendente. A
   rotina está declarada em `docs/estado-do-projeto.md` §10.
 
 ---

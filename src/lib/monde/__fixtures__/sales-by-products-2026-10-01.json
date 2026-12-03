@@ -1,0 +1,4519 @@
+{
+  "data": [
+    {
+      "id": "35d1027a-c4f7-44ff-a9d7-ceebc152768f",
+      "sale": {
+        "id": "c7ced356-05f3-4ec1-8db3-c6737589bda1",
+        "number": 75382,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "6a39d1e2-65c5-40e4-891d-73a9a54d0dbb",
+        "name": "Pagante 2",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "41eca27a-d612-48c5-bdf4-b3b45e9ed7ab",
+        "name": "Fornecedor 3"
+      },
+      "status": "active",
+      "departure_date": "2026-10-27T09:20:00",
+      "arrival_date": "2026-10-28T10:25:00",
+      "canceled_at": null,
+      "document": "DOC-35d102",
+      "passengers": [
+        {
+          "id": "a11bc767-80b0-41ea-b8cf-5daca40b0ded",
+          "name": "Passageiro 4"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 0,
+        "unit_fees": 100,
+        "total_products": 0,
+        "fees": 0,
+        "other_fees": 100,
+        "total_fees": 100,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 0,
+        "total_amount": 100,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 0,
+        "total_fees": 100,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 100
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 6,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 0,
+        "revenue_percentage": 0
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "2f2b52cf-48e1-4010-b9ba-0299a835cd61",
+      "sale": {
+        "id": "35fcaff0-5b35-4fb7-828b-b4d6b934ff62",
+        "number": 75196,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "15080ef4-bd76-4f78-b12a-adf994aabb77",
+        "name": "Vendedor 5"
+      },
+      "payer": {
+        "id": "0c460e43-b310-49a1-b7c1-36b84569cbe9",
+        "name": "Pagante 6",
+        "person_kind": "individual"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "0ff93aa3-9117-493b-a911-136074f38bed",
+        "name": "Intermediario 7"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "0f39f79a-f685-4b9c-9992-7a09db13d23c",
+        "name": "Fornecedor 8"
+      },
+      "status": "active",
+      "departure_date": "2026-12-12T14:56:00",
+      "arrival_date": "2026-12-12T16:41:00",
+      "canceled_at": null,
+      "document": "DOC-2f2b52",
+      "passengers": [
+        {
+          "id": "0f79582a-6b07-40a1-b73e-937b98cebe60",
+          "name": "Passageiro 9"
+        },
+        {
+          "id": "0c460e43-b310-49a1-b7c1-36b84569cbe9",
+          "name": "Passageiro 10"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 1260,
+        "unit_fees": 347.12,
+        "total_products": 6527.94,
+        "fees": 347.12,
+        "other_fees": 0,
+        "total_fees": 347.12,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 456.96,
+        "cc_rav_fee": 17.82,
+        "cc_rav_fee_percentage": 3.9,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 6984.9,
+        "total_amount": 7332.02,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "USD",
+        "exchange_rate": 5.1809,
+        "total_products": 1260,
+        "total_fees": 67,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 1415.2
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 439.14,
+        "revenue_percentage": 6.29
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Lazer"
+          },
+          {
+            "id": 13,
+            "value": "Sim"
+          },
+          {
+            "id": 14,
+            "value": "Sim"
+          },
+          {
+            "id": 18,
+            "value": "N/A"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ef55b32a-2f1a-4318-906e-e2b6098aceae",
+      "sale": {
+        "id": "80cf3518-5a8c-4b85-b068-3ad00ad690e1",
+        "number": 74957,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "a7b0047e-06a4-4990-9ae5-0bfc8e645a79",
+        "name": "Vendedor 11"
+      },
+      "payer": {
+        "id": "c6ba0ace-8eb9-4cf8-8d6f-f44d7d727d43",
+        "name": "Pagante 12",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "7caea71d-1156-4b25-aaae-95ec42624146",
+        "name": "Fornecedor 13"
+      },
+      "status": "active",
+      "departure_date": "2026-10-27T16:05:00",
+      "arrival_date": "2026-10-28T19:05:00",
+      "canceled_at": null,
+      "document": "DOC-ef55b3",
+      "passengers": [
+        {
+          "id": "4ea66ead-b306-4a5e-8517-84ae93488fd5",
+          "name": "Passageiro 14"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 1333.56,
+        "unit_fees": 84.01,
+        "total_products": 1333.56,
+        "fees": 84.01,
+        "other_fees": 0,
+        "total_fees": 84.01,
+        "du_fee": 133.36,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 164.74,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 1631.66,
+        "total_amount": 1715.67,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 1333.56,
+        "total_fees": 84.01,
+        "agency_fee": 164.74,
+        "du_fee": 133.36,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 1715.67
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 53.34,
+        "over_percentage": 4,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 351.44,
+        "revenue_percentage": 21.54
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "b45a65cf-5ef6-485f-97fb-7a9dbcad2eb9",
+      "sale": {
+        "id": "be51789b-a4d5-4ef1-84e2-ae078cf6229f",
+        "number": 74892,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "2ab8c2ca-a1c5-431d-ae21-b3bedabc8767",
+        "name": "Pagante 15",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "fa7dff78-5c4d-4b62-8605-b035a77057ea",
+        "name": "Intermediario 16"
+      },
+      "product": {
+        "id": "fc01223f-7e23-49c2-b103-c377d6962181",
+        "name": "Diárias de Hospedagem"
+      },
+      "supplier": {
+        "id": "523f466b-1580-4072-b3a9-1413a873a94f",
+        "name": "Fornecedor 17"
+      },
+      "status": "active",
+      "departure_date": "2026-10-17",
+      "arrival_date": "2026-10-20",
+      "canceled_at": null,
+      "document": "DOC-b45a65",
+      "passengers": [
+        {
+          "id": "0e2fd729-8606-4856-a884-90907971c42d",
+          "name": "Passageiro 18"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 2846.22,
+        "unit_fees": 0,
+        "total_products": 2846.22,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 2846.22,
+        "total_amount": 2846.22,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 2846.22,
+        "total_fees": 0,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 2846.22
+      },
+      "commission": {
+        "commission_amount": 398.47,
+        "commission_percentage": 14,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 398.47,
+        "revenue_percentage": 14
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "586058c1-69f3-4c15-831e-91925877483e",
+      "sale": {
+        "id": "db83fd67-746c-4462-b6dd-5f67a3520411",
+        "number": 74883,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "c7b048c1-fd2c-477f-b097-bde5a502431b",
+        "name": "Vendedor 19"
+      },
+      "payer": {
+        "id": "293924ad-aa47-4f4d-8edc-d398165eb466",
+        "name": "Pagante 20",
+        "person_kind": "individual"
+      },
+      "own_operation": {
+        "id": "ef5ac340-67bf-4862-a416-14af2eabc896",
+        "name": "W - Casal 1 - 14OUT26"
+      },
+      "intermediary": null,
+      "product": {
+        "id": "2160ffda-181a-44c4-b958-3cbf113f44a9",
+        "name": "Transporte Rodoviario "
+      },
+      "supplier": {
+        "id": "87b7157f-9d52-406b-a186-30e1d4b9e279",
+        "name": "Fornecedor 21"
+      },
+      "status": "active",
+      "departure_date": "2026-10-11",
+      "arrival_date": "2026-10-15",
+      "canceled_at": null,
+      "document": "DOC-586058",
+      "passengers": [
+        {
+          "id": "293924ad-aa47-4f4d-8edc-d398165eb466",
+          "name": "Passageiro 22"
+        },
+        {
+          "id": "e2e8eec8-746e-4eb5-8963-e84793680b07",
+          "name": "Passageiro 23"
+        },
+        {
+          "id": "b34ab943-815d-4117-907d-f97eb009b6ff",
+          "name": "Passageiro 24"
+        },
+        {
+          "id": "81376bb2-fb8b-4728-bbee-6ea07f8883c7",
+          "name": "Passageiro 25"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 597.16,
+        "unit_fees": 16.26,
+        "total_products": 597.16,
+        "fees": 16.26,
+        "other_fees": 0,
+        "total_fees": 16.26,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 106.59,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 703.75,
+        "total_amount": 720.01,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 597.16,
+        "total_fees": 16.26,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 720.01
+      },
+      "commission": {
+        "commission_amount": 73.58,
+        "commission_percentage": 12.32,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 180.17,
+        "revenue_percentage": 25.6
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Weddings"
+          }
+        ]
+      }
+    },
+    {
+      "id": "6f6461be-a8b1-466b-8b62-f6a889585445",
+      "sale": {
+        "id": "7f428ba4-86dc-4ea8-8c74-5d7d6fa757e4",
+        "number": 74870,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "a7b0047e-06a4-4990-9ae5-0bfc8e645a79",
+        "name": "Vendedor 11"
+      },
+      "payer": {
+        "id": "50f61c47-ac82-44ad-ac34-f46514f47e11",
+        "name": "Pagante 26",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "20628af5-6604-4013-8e85-c74d799c8b51",
+        "name": "Fornecedor 27"
+      },
+      "status": "active",
+      "departure_date": "2026-10-05T08:15:00",
+      "arrival_date": "2026-10-08T22:30:00",
+      "canceled_at": null,
+      "document": "DOC-6f6461",
+      "passengers": [
+        {
+          "id": "0b340573-1748-4c2b-b588-c321e15e3958",
+          "name": "Passageiro 28"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 2195.96,
+        "unit_fees": 279.27,
+        "total_products": 2195.96,
+        "fees": 99.27,
+        "other_fees": 180,
+        "total_fees": 279.27,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 219.6,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 2415.56,
+        "total_amount": 2694.83,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 2195.96,
+        "total_fees": 279.27,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 2694.83
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 126.92,
+        "over_percentage": 5.78,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 346.52,
+        "revenue_percentage": 14.35
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "5b9b0571-cd69-4208-af97-e30ecd3cceb1",
+      "sale": {
+        "id": "07058417-da77-48dd-9530-a27442e84ce0",
+        "number": 74869,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "a7b0047e-06a4-4990-9ae5-0bfc8e645a79",
+        "name": "Vendedor 11"
+      },
+      "payer": {
+        "id": "9030465f-0c3c-4eeb-b4bb-d754d64a0cda",
+        "name": "Pagante 29",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "7caea71d-1156-4b25-aaae-95ec42624146",
+        "name": "Fornecedor 13"
+      },
+      "status": "active",
+      "departure_date": "2026-12-14T14:05:00",
+      "arrival_date": "2026-12-14T18:25:00",
+      "canceled_at": null,
+      "document": "DOC-5b9b05",
+      "passengers": [
+        {
+          "id": "ac6d4465-1ab1-455c-8904-109820c146f0",
+          "name": "Passageiro 30"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 692.9,
+        "unit_fees": 62.69,
+        "total_products": 692.9,
+        "fees": 62.69,
+        "other_fees": 0,
+        "total_fees": 62.69,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 69.29,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 762.19,
+        "total_amount": 824.88,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 692.9,
+        "total_fees": 62.69,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 824.88
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 20.79,
+        "over_percentage": 3,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 90.08,
+        "revenue_percentage": 11.82
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "30e54c73-c56e-4421-b7bb-5dcdc829579c",
+      "sale": {
+        "id": "9820e044-c389-49be-bdc1-bbeffeb7e36c",
+        "number": 74868,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "a7b0047e-06a4-4990-9ae5-0bfc8e645a79",
+        "name": "Vendedor 11"
+      },
+      "payer": {
+        "id": "9030465f-0c3c-4eeb-b4bb-d754d64a0cda",
+        "name": "Pagante 29",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "7caea71d-1156-4b25-aaae-95ec42624146",
+        "name": "Fornecedor 13"
+      },
+      "status": "active",
+      "departure_date": "2026-12-17T05:45:00",
+      "arrival_date": "2026-12-18T00:15:00",
+      "canceled_at": null,
+      "document": "DOC-30e54c",
+      "passengers": [
+        {
+          "id": "ac6d4465-1ab1-455c-8904-109820c146f0",
+          "name": "Passageiro 30"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 1183.8,
+        "unit_fees": 96.13,
+        "total_products": 1183.8,
+        "fees": 96.13,
+        "other_fees": 0,
+        "total_fees": 96.13,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 118.38,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 1302.18,
+        "total_amount": 1398.31,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 1183.8,
+        "total_fees": 96.13,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 1398.31
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 23.68,
+        "over_percentage": 2,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 142.06,
+        "revenue_percentage": 10.91
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "be2c1fdd-3d9f-4443-9b18-64b8024770a4",
+      "sale": {
+        "id": "9820e044-c389-49be-bdc1-bbeffeb7e36c",
+        "number": 74868,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "a7b0047e-06a4-4990-9ae5-0bfc8e645a79",
+        "name": "Vendedor 11"
+      },
+      "payer": {
+        "id": "9030465f-0c3c-4eeb-b4bb-d754d64a0cda",
+        "name": "Pagante 29",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "20628af5-6604-4013-8e85-c74d799c8b51",
+        "name": "Fornecedor 27"
+      },
+      "status": "active",
+      "departure_date": "2026-12-15T18:20:00",
+      "arrival_date": "2026-12-16T00:30:00",
+      "canceled_at": null,
+      "document": "DOC-be2c1f",
+      "passengers": [
+        {
+          "id": "ac6d4465-1ab1-455c-8904-109820c146f0",
+          "name": "Passageiro 30"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 1092.47,
+        "unit_fees": 54.61,
+        "total_products": 1092.47,
+        "fees": 54.61,
+        "other_fees": 0,
+        "total_fees": 54.61,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 109.25,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 1201.72,
+        "total_amount": 1256.33,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 1092.47,
+        "total_fees": 54.61,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 1256.33
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 63.14,
+        "over_percentage": 5.78,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 172.39,
+        "revenue_percentage": 14.35
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "f31ede41-0e08-44f0-a6cc-2a81f865463e",
+      "sale": {
+        "id": "9820e044-c389-49be-bdc1-bbeffeb7e36c",
+        "number": 74868,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "a7b0047e-06a4-4990-9ae5-0bfc8e645a79",
+        "name": "Vendedor 11"
+      },
+      "payer": {
+        "id": "9030465f-0c3c-4eeb-b4bb-d754d64a0cda",
+        "name": "Pagante 29",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "7caea71d-1156-4b25-aaae-95ec42624146",
+        "name": "Fornecedor 13"
+      },
+      "status": "active",
+      "departure_date": "2026-11-30T08:35:00",
+      "arrival_date": "2026-12-04T20:00:00",
+      "canceled_at": null,
+      "document": "DOC-f31ede",
+      "passengers": [
+        {
+          "id": "ac6d4465-1ab1-455c-8904-109820c146f0",
+          "name": "Passageiro 30"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 1279.54,
+        "unit_fees": 96.13,
+        "total_products": 1279.54,
+        "fees": 96.13,
+        "other_fees": 0,
+        "total_fees": 96.13,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 127.95,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 1407.49,
+        "total_amount": 1503.62,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 1279.54,
+        "total_fees": 96.13,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 1503.62
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 38.39,
+        "over_percentage": 3,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 166.34,
+        "revenue_percentage": 11.82
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "34ee3cf5-489a-4abd-8d13-d00b20e66491",
+      "sale": {
+        "id": "7c1ed52f-2393-4beb-8f19-89420b7c7052",
+        "number": 74851,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "f1b5da8c-e110-42da-b9fb-b5ca522552f3",
+        "name": "Vendedor 31"
+      },
+      "payer": {
+        "id": "a4040780-a662-4560-b702-72b0286430e2",
+        "name": "Pagante 32",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "20628af5-6604-4013-8e85-c74d799c8b51",
+        "name": "Fornecedor 27"
+      },
+      "status": "active",
+      "departure_date": "2026-10-02T06:20:00",
+      "arrival_date": "2026-10-02T11:15:00",
+      "canceled_at": null,
+      "document": "DOC-34ee3c",
+      "passengers": [
+        {
+          "id": "9ee4576d-2e34-4649-840a-e40cb5112042",
+          "name": "Passageiro 33"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 546.3,
+        "unit_fees": 117.24,
+        "total_products": 2830.33,
+        "fees": 117.24,
+        "other_fees": 0,
+        "total_fees": 117.24,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 198.12,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 85.19,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 3113.64,
+        "total_amount": 3230.88,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "USD",
+        "exchange_rate": 5.1809,
+        "total_products": 546.3,
+        "total_fees": 22.63,
+        "agency_fee": 16.44,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 623.61
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 109.07,
+        "over_percentage": 3.85,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 392.38,
+        "revenue_percentage": 12.6
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "02145998-5212-42a1-9985-752a76205163",
+      "sale": {
+        "id": "bdc175a1-625a-4d7b-b6e8-179136d7c895",
+        "number": 74846,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "36b390d6-9840-4e23-9a72-e15211c7ef87",
+        "name": "Pagante 34",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "fa7dff78-5c4d-4b62-8605-b035a77057ea",
+        "name": "Intermediario 16"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "7caea71d-1156-4b25-aaae-95ec42624146",
+        "name": "Fornecedor 13"
+      },
+      "status": "active",
+      "departure_date": "2026-11-22T14:20:00",
+      "arrival_date": "2026-11-22T15:25:00",
+      "canceled_at": null,
+      "document": "DOC-021459",
+      "passengers": [
+        {
+          "id": "85410201-caf3-4aeb-8549-d349c9e37dfc",
+          "name": "Passageiro 35"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 559.06,
+        "unit_fees": 62.14,
+        "total_products": 559.06,
+        "fees": 62.14,
+        "other_fees": 0,
+        "total_fees": 62.14,
+        "du_fee": 55.91,
+        "cc_du_fee": 1.54,
+        "cc_du_fee_percentage": 2.75,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 614.97,
+        "total_amount": 677.11,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 559.06,
+        "total_fees": 62.14,
+        "agency_fee": 0,
+        "du_fee": 55.91,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 677.11
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 22.36,
+        "over_percentage": 4,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 76.73,
+        "revenue_percentage": 12.48
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a2f84329-05b4-49c5-bc03-3a1a8b2425e4",
+      "sale": {
+        "id": "bdc175a1-625a-4d7b-b6e8-179136d7c895",
+        "number": 74846,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "36b390d6-9840-4e23-9a72-e15211c7ef87",
+        "name": "Pagante 34",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "fa7dff78-5c4d-4b62-8605-b035a77057ea",
+        "name": "Intermediario 16"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "7caea71d-1156-4b25-aaae-95ec42624146",
+        "name": "Fornecedor 13"
+      },
+      "status": "active",
+      "departure_date": "2026-11-21T10:40:00",
+      "arrival_date": "2026-11-21T11:45:00",
+      "canceled_at": null,
+      "document": "DOC-a2f843",
+      "passengers": [
+        {
+          "id": "85410201-caf3-4aeb-8549-d349c9e37dfc",
+          "name": "Passageiro 35"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 284.85,
+        "unit_fees": 48.63,
+        "total_products": 284.85,
+        "fees": 48.63,
+        "other_fees": 0,
+        "total_fees": 48.63,
+        "du_fee": 40,
+        "cc_du_fee": 1.1,
+        "cc_du_fee_percentage": 2.75,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 324.85,
+        "total_amount": 373.48,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 284.85,
+        "total_fees": 48.63,
+        "agency_fee": 0,
+        "du_fee": 40,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 373.48
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 11.39,
+        "over_percentage": 4,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 50.29,
+        "revenue_percentage": 15.48
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ac7002fe-c0b3-4548-b3b8-d2c6dd4563a0",
+      "sale": {
+        "id": "bdc175a1-625a-4d7b-b6e8-179136d7c895",
+        "number": 74846,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "36b390d6-9840-4e23-9a72-e15211c7ef87",
+        "name": "Pagante 34",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "fa7dff78-5c4d-4b62-8605-b035a77057ea",
+        "name": "Intermediario 16"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "7caea71d-1156-4b25-aaae-95ec42624146",
+        "name": "Fornecedor 13"
+      },
+      "status": "active",
+      "departure_date": "2026-11-18T12:10:00",
+      "arrival_date": "2026-11-18T13:25:00",
+      "canceled_at": null,
+      "document": "DOC-ac7002",
+      "passengers": [
+        {
+          "id": "85410201-caf3-4aeb-8549-d349c9e37dfc",
+          "name": "Passageiro 35"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 437.88,
+        "unit_fees": 48.63,
+        "total_products": 437.88,
+        "fees": 48.63,
+        "other_fees": 0,
+        "total_fees": 48.63,
+        "du_fee": 43.79,
+        "cc_du_fee": 1.2,
+        "cc_du_fee_percentage": 2.74,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 481.67,
+        "total_amount": 530.3,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 437.88,
+        "total_fees": 48.63,
+        "agency_fee": 0,
+        "du_fee": 43.79,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 530.3
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 17.52,
+        "over_percentage": 4,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 60.11,
+        "revenue_percentage": 12.48
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "3d98ed9a-cb9a-4876-b72e-d8cb24fb4611",
+      "sale": {
+        "id": "afb6d739-9f5b-4180-be7e-3788e08f67c1",
+        "number": 74845,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "6a39d1e2-65c5-40e4-891d-73a9a54d0dbb",
+        "name": "Pagante 2",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "7caea71d-1156-4b25-aaae-95ec42624146",
+        "name": "Fornecedor 13"
+      },
+      "status": "active",
+      "departure_date": "2026-10-30T17:30:00",
+      "arrival_date": "2026-10-30T18:30:00",
+      "canceled_at": null,
+      "document": "DOC-3d98ed",
+      "passengers": [
+        {
+          "id": "a11bc767-80b0-41ea-b8cf-5daca40b0ded",
+          "name": "Passageiro 4"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 514.69,
+        "unit_fees": 62.14,
+        "total_products": 514.69,
+        "fees": 62.14,
+        "other_fees": 0,
+        "total_fees": 62.14,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 51.47,
+        "cc_rav_fee": 1.42,
+        "cc_rav_fee_percentage": 2.76,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 566.16,
+        "total_amount": 628.3,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 514.69,
+        "total_fees": 62.14,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 628.3
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 10.29,
+        "over_percentage": 2,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 60.34,
+        "revenue_percentage": 10.66
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a560475a-81d2-4ad0-a208-3aacc6b43285",
+      "sale": {
+        "id": "afb6d739-9f5b-4180-be7e-3788e08f67c1",
+        "number": 74845,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "6a39d1e2-65c5-40e4-891d-73a9a54d0dbb",
+        "name": "Pagante 2",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "20628af5-6604-4013-8e85-c74d799c8b51",
+        "name": "Fornecedor 27"
+      },
+      "status": "active",
+      "departure_date": "2026-10-29T08:45:00",
+      "arrival_date": "2026-10-29T09:50:00",
+      "canceled_at": null,
+      "document": "DOC-a56047",
+      "passengers": [
+        {
+          "id": "a11bc767-80b0-41ea-b8cf-5daca40b0ded",
+          "name": "Passageiro 4"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 491.3,
+        "unit_fees": 48.63,
+        "total_products": 491.3,
+        "fees": 48.63,
+        "other_fees": 0,
+        "total_fees": 48.63,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 49.13,
+        "cc_rav_fee": 1.35,
+        "cc_rav_fee_percentage": 2.75,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 540.43,
+        "total_amount": 589.06,
+        "customer_refund": 0,
+        "supplier_refund": -28.4,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 491.3,
+        "total_fees": 48.63,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 589.06
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 28.4,
+        "over_percentage": 5.78,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 47.78,
+        "revenue_percentage": 8.84
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "8f1d5039-2902-4be9-bae4-fd8a48191aa8",
+      "sale": {
+        "id": "a60fdff6-73d6-41db-933e-08001fc2207c",
+        "number": 74844,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "6a39d1e2-65c5-40e4-891d-73a9a54d0dbb",
+        "name": "Pagante 2",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "20628af5-6604-4013-8e85-c74d799c8b51",
+        "name": "Fornecedor 27"
+      },
+      "status": "active",
+      "departure_date": "2026-10-27T10:45:00",
+      "arrival_date": "2026-10-28T19:05:00",
+      "canceled_at": null,
+      "document": "DOC-8f1d50",
+      "passengers": [
+        {
+          "id": "56ac17aa-ccb0-476e-b29e-c3a63f73fb28",
+          "name": "Passageiro 36"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 868.3,
+        "unit_fees": 110.77,
+        "total_products": 868.3,
+        "fees": 110.77,
+        "other_fees": 0,
+        "total_fees": 110.77,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 86.83,
+        "cc_rav_fee": 2.39,
+        "cc_rav_fee_percentage": 2.75,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 955.13,
+        "total_amount": 1065.9,
+        "customer_refund": 0,
+        "supplier_refund": 48.63,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 868.3,
+        "total_fees": 110.77,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 1065.9
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 50.19,
+        "over_percentage": 5.78,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 183.26,
+        "revenue_percentage": 19.19
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "8b5db970-b578-47ff-9b69-fc237437439a",
+      "sale": {
+        "id": "4983e926-e180-411b-95e1-4ad6d3c268d1",
+        "number": 74843,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "6a39d1e2-65c5-40e4-891d-73a9a54d0dbb",
+        "name": "Pagante 2",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "fc01223f-7e23-49c2-b103-c377d6962181",
+        "name": "Diárias de Hospedagem"
+      },
+      "supplier": {
+        "id": "9f21d456-6268-4fc5-8744-0fd8aa404569",
+        "name": "Fornecedor 37"
+      },
+      "status": "active",
+      "departure_date": "2026-10-27",
+      "arrival_date": "2026-10-28",
+      "canceled_at": null,
+      "document": "DOC-8b5db9",
+      "passengers": [
+        {
+          "id": "a11bc767-80b0-41ea-b8cf-5daca40b0ded",
+          "name": "Passageiro 4"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 684.65,
+        "unit_fees": 0,
+        "total_products": 684.65,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 684.65,
+        "total_amount": 684.65,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 684.65,
+        "total_fees": 0,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 684.65
+      },
+      "commission": {
+        "commission_amount": 95.85,
+        "commission_percentage": 14,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 95.85,
+        "revenue_percentage": 14
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "8f3e1d9a-44fc-4611-9d4a-85f23935c8fc",
+      "sale": {
+        "id": "fa96847f-9c30-43a9-8a28-0cbb57266749",
+        "number": 74842,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "6a39d1e2-65c5-40e4-891d-73a9a54d0dbb",
+        "name": "Pagante 2",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "41eca27a-d612-48c5-bdf4-b3b45e9ed7ab",
+        "name": "Fornecedor 3"
+      },
+      "status": "active",
+      "departure_date": "2026-10-27T09:20:00",
+      "arrival_date": "2026-10-28T10:25:00",
+      "canceled_at": null,
+      "document": "DOC-8f3e1d",
+      "passengers": [
+        {
+          "id": "a11bc767-80b0-41ea-b8cf-5daca40b0ded",
+          "name": "Passageiro 4"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 923.85,
+        "unit_fees": 110.77,
+        "total_products": 923.85,
+        "fees": 110.77,
+        "other_fees": 0,
+        "total_fees": 110.77,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 92.38,
+        "cc_rav_fee": 2.54,
+        "cc_rav_fee_percentage": 2.75,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 1016.23,
+        "total_amount": 1127,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 923.85,
+        "total_fees": 110.77,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 1127
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 55.43,
+        "over_percentage": 6,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 145.27,
+        "revenue_percentage": 14.29
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "c3e7f6e4-9326-41e9-9c55-105999bd67a3",
+      "sale": {
+        "id": "35eaf360-ec88-48c1-b1e0-f3f9e5339f88",
+        "number": 74841,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "2ab8c2ca-a1c5-431d-ae21-b3bedabc8767",
+        "name": "Pagante 15",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "fa7dff78-5c4d-4b62-8605-b035a77057ea",
+        "name": "Intermediario 16"
+      },
+      "product": {
+        "id": "fc01223f-7e23-49c2-b103-c377d6962181",
+        "name": "Diárias de Hospedagem"
+      },
+      "supplier": {
+        "id": "e0978936-dd0a-4245-a0ee-47a9a0507576",
+        "name": "Fornecedor 38"
+      },
+      "status": "active",
+      "departure_date": "2026-10-20",
+      "arrival_date": "2026-10-21",
+      "canceled_at": null,
+      "document": "DOC-c3e7f6",
+      "passengers": [
+        {
+          "id": "0b838309-820f-4d70-a1a8-984767858521",
+          "name": "Passageiro 39"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 517.83,
+        "unit_fees": 0,
+        "total_products": 517.83,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 517.83,
+        "total_amount": 517.83,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 517.83,
+        "total_fees": 0,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 517.83
+      },
+      "commission": {
+        "commission_amount": 72.5,
+        "commission_percentage": 14,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 72.5,
+        "revenue_percentage": 14
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "58c6df66-e83a-460d-92e4-3cdbc66ee385",
+      "sale": {
+        "id": "76ba0648-c5bf-46a1-a00b-5f6449108215",
+        "number": 74840,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "2ab8c2ca-a1c5-431d-ae21-b3bedabc8767",
+        "name": "Pagante 15",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "fa7dff78-5c4d-4b62-8605-b035a77057ea",
+        "name": "Intermediario 16"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "20628af5-6604-4013-8e85-c74d799c8b51",
+        "name": "Fornecedor 27"
+      },
+      "status": "active",
+      "departure_date": "2026-10-20T08:15:00",
+      "arrival_date": "2026-10-20T12:00:00",
+      "canceled_at": null,
+      "document": "DOC-58c6df",
+      "passengers": [
+        {
+          "id": "0b838309-820f-4d70-a1a8-984767858521",
+          "name": "Passageiro 39"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 0,
+        "unit_fees": 436.33,
+        "total_products": 0,
+        "fees": 0,
+        "other_fees": 436.33,
+        "total_fees": 436.33,
+        "du_fee": 40,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 200,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 240,
+        "total_amount": 676.33,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 0,
+        "total_fees": 436.33,
+        "agency_fee": 200,
+        "du_fee": 40,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 676.33
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 40,
+        "over_percentage": 5.78,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 280,
+        "revenue_percentage": 116.67
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "620e6478-42e9-408f-bb2e-7318ac58053c",
+      "sale": {
+        "id": "76ba0648-c5bf-46a1-a00b-5f6449108215",
+        "number": 74840,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "2ab8c2ca-a1c5-431d-ae21-b3bedabc8767",
+        "name": "Pagante 15",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "fa7dff78-5c4d-4b62-8605-b035a77057ea",
+        "name": "Intermediario 16"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "7b5cfcd9-a433-40da-b907-1c9571359669",
+        "name": "Fornecedor 40"
+      },
+      "status": "active",
+      "departure_date": "2026-10-21T06:10:00",
+      "arrival_date": "2026-10-21T10:40:00",
+      "canceled_at": null,
+      "document": "DOC-620e64",
+      "passengers": [
+        {
+          "id": "0b838309-820f-4d70-a1a8-984767858521",
+          "name": "Passageiro 39"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 730.58,
+        "unit_fees": 50.42,
+        "total_products": 730.58,
+        "fees": 50.42,
+        "other_fees": 0,
+        "total_fees": 50.42,
+        "du_fee": 73.06,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 803.64,
+        "total_amount": 854.06,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 730.58,
+        "total_fees": 50.42,
+        "agency_fee": 0,
+        "du_fee": 73.06,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 854.06
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 29.22,
+        "over_percentage": 4,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 102.28,
+        "revenue_percentage": 12.73
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "df1407f5-b323-4efe-ae72-e1be99465087",
+      "sale": {
+        "id": "2b83f933-bb7c-45ef-9232-f30ce7a6978c",
+        "number": 74839,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "a7b0047e-06a4-4990-9ae5-0bfc8e645a79",
+        "name": "Vendedor 11"
+      },
+      "payer": {
+        "id": "2455e2a5-f7bb-4eae-9123-9776ae5f75d8",
+        "name": "Pagante 41",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "3a6ffc5f-e642-441d-89ac-f9d23a2bff61",
+        "name": "Fornecedor 42"
+      },
+      "status": "active",
+      "departure_date": "2026-11-08T15:40:00",
+      "arrival_date": "2026-12-11T10:30:00",
+      "canceled_at": null,
+      "document": "DOC-df1407",
+      "passengers": [
+        {
+          "id": "16cc852d-dfd9-45cc-9062-e85410b53d98",
+          "name": "Passageiro 43"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 1452,
+        "unit_fees": 1178.55,
+        "total_products": 7522.67,
+        "fees": 1074.93,
+        "other_fees": 103.62,
+        "total_fees": 1178.55,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 1171.45,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 8694.12,
+        "total_amount": 9872.67,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "USD",
+        "exchange_rate": 5.1809,
+        "total_products": 1452,
+        "total_fees": 227.48,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 1905.59
+      },
+      "commission": {
+        "commission_amount": 0.01,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 1171.46,
+        "revenue_percentage": 13.47
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "34b87749-a3bb-48fd-8b50-e399a1cf9284",
+      "sale": {
+        "id": "29cc64d8-6b3b-4f68-abf3-ca2f82c3297f",
+        "number": 74836,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "6a39d1e2-65c5-40e4-891d-73a9a54d0dbb",
+        "name": "Pagante 2",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "fc01223f-7e23-49c2-b103-c377d6962181",
+        "name": "Diárias de Hospedagem"
+      },
+      "supplier": {
+        "id": "9f21d456-6268-4fc5-8744-0fd8aa404569",
+        "name": "Fornecedor 37"
+      },
+      "status": "active",
+      "departure_date": "2026-10-27",
+      "arrival_date": "2026-10-28",
+      "canceled_at": null,
+      "document": "DOC-34b877",
+      "passengers": [
+        {
+          "id": "56ac17aa-ccb0-476e-b29e-c3a63f73fb28",
+          "name": "Passageiro 36"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 684.65,
+        "unit_fees": 0,
+        "total_products": 684.65,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 684.65,
+        "total_amount": 684.65,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 684.65,
+        "total_fees": 0,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 684.65
+      },
+      "commission": {
+        "commission_amount": 95.85,
+        "commission_percentage": 14,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 95.85,
+        "revenue_percentage": 14
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "9b0e0b84-3985-4870-817f-af6fcf2a0038",
+      "sale": {
+        "id": "e31d6824-ebea-41d7-b53f-f0d2e038913d",
+        "number": 74835,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "2ab8c2ca-a1c5-431d-ae21-b3bedabc8767",
+        "name": "Pagante 15",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "fa7dff78-5c4d-4b62-8605-b035a77057ea",
+        "name": "Intermediario 16"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "7caea71d-1156-4b25-aaae-95ec42624146",
+        "name": "Fornecedor 13"
+      },
+      "status": "active",
+      "departure_date": "2026-10-17T19:30:00",
+      "arrival_date": "2026-10-18T00:15:00",
+      "canceled_at": null,
+      "document": "DOC-9b0e0b",
+      "passengers": [
+        {
+          "id": "6c042efc-342a-491c-b430-3c9116176bd9",
+          "name": "Passageiro 44"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 1964.13,
+        "unit_fees": 48.63,
+        "total_products": 1964.13,
+        "fees": 48.63,
+        "other_fees": 0,
+        "total_fees": 48.63,
+        "du_fee": 196.41,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 2160.54,
+        "total_amount": 2209.17,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 1964.13,
+        "total_fees": 48.63,
+        "agency_fee": 0,
+        "du_fee": 196.41,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 2209.17
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 78.57,
+        "over_percentage": 4,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 274.98,
+        "revenue_percentage": 12.73
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fc303219-60d8-4908-bbf6-f365a62bdb7a",
+      "sale": {
+        "id": "e31d6824-ebea-41d7-b53f-f0d2e038913d",
+        "number": 74835,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "2ab8c2ca-a1c5-431d-ae21-b3bedabc8767",
+        "name": "Pagante 15",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "fa7dff78-5c4d-4b62-8605-b035a77057ea",
+        "name": "Intermediario 16"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "20628af5-6604-4013-8e85-c74d799c8b51",
+        "name": "Fornecedor 27"
+      },
+      "status": "active",
+      "departure_date": "2026-10-14T12:40:00",
+      "arrival_date": "2026-10-14T16:35:00",
+      "canceled_at": null,
+      "document": "DOC-fc3032",
+      "passengers": [
+        {
+          "id": "6c042efc-342a-491c-b430-3c9116176bd9",
+          "name": "Passageiro 44"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 244.21,
+        "unit_fees": 455,
+        "total_products": 244.21,
+        "fees": 0,
+        "other_fees": 455,
+        "total_fees": 455,
+        "du_fee": 14.51,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 200,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 458.72,
+        "total_amount": 913.72,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 244.21,
+        "total_fees": 455,
+        "agency_fee": 200,
+        "du_fee": 14.51,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 913.72
+      },
+      "commission": {
+        "commission_amount": 11.37,
+        "commission_percentage": 4.66,
+        "over": 100,
+        "over_amount": 14.12,
+        "over_percentage": 5.78,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 240,
+        "revenue_percentage": 52.32
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "59db9c4e-7a8f-406e-ba55-7c46caff8f83",
+      "sale": {
+        "id": "e2ef4079-51fb-4d1c-8ec6-f2b832337531",
+        "number": 74834,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "6ba59e7c-e50e-4cc8-8336-8ce82fcba1e0",
+        "name": "Vendedor 1"
+      },
+      "payer": {
+        "id": "2ab8c2ca-a1c5-431d-ae21-b3bedabc8767",
+        "name": "Pagante 15",
+        "person_kind": "company"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "fa7dff78-5c4d-4b62-8605-b035a77057ea",
+        "name": "Intermediario 16"
+      },
+      "product": {
+        "id": "fc01223f-7e23-49c2-b103-c377d6962181",
+        "name": "Diárias de Hospedagem"
+      },
+      "supplier": {
+        "id": "6e2ad117-34e8-4aa0-be02-9b82b1278bbb",
+        "name": "Fornecedor 45"
+      },
+      "status": "active",
+      "departure_date": "2026-10-14",
+      "arrival_date": "2026-10-17",
+      "canceled_at": null,
+      "document": "DOC-59db9c",
+      "passengers": [
+        {
+          "id": "6c042efc-342a-491c-b430-3c9116176bd9",
+          "name": "Passageiro 44"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 1275,
+        "unit_fees": 49.09,
+        "total_products": 1275,
+        "fees": 49.09,
+        "other_fees": 0,
+        "total_fees": 49.09,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 1275,
+        "total_amount": 1324.09,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 1275,
+        "total_fees": 49.09,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 1324.09
+      },
+      "commission": {
+        "commission_amount": 178.5,
+        "commission_percentage": 14,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 178.5,
+        "revenue_percentage": 14
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Corporativo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "8dfa9573-fa52-4129-b6b5-eafc877f2996",
+      "sale": {
+        "id": "f11e7cda-d934-4b6a-96aa-99c9a27be2e8",
+        "number": 74833,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "15080ef4-bd76-4f78-b12a-adf994aabb77",
+        "name": "Vendedor 5"
+      },
+      "payer": {
+        "id": "e4add37a-84c9-4265-9f4c-5d71b92f0071",
+        "name": "Pagante 46",
+        "person_kind": "individual"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "0ef951fa-e713-4f95-834f-9cf499876a9b",
+        "name": "Aluguel de Carro"
+      },
+      "supplier": {
+        "id": "3504cfc8-b344-44aa-90aa-b8e7726924e5",
+        "name": "Fornecedor 47"
+      },
+      "status": "active",
+      "departure_date": "2026-10-03T14:00:00",
+      "arrival_date": "2026-10-07T10:00:00",
+      "canceled_at": null,
+      "document": "DOC-8dfa95",
+      "passengers": [
+        {
+          "id": "e4add37a-84c9-4265-9f4c-5d71b92f0071",
+          "name": "Passageiro 48"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 1179.29,
+        "unit_fees": 0,
+        "total_products": 1179.29,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 1179.29,
+        "total_amount": 1179.29,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 1179.29,
+        "total_fees": 0,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 1179.29
+      },
+      "commission": {
+        "commission_amount": 117.93,
+        "commission_percentage": 10,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 117.93,
+        "revenue_percentage": 10
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Lazer"
+          },
+          {
+            "id": 13,
+            "value": "Sim"
+          },
+          {
+            "id": 14,
+            "value": "Sim"
+          },
+          {
+            "id": 18,
+            "value": "N/A"
+          }
+        ]
+      }
+    },
+    {
+      "id": "971f5786-e6b1-493b-b032-8cf867f9964a",
+      "sale": {
+        "id": "3aea68df-49a3-4b9d-8d1a-ab5c0c5d0125",
+        "number": 74832,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "bbeaf582-3981-4163-888a-9bcb727b401b",
+        "name": "Vendedor 49"
+      },
+      "payer": {
+        "id": "de37ab9b-d985-4831-a020-c2da3beba40a",
+        "name": "Pagante 50",
+        "person_kind": "individual"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "3ad15f1c-28a7-4b06-97d6-b4d43b86276a",
+        "name": "Intermediario 51"
+      },
+      "product": {
+        "id": "b42f0434-9c36-46ed-96cb-f5c81f025599",
+        "name": "Receptivo - Traslados e Passeios "
+      },
+      "supplier": {
+        "id": "fb458be5-79f7-43b7-878a-f950c0e5d8ca",
+        "name": "Fornecedor 52"
+      },
+      "status": "active",
+      "departure_date": "2027-02-06",
+      "arrival_date": "2027-02-06",
+      "canceled_at": null,
+      "document": null,
+      "passengers": [
+        {
+          "id": "de37ab9b-d985-4831-a020-c2da3beba40a",
+          "name": "Passageiro 53"
+        },
+        {
+          "id": "3232cd39-bbd0-4786-ba61-ea09da2e5c76",
+          "name": "Passageiro 54"
+        },
+        {
+          "id": "2649170e-391c-4653-8595-aae57ffa443f",
+          "name": "Passageiro 55"
+        },
+        {
+          "id": "fe221a47-f73e-4b69-b2e6-34d4b4dbc243",
+          "name": "Passageiro 56"
+        },
+        {
+          "id": "912cfc09-f483-4531-8c9b-9506be2b65ec",
+          "name": "Passageiro 57"
+        },
+        {
+          "id": "1ff74de6-7fd6-4416-a60b-df9f4aa3ef1f",
+          "name": "Passageiro 58"
+        },
+        {
+          "id": "57dc6e1f-ce0b-4433-8563-566dfa25f1f3",
+          "name": "Passageiro 59"
+        },
+        {
+          "id": "8baabcd1-4404-48fc-884d-2d6b1e385c95",
+          "name": "Passageiro 60"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 408.25,
+        "unit_fees": 0,
+        "total_products": 2196.37,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 962.63,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 3159,
+        "total_amount": 3159,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 75.76,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "USD",
+        "exchange_rate": 5.38,
+        "total_products": 408.25,
+        "total_fees": 0,
+        "agency_fee": 178.93,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 587.18
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 886.87,
+        "revenue_percentage": 28.07
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Lazer"
+          },
+          {
+            "id": 18,
+            "value": "N/A"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ac8c088d-eeb2-4ef6-956e-823164320bcf",
+      "sale": {
+        "id": "76973b98-70d1-43b5-ac00-e9498c81407b",
+        "number": 74830,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "c7b048c1-fd2c-477f-b097-bde5a502431b",
+        "name": "Vendedor 19"
+      },
+      "payer": {
+        "id": "8e045ad8-a3f5-4932-8204-3bcaec59cab1",
+        "name": "Pagante 61",
+        "person_kind": "individual"
+      },
+      "own_operation": null,
+      "intermediary": null,
+      "product": {
+        "id": "fc01223f-7e23-49c2-b103-c377d6962181",
+        "name": "Diárias de Hospedagem"
+      },
+      "supplier": {
+        "id": "cb41cae9-7e0b-4cc6-9638-4a6e4f17ad96",
+        "name": "Fornecedor 62"
+      },
+      "status": "active",
+      "departure_date": "2026-10-05",
+      "arrival_date": "2026-10-09",
+      "canceled_at": null,
+      "document": "DOC-ac8c08",
+      "passengers": [
+        {
+          "id": "8e045ad8-a3f5-4932-8204-3bcaec59cab1",
+          "name": "Passageiro 63"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 5474.94,
+        "unit_fees": 0,
+        "total_products": 5474.94,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 5474.94,
+        "total_amount": 5474.94,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "USD",
+        "exchange_rate": 1,
+        "total_products": 5474.94,
+        "total_fees": 0,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 5474.94
+      },
+      "commission": {
+        "commission_amount": 766.5,
+        "commission_percentage": 14,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 766.5,
+        "revenue_percentage": 14
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Weddings"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67db8c62-c36b-4787-bc4a-7f61909f2ae8",
+      "sale": {
+        "id": "fbda0902-8c74-4ba4-b3de-1a4d41e53be6",
+        "number": 74829,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "c7b048c1-fd2c-477f-b097-bde5a502431b",
+        "name": "Vendedor 19"
+      },
+      "payer": {
+        "id": "9dd3063a-b8c0-433c-b333-a1a880b21808",
+        "name": "Pagante 64",
+        "person_kind": "individual"
+      },
+      "own_operation": {
+        "id": "3892a861-358e-4639-97ca-cf040bfb21b8",
+        "name": "W - Casal 2 - 07OCT26"
+      },
+      "intermediary": null,
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "cc66946b-e2bf-4a37-8cd9-8299a45eb5a1",
+        "name": "Fornecedor 65"
+      },
+      "status": "active",
+      "departure_date": "2026-10-03T19:15:00",
+      "arrival_date": "2026-10-09T07:15:00",
+      "canceled_at": null,
+      "document": "DOC-67db8c",
+      "passengers": [
+        {
+          "id": "74537853-3629-4e95-9471-6eb0e57869c5",
+          "name": "Passageiro 66"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 566,
+        "unit_fees": 1328.8,
+        "total_products": 2932.39,
+        "fees": 1225.18,
+        "other_fees": 103.62,
+        "total_fees": 1328.8,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 205.27,
+        "cc_rav_fee": 8,
+        "cc_rav_fee_percentage": 3.9,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 3137.66,
+        "total_amount": 4466.46,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "USD",
+        "exchange_rate": 5.1809,
+        "total_products": 566,
+        "total_fees": 256.48,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 862.1
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 197.27,
+        "revenue_percentage": 6.29
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Weddings"
+          },
+          {
+            "id": 13,
+            "value": "Sim"
+          },
+          {
+            "id": 14,
+            "value": "Sim"
+          }
+        ]
+      }
+    },
+    {
+      "id": "a29e7fbb-27f1-4b09-abed-d872dce1be84",
+      "sale": {
+        "id": "fbda0902-8c74-4ba4-b3de-1a4d41e53be6",
+        "number": 74829,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "c7b048c1-fd2c-477f-b097-bde5a502431b",
+        "name": "Vendedor 19"
+      },
+      "payer": {
+        "id": "9dd3063a-b8c0-433c-b333-a1a880b21808",
+        "name": "Pagante 64",
+        "person_kind": "individual"
+      },
+      "own_operation": {
+        "id": "3892a861-358e-4639-97ca-cf040bfb21b8",
+        "name": "W - Casal 2 - 07OCT26"
+      },
+      "intermediary": null,
+      "product": {
+        "id": "0fe9c36f-586d-48e9-b74f-25df4d532273",
+        "name": "Seguro Viagem"
+      },
+      "supplier": {
+        "id": "6dd56593-836d-4442-8d78-591b9c7288ed",
+        "name": "Fornecedor 67"
+      },
+      "status": "active",
+      "departure_date": "2026-10-03",
+      "arrival_date": "2026-10-09",
+      "canceled_at": null,
+      "document": "DOC-a29e7f",
+      "passengers": [
+        {
+          "id": "74537853-3629-4e95-9471-6eb0e57869c5",
+          "name": "Passageiro 66"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 40.17,
+        "unit_fees": 0,
+        "total_products": 209.29,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 209.29,
+        "total_amount": 209.29,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "USD",
+        "exchange_rate": 5.21,
+        "total_products": 40.17,
+        "total_fees": 0,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 40.17
+      },
+      "commission": {
+        "commission_amount": 80.87,
+        "commission_percentage": 38.64,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 80.87,
+        "revenue_percentage": 38.64
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Weddings"
+          },
+          {
+            "id": 13,
+            "value": "Sim"
+          },
+          {
+            "id": 14,
+            "value": "Sim"
+          }
+        ]
+      }
+    },
+    {
+      "id": "e9dbacab-5e5a-4166-85c0-2dabd9c7bcf9",
+      "sale": {
+        "id": "fbda0902-8c74-4ba4-b3de-1a4d41e53be6",
+        "number": 74829,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "c7b048c1-fd2c-477f-b097-bde5a502431b",
+        "name": "Vendedor 19"
+      },
+      "payer": {
+        "id": "9dd3063a-b8c0-433c-b333-a1a880b21808",
+        "name": "Pagante 64",
+        "person_kind": "individual"
+      },
+      "own_operation": {
+        "id": "3892a861-358e-4639-97ca-cf040bfb21b8",
+        "name": "W - Casal 2 - 07OCT26"
+      },
+      "intermediary": null,
+      "product": {
+        "id": "2160ffda-181a-44c4-b958-3cbf113f44a9",
+        "name": "Transporte Rodoviario "
+      },
+      "supplier": {
+        "id": "87b7157f-9d52-406b-a186-30e1d4b9e279",
+        "name": "Fornecedor 21"
+      },
+      "status": "active",
+      "departure_date": "2026-10-04",
+      "arrival_date": "2026-10-08",
+      "canceled_at": null,
+      "document": "DOC-e9dbac",
+      "passengers": [
+        {
+          "id": "74537853-3629-4e95-9471-6eb0e57869c5",
+          "name": "Passageiro 66"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 63.39,
+        "unit_fees": 1.6,
+        "total_products": 63.39,
+        "fees": 1.6,
+        "other_fees": 0,
+        "total_fees": 1.6,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 20,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 83.39,
+        "total_amount": 84.99,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 63.39,
+        "total_fees": 1.6,
+        "agency_fee": 20,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 84.99
+      },
+      "commission": {
+        "commission_amount": 9.51,
+        "commission_percentage": 15,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 29.51,
+        "revenue_percentage": 35.39
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Weddings"
+          },
+          {
+            "id": 13,
+            "value": "Sim"
+          },
+          {
+            "id": 14,
+            "value": "Sim"
+          }
+        ]
+      }
+    },
+    {
+      "id": "1ba92d15-5f19-4165-a69a-94daa794d8ab",
+      "sale": {
+        "id": "b210d9dd-a165-4eda-82cf-250850b32301",
+        "number": 74827,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "ef01c0d9-6fe2-4747-8b23-0fdac4e1ab55",
+        "name": "Vendedor 68"
+      },
+      "payer": {
+        "id": "0c51a6a5-ce40-49af-815d-afda2fab3fc8",
+        "name": "Pagante 69",
+        "person_kind": "individual"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "0ff93aa3-9117-493b-a911-136074f38bed",
+        "name": "Intermediario 7"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "dc682df3-4072-4370-b81a-78debc84694d",
+        "name": "Fornecedor 70"
+      },
+      "status": "active",
+      "departure_date": "2027-01-29T12:00:00",
+      "arrival_date": "2027-01-29T13:25:00",
+      "canceled_at": null,
+      "document": "DOC-1ba92d",
+      "passengers": [
+        {
+          "id": "0c51a6a5-ce40-49af-815d-afda2fab3fc8",
+          "name": "Passageiro 71"
+        },
+        {
+          "id": "0fbfa9ca-0582-4186-9ca4-6cf581fa683a",
+          "name": "Passageiro 72"
+        },
+        {
+          "id": "4c706983-9d0f-4088-a593-ec7f9636dd8f",
+          "name": "Passageiro 73"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 1538.97,
+        "unit_fees": 222.94,
+        "total_products": 1538.97,
+        "fees": 207.3,
+        "other_fees": 15.64,
+        "total_fees": 222.94,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 965.46,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 2504.43,
+        "total_amount": 2727.37,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 1538.97,
+        "total_fees": 222.94,
+        "agency_fee": 965.46,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 2727.37
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 965.46,
+        "revenue_percentage": 38.55
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Lazer"
+          },
+          {
+            "id": 18,
+            "value": "N/A"
+          }
+        ]
+      }
+    },
+    {
+      "id": "85268a67-182f-47a0-ad16-90a07e8a1715",
+      "sale": {
+        "id": "b210d9dd-a165-4eda-82cf-250850b32301",
+        "number": 74827,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "ef01c0d9-6fe2-4747-8b23-0fdac4e1ab55",
+        "name": "Vendedor 68"
+      },
+      "payer": {
+        "id": "0c51a6a5-ce40-49af-815d-afda2fab3fc8",
+        "name": "Pagante 69",
+        "person_kind": "individual"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "0ff93aa3-9117-493b-a911-136074f38bed",
+        "name": "Intermediario 7"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "492036bd-acab-46be-97fb-b34cad5c08fc",
+        "name": "Fornecedor 74"
+      },
+      "status": "active",
+      "departure_date": "2027-02-07T20:25:00",
+      "arrival_date": "2027-02-07T23:35:00",
+      "canceled_at": null,
+      "document": "DOC-85268a",
+      "passengers": [
+        {
+          "id": "4c706983-9d0f-4088-a593-ec7f9636dd8f",
+          "name": "Passageiro 73"
+        },
+        {
+          "id": "0c51a6a5-ce40-49af-815d-afda2fab3fc8",
+          "name": "Passageiro 71"
+        },
+        {
+          "id": "0fbfa9ca-0582-4186-9ca4-6cf581fa683a",
+          "name": "Passageiro 72"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 3196.38,
+        "unit_fees": 1035.57,
+        "total_products": 3196.38,
+        "fees": 1019.93,
+        "other_fees": 15.64,
+        "total_fees": 1035.57,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 965.49,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 4161.87,
+        "total_amount": 5197.44,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 3196.38,
+        "total_fees": 1035.57,
+        "agency_fee": 965.49,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 5197.44
+      },
+      "commission": {
+        "commission_amount": -0.01,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 965.48,
+        "revenue_percentage": 23.2
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Lazer"
+          },
+          {
+            "id": 18,
+            "value": "N/A"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ec21c282-7312-41ef-8bf4-08675dde4256",
+      "sale": {
+        "id": "b210d9dd-a165-4eda-82cf-250850b32301",
+        "number": 74827,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "ef01c0d9-6fe2-4747-8b23-0fdac4e1ab55",
+        "name": "Vendedor 68"
+      },
+      "payer": {
+        "id": "0c51a6a5-ce40-49af-815d-afda2fab3fc8",
+        "name": "Pagante 69",
+        "person_kind": "individual"
+      },
+      "own_operation": null,
+      "intermediary": {
+        "id": "0ff93aa3-9117-493b-a911-136074f38bed",
+        "name": "Intermediario 7"
+      },
+      "product": {
+        "id": "39476d8f-d375-4daa-94ea-4136da2be63a",
+        "name": "Passagem Aérea"
+      },
+      "supplier": {
+        "id": "dc682df3-4072-4370-b81a-78debc84694d",
+        "name": "Fornecedor 70"
+      },
+      "status": "active",
+      "departure_date": "2027-02-02T12:55:00",
+      "arrival_date": "2027-02-02T14:55:00",
+      "canceled_at": null,
+      "document": "DOC-ec21c2",
+      "passengers": [
+        {
+          "id": "0fbfa9ca-0582-4186-9ca4-6cf581fa683a",
+          "name": "Passageiro 72"
+        },
+        {
+          "id": "0c51a6a5-ce40-49af-815d-afda2fab3fc8",
+          "name": "Passageiro 71"
+        },
+        {
+          "id": "4c706983-9d0f-4088-a593-ec7f9636dd8f",
+          "name": "Passageiro 73"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 2418.23,
+        "unit_fees": 284.5,
+        "total_products": 2418.23,
+        "fees": 268.86,
+        "other_fees": 15.64,
+        "total_fees": 284.5,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 965.46,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 3383.69,
+        "total_amount": 3668.19,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 0,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 2418.23,
+        "total_fees": 284.5,
+        "agency_fee": 965.46,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 3668.19
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 965.46,
+        "revenue_percentage": 28.53
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Lazer"
+          },
+          {
+            "id": 18,
+            "value": "N/A"
+          }
+        ]
+      }
+    },
+    {
+      "id": "e2d2e9b9-716d-453d-aebc-a7526b8a67df",
+      "sale": {
+        "id": "f87b2f84-8a96-40cc-b7de-00d8fecbc6b2",
+        "number": 74825,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "05ac5f23-1996-48c3-ac18-0f996a7ddfe9",
+        "name": "Vendedor 75"
+      },
+      "payer": {
+        "id": "9f303c74-9d1f-40ea-aba4-e4445340d19e",
+        "name": "Pagante 76",
+        "person_kind": "individual"
+      },
+      "own_operation": {
+        "id": "c0cad27a-a0c8-4c49-ab2d-ea2adc295d22",
+        "name": "W - Casal 3 - 21DEC26"
+      },
+      "intermediary": {
+        "id": "bd4f2873-2327-4a7e-913f-fd3a30b32096",
+        "name": "Intermediario 77"
+      },
+      "product": {
+        "id": "fc01223f-7e23-49c2-b103-c377d6962181",
+        "name": "Diárias de Hospedagem"
+      },
+      "supplier": {
+        "id": "9546d2f2-b66e-46ff-a9a4-e314b48f03d1",
+        "name": "Fornecedor 78"
+      },
+      "status": "active",
+      "departure_date": "2026-12-19",
+      "arrival_date": "2026-12-23",
+      "canceled_at": null,
+      "document": null,
+      "passengers": [
+        {
+          "id": "52ac926d-824a-4b8f-a59d-f2f8494eb658",
+          "name": "Passageiro 79"
+        }
+      ],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 460,
+        "unit_fees": 0,
+        "total_products": 2438,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 937.04,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 3375.04,
+        "total_amount": 3375.04,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 103,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "USD",
+        "exchange_rate": 5.3,
+        "total_products": 460,
+        "total_fees": 0,
+        "agency_fee": 176.8,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 0,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 636.8
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 834.04,
+        "revenue_percentage": 24.71
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Weddings"
+          }
+        ]
+      }
+    },
+    {
+      "id": "d60cd85c-104c-4bf7-8ecf-955fb622cfdc",
+      "sale": {
+        "id": "11fa80e7-51dd-4758-9a4b-574c3ddb3b4c",
+        "number": 74824,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "66d48b90-f01a-40c0-a654-61ffcaaade2c",
+        "name": "Vendedor 80"
+      },
+      "payer": {
+        "id": "47077c0f-2043-4311-bc47-4f212f271c62",
+        "name": "Pagante 81",
+        "person_kind": "individual"
+      },
+      "own_operation": {
+        "id": "ef629ff0-a04f-4fe1-bbd8-adbe895183e7",
+        "name": "W - Casal 4 - 26SEP26"
+      },
+      "intermediary": null,
+      "product": {
+        "id": "d1c05a90-f984-4717-acc2-4120918ce12c",
+        "name": "Extras Casamento"
+      },
+      "supplier": {
+        "id": "69d73e1a-1dc8-4ffe-b9e9-c990cd8a9563",
+        "name": "Fornecedor 82"
+      },
+      "status": "active",
+      "departure_date": "2026-09-26",
+      "arrival_date": "2026-09-26",
+      "canceled_at": null,
+      "document": null,
+      "passengers": [],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 6573.01,
+        "unit_fees": 1274.34,
+        "total_products": 35954.36,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 1274.34,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 14823.48,
+        "agency_service_fee": 5273.08,
+        "discount": 793.15,
+        "total_discount": 793.15,
+        "deductions": 0,
+        "billing": 55257.77,
+        "total_amount": 56532.11,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 1633.78,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "USD",
+        "exchange_rate": 5.47,
+        "total_products": 6573.01,
+        "total_fees": 232.97,
+        "agency_fee": 2709.96,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 964,
+        "discount": 145,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 10334.94
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 17669.63,
+        "revenue_percentage": 31.98
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Produção"
+          }
+        ]
+      }
+    },
+    {
+      "id": "d386b5c7-5e89-42df-be5d-c37ded72b106",
+      "sale": {
+        "id": "f466991a-73a1-419c-9018-f1be29ede4e3",
+        "number": 74823,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "66d48b90-f01a-40c0-a654-61ffcaaade2c",
+        "name": "Vendedor 80"
+      },
+      "payer": {
+        "id": "47077c0f-2043-4311-bc47-4f212f271c62",
+        "name": "Pagante 81",
+        "person_kind": "individual"
+      },
+      "own_operation": {
+        "id": "ef629ff0-a04f-4fe1-bbd8-adbe895183e7",
+        "name": "W - Casal 4 - 26SEP26"
+      },
+      "intermediary": null,
+      "product": {
+        "id": "d1c05a90-f984-4717-acc2-4120918ce12c",
+        "name": "Extras Casamento"
+      },
+      "supplier": {
+        "id": "b286ac1b-fc66-406b-9ed4-d21816e2181d",
+        "name": "Fornecedor 83"
+      },
+      "status": "active",
+      "departure_date": "2026-09-26",
+      "arrival_date": "2026-09-26",
+      "canceled_at": null,
+      "document": null,
+      "passengers": [],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 2242,
+        "unit_fees": 0,
+        "total_products": 12129.22,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 336.3,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 12465.52,
+        "total_amount": 12465.52,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 360.25,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "USD",
+        "exchange_rate": 5.41,
+        "total_products": 2242,
+        "total_fees": 0,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 336.3,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 2578.3
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": -23.95,
+        "revenue_percentage": -0.19
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Produção"
+          }
+        ]
+      }
+    },
+    {
+      "id": "c82f6fcd-9e21-433b-bd25-299122b8a32c",
+      "sale": {
+        "id": "631cead4-0490-44f2-bdc9-6a7dfb2ea0bc",
+        "number": 74822,
+        "date": "2026-10-01",
+        "status": "closed"
+      },
+      "company": {
+        "id": "175589fb-5eaf-4c5a-934a-6e55c546ac2d",
+        "name": "Welcome Trips Agencia de Viagens"
+      },
+      "seller": {
+        "id": "66d48b90-f01a-40c0-a654-61ffcaaade2c",
+        "name": "Vendedor 80"
+      },
+      "payer": {
+        "id": "47077c0f-2043-4311-bc47-4f212f271c62",
+        "name": "Pagante 81",
+        "person_kind": "individual"
+      },
+      "own_operation": {
+        "id": "ef629ff0-a04f-4fe1-bbd8-adbe895183e7",
+        "name": "W - Casal 4 - 26SEP26"
+      },
+      "intermediary": null,
+      "product": {
+        "id": "d1c05a90-f984-4717-acc2-4120918ce12c",
+        "name": "Extras Casamento"
+      },
+      "supplier": {
+        "id": "05d6f98b-4760-4f25-9e8c-dcbe734b890c",
+        "name": "Fornecedor 84"
+      },
+      "status": "active",
+      "departure_date": "2026-09-26",
+      "arrival_date": "2026-09-26",
+      "canceled_at": null,
+      "document": null,
+      "passengers": [],
+      "amounts": {
+        "currency": "BRL",
+        "unit_amount": 2240,
+        "unit_fees": 0,
+        "total_products": 2240,
+        "fees": 0,
+        "other_fees": 0,
+        "total_fees": 0,
+        "du_fee": 0,
+        "cc_du_fee": 0,
+        "cc_du_fee_percentage": 0,
+        "du_fee_discount": 0,
+        "rav_fee": 0,
+        "cc_rav_fee": 0,
+        "cc_rav_fee_percentage": 0,
+        "rav_fee_discount": 0,
+        "agency_fee": 0,
+        "agency_service_fee": 336,
+        "discount": 0,
+        "total_discount": 0,
+        "deductions": 0,
+        "billing": 2576,
+        "total_amount": 2576,
+        "customer_refund": 0,
+        "supplier_refund": 0,
+        "agency_card_rate": 74.45,
+        "supplier_fine": 0,
+        "deleted_balance": 0,
+        "kandir_retention": 0
+      },
+      "origin_amounts": {
+        "currency": "BRL",
+        "exchange_rate": 1,
+        "total_products": 2240,
+        "total_fees": 0,
+        "agency_fee": 0,
+        "du_fee": 0,
+        "deductions": 0,
+        "agency_service_fee": 336,
+        "discount": 0,
+        "du_fee_discount": 0,
+        "rav_fee_discount": 0,
+        "total_amount": 2576
+      },
+      "commission": {
+        "commission_amount": 0,
+        "commission_percentage": 0,
+        "over": 100,
+        "over_amount": 0,
+        "over_percentage": 0,
+        "intermediary_commission_amount": 0,
+        "intermediary_commission_percentage": 0,
+        "intermediary_over_amount": 0,
+        "intermediary_over_percentage": 0,
+        "revenue": 261.55,
+        "revenue_percentage": 10.15
+      },
+      "custom_fields": {
+        "sale": [
+          {
+            "id": 7,
+            "value": "Produção"
+          }
+        ]
+      }
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "size": 50,
+    "has_next_page": false,
+    "next_cursor": null
+  }
+}

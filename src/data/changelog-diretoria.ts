@@ -35,6 +35,26 @@ export interface ChangelogEntrada {
 
 export const CHANGELOG_DIRETORIA: ChangelogEntrada[] = [
   {
+    versao: '6.6.0',
+    data: '2026-12-03T13:23', // horário real de autoria; reconciliar ao merge no /pos-merge
+    itens: [
+      {
+        tipo: 'novidade',
+        texto:
+          'O Janus passou a montar a base de Vendas também direto do sistema Monde, em paralelo à planilha que ' +
+          'chega todo dia, e confere as duas venda a venda, ao centavo. Diferença que não se explica por uma venda ' +
+          'editada depois da planilha gera um aviso. Nenhuma tela muda de fonte agora: é a primeira etapa para, ' +
+          'depois de algumas semanas de conferência sem divergência, deixar de depender das planilhas.',
+      },
+      {
+        tipo: 'melhoria',
+        texto:
+          'Vendas editadas no Monde, mesmo as antigas, passam a ser atualizadas nos painéis em minutos, e as vendas ' +
+          'de visto passam a ser reconhecidas.',
+      },
+    ],
+  },
+  {
     versao: '6.5.3',
     data: '2026-11-26T16:42', // horário real do merge (PR #316), reconciliado no /pos-merge
     itens: [

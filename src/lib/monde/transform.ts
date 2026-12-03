@@ -107,6 +107,9 @@ export function hashDoRaw(raw: unknown): string {
 export const TIPOS_PRODUTO = [
   'hotels', 'airline_tickets', 'insurances', 'cruises', 'car_rentals', 'ground_transportations',
   'train_tickets', 'travel_packages', 'others', 'operations', 'cvc_packages', 'excursions',
+  // v6.6.0: `visas` no FIM — a ordem grava a sequência dos itens, e acrescentar no fim não move nenhum
+  // item já espelhado (0 vendas com visto em 03/12/2026; sem amostra real, campos pela doc oficial).
+  'visas',
 ] as const
 export type TipoProduto = (typeof TIPOS_PRODUTO)[number]
 
@@ -121,6 +124,7 @@ const ROTULO_FIXO: Partial<Record<TipoProduto, string>> = {
   train_tickets: 'Passagem de trem',
   cvc_packages: 'Pacote CVC',
   excursions: 'Excursão',
+  visas: 'Visto',
 }
 
 function texto(v: unknown): string | null {

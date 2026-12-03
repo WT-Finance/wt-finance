@@ -158,6 +158,15 @@ describe('transformSale v3 — rateio de receita (ADR-0149, v5.4.5)', () => {
     })
     expect(v.itens.map((i) => i.product_kind)).toEqual(['hotels', 'airline_tickets', 'insurances', 'others'])
   })
+  it('v6.6.0: visto ("visas") entra no FIM da ordem, com o rótulo "Visto"', () => {
+    const v = transformar({
+      visas: [produto({ visa_type: 'Turismo', destination_country: 'EUA' })],
+      others: [produto({ product: { id: 'prd-ferry' } })],
+      hotels: [produto()],
+    })
+    expect(v.itens.map((i) => i.product_kind)).toEqual(['hotels', 'others', 'visas'])
+    expect(v.itens[2].produto).toBe('Visto')
+  })
 })
 
 describe('transformSale v3 — nome e datas por tipo', () => {
