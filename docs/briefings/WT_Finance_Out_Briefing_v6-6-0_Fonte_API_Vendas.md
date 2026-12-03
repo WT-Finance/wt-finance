@@ -202,6 +202,10 @@ convenção de migration/RPC — o checklist do `revisor-db` fica intocado de pr
 6. M5: o `updated_since` substitui só a varredura por criação do incremental; reconciliação diária, cura e revisita
    de 12 h ficam como rede (a cura depende de ver todos os cabeçalhos do trimestre).
 7. Crons da 0310 nascem inativos (a 0310 vai antes do deploy; a rota antiga trataria os modos novos como incremental).
+8. O briefing §2 cita, para 01/10/2026, Σ Receitas do upload = **31.020,68**; a view viva do upload (exportação de
+   01/12 09:41) dá **31.028,02**, com o mesmo Valor Total (146.895,40) e as mesmas 40 linhas / 29 vendas. A origem
+   dos R$ 7,34 no número do estudo não foi investigada (o estudo é anterior e de outra leitura). A conferência desta
+   versão usa a view viva, e o dia fecha venda a venda: só as 4 vendas editadas depois da exportação divergem.
 
 ## 9. 🔴 Pendências do Yan
 
