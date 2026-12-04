@@ -96,6 +96,12 @@ concluídas: nenhuma base fica verde antes do histórico drenar (deliberado, ADR
 SÓ LEITURA (`monde_ct_conferir`) e classificação fora da rota — rodar o modo `contas-conferencia` local contra produção
 abriria o alarme pelo ambiente local (lição da v6.6.0: alarme de estado aberto local engole a notificação de produção).
 
+### Gates (04/12, depois das correções da 2ª revisão)
+`npm run build` ok (com `rm -rf .next` antes, porque o `next dev` da carga rodou na worktree) · `npx tsc --noEmit` limpo ·
+`npm run lint` limpo · `npm test`: **3.136 testes verdes**; o único arquivo vermelho é `oraculo-demonstrativo` (fixture
+perdida, §10). `rpc-contrato.test.ts` inteiro verde depois da 0314. Smoke: a carga real (ticks pela rota local contra
+produção, 0 erro, 0×429) é o smoke da rota `contas`; o webhook tem os testes de assinatura/dedup e entra no build.
+
 ## 6. Parecer da revisão
 
 ### `revisor-db` — 0312 (aprovada) e 0313 + patch 0314 (APROVADA, 0 CRÍTICO/ALTO, antes de aplicar)
