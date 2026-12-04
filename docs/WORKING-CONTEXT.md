@@ -13,7 +13,7 @@
 
 ---
 
-## Em voo — v6.6.2 "Fonte API, etapa 2: espelho de contas do Monde" (branch `feat/v6-6-2-fonte-api-contas`)
+## Em voo — v6.6.2 "Fonte API, etapa 2: espelho de contas do Monde" (PR #322, draft; branch `feat/v6-6-2-fonte-api-contas`)
 
 Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312** (aditiva: conferência

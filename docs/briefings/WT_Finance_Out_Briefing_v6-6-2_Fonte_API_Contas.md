@@ -1,6 +1,6 @@
 # Out-briefing — v6.6.2 · Fonte API, etapa 2: espelho de contas do Monde
 
-**PATCH** da série "Fonte API" · **PR** (draft, número no fechamento) · Branch `feat/v6-6-2-fonte-api-contas` · Base
+**PATCH** da série "Fonte API" · **PR #322** (draft) · Branch `feat/v6-6-2-fonte-api-contas` · Base
 `367b0735` (merge do #321) · Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · Migrations **0312**
 (aditiva, APLICADA 04/12), **0313** (aditiva, APLICADA 04/12) e **0314** (destrutiva; nasceu em `supabase/patches/`,
 **APLICADA pelo Yan em TTY em 04/12**) · ADR-**0187** · Banco na **0314**, livre **0315**; ADR livre **0188**.
