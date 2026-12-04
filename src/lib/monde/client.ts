@@ -102,6 +102,21 @@ export interface ClienteMonde {
   produto(id: string): Promise<{ id: string; nome: string | null; kind: string | null } | null>
   listarCatalogo(cursor: string | null): Promise<z.infer<typeof zPaginaCatalogo>>
   camposPersonalizados(): Promise<z.infer<typeof zCamposPersonalizados>>
+  // ── v6.6.2: espelho de contas (ADR-0187) ──
+  /** Página de `/bills` (cada PÁGINA gera 1 linha de exportação no Histórico do Monde). */
+  listarContas(filtro: FiltroContas, cursor: string | null): Promise<PaginaLista>
+  /** Detalhe de `/bills/{id}` (não gera exportação); `null` em 404 (conta excluída). Itens validados no transform. */
+  detalheConta(id: string): Promise<Record<string, unknown> | null>
+  /** Página de `/account_movements` por `movement_date` (`de`/`ate` = `AAAA-MM-DD`, inclusivos). */
+  listarMovimentacoes(de: string, ate: string, cursor: string | null): Promise<PaginaLista>
+  /** Detalhe de `/account_movements/{id}`; `null` em 404. */
+  detalheMovimentacao(id: string): Promise<Record<string, unknown> | null>
+  /** Página de `/categories` (não gera exportação). */
+  listarCategorias(cursor: string | null): Promise<PaginaLista>
+  /** Página de `/logs?resource_id=` (não gera exportação). */
+  logsDoRegistro(resourceId: string, cursor: string | null): Promise<PaginaLista>
+  /** Páginas de LISTA (`/bills`, `/account_movements`) pedidas — o que cria linha no Histórico do Monde. */
+  readonly paginasLista: number
   /** Chamadas HTTP feitas (inclui repetições por 429) e quantos 429 vieram. */
   readonly metricas: { chamadas: number; c429: number }
   /** Milissegundos que ainda restam no orçamento (Infinity sem prazo). */
@@ -155,6 +170,99 @@ const zPaginaRelatorioVendas = z.object({
 }).passthrough()
 export type PaginaRelatorioVendas = z.infer<typeof zPaginaRelatorioVendas>
 
+// ── v6.6.2: contas, movimentações, categorias e logs ─────────────────────────────────────────
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const STATUS_CONTAS = ['open', 'overdue', 'settled', 'canceled'] as const
+export type StatusConta = (typeof STATUS_CONTAS)[number]
+export type CampoDataConta = 'issue_date' | 'due_date' | 'settlement_date'
+
+export interface FiltroContas {
+  /** Número exato da conta (texto, ex.: `900001-2`); validado e codificado na URL. */
+  number?: string
+  /** Status pedidos (a API só traz o padrão sem eles; cancelada exige `canceled`). */
+  status?: readonly StatusConta[]
+  dateField?: CampoDataConta
+  dateFrom?: string
+  dateTo?: string
+  transactionKind?: 'credit' | 'debit'
+}
+
+function paginaQuery(base: string[], cursor: string | null): string {
+  const partes = [...base, `size=${TAMANHO_PAGINA}`]
+  if (cursor) partes.push(`cursor=${encodeURIComponent(cursor)}`)
+  return partes.join('&')
+}
+
+/**
+ * Query de `/bills` (lista). Tudo que entra na URL é validado (datas `AAAA-MM-DD`, status da lista fechada).
+ * Os filtros viajam também nas páginas com cursor. Sem `page=1` (a sonda de 04/12 pagina só por cursor).
+ */
+export function queryListaContas(filtro: FiltroContas, cursor: string | null): string {
+  const partes: string[] = []
+  if (filtro.number !== undefined) {
+    if (!/^[0-9A-Za-z._/-]{1,60}$/.test(filtro.number)) throw new Error('[monde:bills] number inválido (1–60 caracteres alfanuméricos, . _ / -).')
+    partes.push(`number=${encodeURIComponent(filtro.number)}`)
+  }
+  if (filtro.status && filtro.status.length > 0) {
+    for (const s of filtro.status) {
+      if (!(STATUS_CONTAS as readonly string[]).includes(s)) throw new Error(`[monde:bills] status inválido: "${s}".`)
+    }
+    partes.push(`status=${filtro.status.join(',')}`)
+  }
+  if (filtro.transactionKind) {
+    if (filtro.transactionKind !== 'credit' && filtro.transactionKind !== 'debit') {
+      throw new Error(`[monde:bills] transaction_kind inválido: "${String(filtro.transactionKind)}".`)
+    }
+    partes.push(`transaction_kind=${filtro.transactionKind}`)
+  }
+  if (filtro.dateField || filtro.dateFrom || filtro.dateTo) {
+    const { dateField, dateFrom, dateTo } = filtro
+    if (!dateField || !['issue_date', 'due_date', 'settlement_date'].includes(dateField)) {
+      throw new Error(`[monde:bills] date_field inválido: "${String(dateField)}".`)
+    }
+    if (!dateFrom || !dateTo || !RE_DATA.test(dateFrom) || !RE_DATA.test(dateTo)) {
+      throw new Error(`[monde:bills] intervalo inválido: "${String(dateFrom)}" a "${String(dateTo)}" (esperado AAAA-MM-DD).`)
+    }
+    partes.push(`date_field=${dateField}`, `date_from=${dateFrom}`, `date_to=${dateTo}`)
+  }
+  return paginaQuery(partes, cursor)
+}
+
+/** Query de `/account_movements` por `movement_date` (`de`/`ate` inclusivos). */
+export function queryMovimentacoes(de: string, ate: string, cursor: string | null): string {
+  if (!RE_DATA.test(de) || !RE_DATA.test(ate)) {
+    throw new Error(`[monde:account_movements] intervalo inválido: "${de}" a "${ate}" (esperado AAAA-MM-DD).`)
+  }
+  return paginaQuery(['date_field=movement_date', `date_from=${de}`, `date_to=${ate}`], cursor)
+}
+
+export function queryCategorias(cursor: string | null): string {
+  return paginaQuery([], cursor)
+}
+
+/** Query de `/logs` de UM registro. O id é validado como uuid antes de entrar na URL. */
+export function queryLogsRecurso(resourceId: string, cursor: string | null): string {
+  if (!RE_UUID.test(resourceId)) throw new Error('[monde:logs] resource_id inválido (esperado uuid).')
+  return paginaQuery([`resource_id=${resourceId}`], cursor)
+}
+
+/** Caminho de um recurso por id (validado como uuid). */
+function caminhoPorId(base: string, id: string, contexto: string): string {
+  if (!RE_UUID.test(id)) throw new Error(`[monde:${contexto}] id inválido (esperado uuid).`)
+  return `${base}/${id}`
+}
+
+/** Envelope de uma lista da v3. Os itens são validados um a um no transform (`contas/transform.ts`). */
+const zPaginaLista = z.object({
+  data: z.array(z.record(z.string(), z.unknown())),
+  pagination: z.object({
+    has_next_page: z.boolean(),
+    next_cursor: z.string().nullable().optional(),
+  }).passthrough(),
+}).passthrough()
+export type PaginaLista = z.infer<typeof zPaginaLista>
+const zObjeto = z.record(z.string(), z.unknown())
+
 export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
   const key = chaveV3()
   const intervalo = opcoes.intervaloMs ?? INTERVALO_MS
@@ -164,6 +272,7 @@ export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
   const prazo = opcoes.prazo ?? Number.POSITIVE_INFINITY
   const metricas = { chamadas: 0, c429: 0 }
   let ultima = Number.NEGATIVE_INFINITY
+  let paginasLista = 0
 
   async function aguardarVez(): Promise<void> {
     const espera = ultima + intervalo - agora()
@@ -289,6 +398,44 @@ export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
       const json = await get('/custom_fields?resource=sales', 'custom_fields')
       if (json === null) throw new ErroMonde(404, 'custom_fields')
       return validar(zCamposPersonalizados, json, 'custom_fields')
+    },
+
+    get paginasLista() { return paginasLista },
+
+    async listarContas(filtro, cursor) {
+      const json = await get(`/bills?${queryListaContas(filtro, cursor)}`, 'bills')
+      if (json === null) throw new ErroMonde(404, 'bills')
+      paginasLista++
+      return validar(zPaginaLista, json, 'bills')
+    },
+
+    async detalheConta(id) {
+      const json = await get(caminhoPorId('/bills', id, 'bill'), 'bill')
+      return json === null ? null : validar(zObjeto, json, 'bill')
+    },
+
+    async listarMovimentacoes(de, ate, cursor) {
+      const json = await get(`/account_movements?${queryMovimentacoes(de, ate, cursor)}`, 'account_movements')
+      if (json === null) throw new ErroMonde(404, 'account_movements')
+      paginasLista++
+      return validar(zPaginaLista, json, 'account_movements')
+    },
+
+    async detalheMovimentacao(id) {
+      const json = await get(caminhoPorId('/account_movements', id, 'account_movement'), 'account_movement')
+      return json === null ? null : validar(zObjeto, json, 'account_movement')
+    },
+
+    async listarCategorias(cursor) {
+      const json = await get(`/categories?${queryCategorias(cursor)}`, 'categories')
+      if (json === null) throw new ErroMonde(404, 'categories')
+      return validar(zPaginaLista, json, 'categories')
+    },
+
+    async logsDoRegistro(resourceId, cursor) {
+      const json = await get(`/logs?${queryLogsRecurso(resourceId, cursor)}`, 'logs')
+      if (json === null) throw new ErroMonde(404, 'logs')
+      return validar(zPaginaLista, json, 'logs')
     },
   }
 }

@@ -22,6 +22,7 @@ export const ROTULO_ALARME: Record<TipoAlarmeIngestao, string> = {
   operacoes_puladas:         'Operações puladas pela RPA',
   operacoes_removidas:       'Operações removidas',
   vendas_api_divergencia:    'Vendas pela API divergem do upload',
+  contas_api_divergencia:    'Contas pela API divergem do upload',
 }
 
 export function rotuloAlarme(tipo: string): string {
@@ -37,6 +38,8 @@ export const ROTULO_PROCESSO: Record<ProcessoAgendado, string> = {
   'ingestao-vigia':        'O próprio vigia',
   'monde-vendas-produto':  'Vendas pela API (Monde)',
   'monde-vendas-conferencia': 'Conferência Vendas API × upload',
+  'monde-contas':          'Espelho de contas (Monde)',
+  'monde-contas-conferencia': 'Conferência contas API × upload',
 }
 
 export function rotuloProcesso(processo: string): string {

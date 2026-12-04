@@ -24,7 +24,7 @@ import type {
   AlarmeIngestao, TipoAlarmeIngestao,
   AlarmeChecksumFalho, AlarmeAnoFechadoAlterado, AlarmeParNovoBandeja,
   AlarmeProcessoSemResultado, AlarmeCargaEsperadaNaoChegou,
-  AlarmeOperacoesPuladas, AlarmeOperacoesRemovidas, AlarmeVendasApiDivergencia,
+  AlarmeOperacoesPuladas, AlarmeOperacoesRemovidas, AlarmeVendasApiDivergencia, AlarmeContasApiDivergencia,
 } from '@/lib/email/template'
 import type { BaseIngestao } from './bases'
 import type { Json } from '@/types/database'
@@ -312,6 +312,12 @@ export function comoAlarmeIngestao(tipoEsperado: string, detalhe: unknown): Alar
         && typeof o.vendasUpload === 'number' && typeof o.vendasApi === 'number'
         && Array.isArray(o.amostra) && o.amostra.every((s) => typeof s === 'string')
         ? (o as unknown as AlarmeVendasApiDivergencia) : null
+    // v6.6.2 — idem: sem ramo, o e-mail da conferência de contas que falhou nunca seria reenviado.
+    case 'contas_api_divergencia':
+      return typeof o.base === 'string' && typeof o.reais === 'number' && typeof o.emTransito === 'number'
+        && typeof o.titulosUpload === 'number' && typeof o.titulosApi === 'number'
+        && Array.isArray(o.amostra) && o.amostra.every((s) => typeof s === 'string')
+        ? (o as unknown as AlarmeContasApiDivergencia) : null
     default:
       return null
   }

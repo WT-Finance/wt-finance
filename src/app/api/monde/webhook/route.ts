@@ -17,6 +17,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getAdminClient } from '@/lib/supabase/admin'
 import { compararHashConstante } from '@/lib/api-externa/segredo'
+import { instanteMonde } from '@/lib/monde/contas/transform'
 
 /** Eventos de conta assinados no Monde; qualquer outro é confirmado (2xx) sem processar. */
 const EVENTOS_DE_CONTA = new Set(['bills.changed', 'bills.deleted'])
@@ -33,17 +34,8 @@ const TOLERANCIA_PADRAO_S = 10_800
 const RE_ASSINATURA =/^sha256=([0-9a-f]{64})$/i
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/**
- * Instante do Monde em ms. A doc do webhook mostra `occurred_at` COM fuso (`2026-10-16T14:32:10-03:00`), mas a
- * mesma API manda `created_at` SEM fuso, no relógio de Brasília. Sem fuso ⇒ trata como −03:00 (o servidor roda
- * em UTC: o `Date.parse` cru erraria 3 h, e essa hora decide o "em trânsito" da conferência).
- */
-function instanteMonde(texto: string): number {
-  const t = texto.trim()
-  const temFuso = /(Z|[+-]\d{2}:?\d{2})$/i.test(t)
-  const comHora = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t)
-  return Date.parse(comHora && !temFuso ? `${t}-03:00` : t)
-}
+/** Retorno de `monde_ct_webhook_registrar`. Forma inesperada ⇒ erro ⇒ 500 (o Monde re-tenta), nunca "recebido". */
+const RetornoRpcSchema = z.object({ duplicada: z.boolean(), enfileiradas: z.number() })
 
 // Não estrito: chaves extras são aceitas (o Monde pode acrescentar campos).
 const AvisoSchema = z.object({
@@ -149,8 +141,9 @@ export async function POST(req: Request): Promise<Response> {
       p_ids: aviso.data.data.map((d) => d.id),
     })
     if (error) throw new Error(error.message)
-    const r = data as { duplicada?: boolean; enfileiradas?: number } | null
-    return resposta(200, { ok: true, duplicada: r?.duplicada === true, enfileiradas: r?.enfileiradas ?? 0 })
+    const r = RetornoRpcSchema.safeParse(data)
+    if (!r.success) throw new Error('retorno de monde_ct_webhook_registrar fora da forma esperada')
+    return resposta(200, { ok: true, duplicada: r.data.duplicada, enfileiradas: r.data.enfileiradas })
   } catch (e) {
     // Sem corpo nem segredo no log: só o id da entrega e a mensagem do erro.
     console.error(`[monde-webhook] ERRO ao registrar a entrega ${entregaId}: ${(e as Error).message}`)
