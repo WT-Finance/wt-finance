@@ -791,7 +791,7 @@ function montarCorpoAlarme(a: AlarmeIngestao): CorpoAlarme {
           ['Títulos no upload', numPt(a.titulosUpload)],
           ['Títulos na API', numPt(a.titulosApi)],
           ...(a.semProva > 0
-            ? [['Sem prova após 3 conferências (a API não respondeu a tempo)', numPt(a.semProva)] as [string, string]]
+            ? [['Sem prova de alteração após 3 conferências seguidas', numPt(a.semProva)] as [string, string]]
             : []),
         ],
         lista: { rotulo: 'Amostra (número · data · upload × API)', itens: listaTruncadaAlarme(a.amostra) },
@@ -826,7 +826,7 @@ function primeiraLinhaAlarme(a: AlarmeIngestao): string {
     case 'vendas_api_divergencia':
       return `A conferência diária entre o upload de Vendas e a base lida da API do Monde achou ${numPt(a.reais)} venda(s) com valor diferente (ou presente só de um lado) que NÃO foram editadas depois da exportação. O alarme fica aberto até a divergência acabar.`
     case 'contas_api_divergencia':
-      return `A conferência entre o upload "${ROTULO_BASE[a.base]}" e o espelho de contas lido da API do Monde achou ${numPt(a.reais)} título(s) com valor diferente (ou presente só de um lado) que NÃO foram alterados depois da exportação${a.semProva > 0 ? `, sendo ${numPt(a.semProva)} sem prova (a API não respondeu a tempo em 3 conferências seguidas — podem não ser divergência de fato)` : ''}. O alarme fica aberto até a divergência acabar.`
+      return `A conferência entre o upload "${ROTULO_BASE[a.base]}" e o espelho de contas lido da API do Monde achou ${numPt(a.reais)} título(s) com valor diferente (ou presente só de um lado) que NÃO foram alterados depois da exportação${a.semProva > 0 ? `, sendo ${numPt(a.semProva)} sem prova de alteração posterior à exportação por 3 conferências seguidas (por exemplo, a API não respondeu, o título não tem número ou a conta não pôde ser relida — podem não ser divergência de fato)` : ''}. O alarme fica aberto até a divergência acabar.`
   }
 }
 

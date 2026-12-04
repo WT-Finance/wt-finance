@@ -3,6 +3,7 @@ import type { DependenciasAlarme } from '../vendas-produto/conferencia'
 import type { AlarmeContasApiDivergencia } from '@/lib/email/template'
 import { abrirIncidente, resolverIncidente, marcarNotificado, comoAlarmeIngestao } from '@/lib/ingestao/alarme'
 import { enviarAlarmeIngestao } from '@/lib/email/alarme-ingestao'
+import { erroRpcDe } from './carga'
 
 // Conferência do ESPELHO DE CONTAS do Monde (v6.6.2, ADR-0187) contra as três bases de upload que ele substitui:
 // Em aberto, Movimentação e Contas a receber. Três tempos, todos aqui:
@@ -375,17 +376,21 @@ export interface OpcoesConferenciaContas {
   alarme?: DependenciasAlarme
   tetos?: Partial<Tetos>
   folgaMin?: number
+  /** Recuo-base (ms) entre as tentativas de gravar a decisão de alarme pendente: 1×base, 2×base. Padrão 1000; 0 = sem espera (testes). */
+  recuoPendenteMs?: number
 }
 
+const RECUO_PENDENTE_PADRAO_MS = 1000
+const TENTATIVAS_PENDENTE = 3
+
+/**
+ * Mesma regra da carga (`erroRpcDe`): a mensagem do erro é só nome da RPC + SQLSTATE + o identificador MAIÚSCULO das
+ * validações nossas (`NOME: …` → `NOME`). O resto da mensagem do banco NUNCA entra: erros de cast do Postgres
+ * (22P02/22007) ecoam o valor recebido, e `details`/`hint` podem ecoar valores de linha.
+ */
 async function chamar(db: MondeDb, fn: string, args: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await db.rpc(fn, args)
-  if (error) {
-    // Só `code` + `message` truncada: `details`/`hint` do Postgres podem ecoar valores de linha.
-    const e = error as { code?: unknown; message?: unknown }
-    const code = typeof e.code === 'string' && e.code !== '' ? ` [${e.code.slice(0, 20)}]` : ''
-    const message = typeof e.message === 'string' ? e.message.slice(0, 200) : ''
-    throw new Error(`RPC ${fn} falhou${code}: ${message}`)
-  }
+  if (error) throw erroRpcDe(fn, error)
   return data
 }
 
@@ -654,7 +659,13 @@ export async function executarConferenciaContas(op: OpcoesConferenciaContas): Pr
       const antigo = pendenteRetido.get(s.base)
       if (r.falha !== null) {
         // A decisão NÃO se perde: fica gravada para a próxima execução (a base já sai `completa`/`ja_conferida`).
-        const gravado = await gravarControlePendente(s.base, JSON.stringify(decisao))
+        // Falha de banco costuma ser correlacionada com a da ação de alarme: só a gravação é repetida (3 tentativas, recuo curto).
+        const recuo = op.recuoPendenteMs ?? RECUO_PENDENTE_PADRAO_MS
+        let gravado = false
+        for (let t = 1; t <= TENTATIVAS_PENDENTE && !gravado; t++) {
+          if (t > 1 && recuo > 0) await new Promise<void>((ok) => setTimeout(ok, recuo * (t - 1)))
+          gravado = await gravarControlePendente(s.base, JSON.stringify(decisao))
+        }
         op.onLog(`[contas/conferencia] ${s.base}: alarme não aplicado (${r.falha}) — decisão ${gravado ? 'gravada como pendente' : 'NÃO pôde ser gravada'}.`)
         s.situacao = 'erro'
         s.motivo = gravado

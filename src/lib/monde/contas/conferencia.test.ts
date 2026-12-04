@@ -60,6 +60,8 @@ type Fila = unknown[]
 function criar(conferir: Partial<Record<BaseConferida, Fila>>, controle: Record<string, string> = {}, gravarRet?: (a: Record<string, unknown>) => unknown) {
   const chamadas: { fn: string; args: Record<string, unknown> }[] = []
   const ctl = new Map(Object.entries(controle))
+  /** `pendente` = quantas gravações do pendente de alarme (valor não vazio) ainda devem falhar. */
+  const falhar = { pendente: 0 }
   const db: MondeDb = {
     rpc: async (fn, args = {}) => {
       chamadas.push({ fn, args })
@@ -67,11 +69,15 @@ function criar(conferir: Partial<Record<BaseConferida, Fila>>, controle: Record<
         case 'monde_ct_conferir': {
           const fila = conferir[args.p_base as BaseConferida] ?? [{ situacao: 'sem_carga' }]
           const v = fila.length > 1 ? fila.shift() : fila[0]
-          if (v === 'ERRO_DETALHE') return { data: null, error: { code: '23505', message: 'duplicada', details: 'Key (numero)=(SEGREDO-123) ja existe', hint: 'dica SEGREDO' } }
+          if (v === 'ERRO_DETALHE') return { data: null, error: { code: '23505', message: 'NUMERO_DUPLICADO: título duplicado SEGREDO-999', details: 'Key (numero)=(SEGREDO-123) ja existe', hint: 'dica SEGREDO' } }
           return v === 'ERRO' ? { data: null, error: { message: 'timeout' } } : { data: v, error: null }
         }
         case 'monde_ingest_control_get': return { data: ctl.get(String(args.p_chave)) ?? null, error: null }
         case 'monde_ct_controle_gravar':
+          if (falhar.pendente > 0 && (args.p_itens as { chave: string; valor: string }[]).some((i) => i.chave.startsWith('ct_alarme_pendente:') && i.valor !== '')) {
+            falhar.pendente--
+            return { data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } }
+          }
           for (const i of args.p_itens as { chave: string; valor: string }[]) ctl.set(i.chave, i.valor)
           return { data: (args.p_itens as unknown[]).length, error: null }
         case 'monde_ct_conferencia_gravar': {
@@ -101,11 +107,11 @@ function criar(conferir: Partial<Record<BaseConferida, Fila>>, controle: Record<
   const onLog = vi.fn()
   const run = (extra: { comApi?: typeof comApi | (() => Promise<null>); tetos?: { releitura?: number; numero?: number; logs?: number } } = {}) =>
     executarConferenciaContas({
-      db, comApi: (extra.comApi ?? comApi) as never, onLog, alarme: alarme as unknown as DependenciasAlarme, tetos: extra.tetos,
+      db, comApi: (extra.comApi ?? comApi) as never, onLog, alarme: alarme as unknown as DependenciasAlarme, tetos: extra.tetos, recuoPendenteMs: 0,
     })
   const ult = (fn: string) => chamadas.filter((c) => c.fn === fn).slice(-1)[0]
   const todas = (fn: string) => chamadas.filter((c) => c.fn === fn)
-  return { db, chamadas, ctl, alarme, api, comApi, onLog, run, ult, todas }
+  return { db, chamadas, ctl, alarme, api, comApi, onLog, run, ult, todas, falhar }
 }
 const da = (s: SaidaBase[], b: BaseConferida) => s.find((x) => x.base === b) as SaidaBase
 const AB = 'lancamentos-aberto' as const
@@ -517,6 +523,32 @@ describe('executarConferenciaContas — alarme que falha não se perde (pendente
     expect(statusDaExecucao(s)).toBe('erro')
   })
 
+  it('1ª gravação do pendente falha e a 2ª passa ⇒ pendente gravado (2 tentativas)', async () => {
+    const c = criar({ [AB]: [pronta(AB, { divergentes: [div('A|1')] })] })
+    c.api.instantesDeLogs.mockResolvedValue([])
+    c.alarme.abrirIncidente.mockResolvedValueOnce(null)
+    c.falhar.pendente = 1
+    const s = await c.run()
+    expect(da(s, AB).situacao).toBe('erro')
+    expect(da(s, AB).motivo).toMatch(/pendente para a próxima execução/)
+    expect(JSON.parse(c.ctl.get(PEND) as string)).toMatchObject({ acao: 'abrir' })
+    // só a gravação é repetida: a ação de alarme foi tentada uma vez
+    expect(c.alarme.abrirIncidente).toHaveBeenCalledTimes(1)
+    expect(c.todas('monde_ct_controle_gravar').filter((x) => (x.args.p_itens as { chave: string }[])[0].chave === PEND)).toHaveLength(2)
+  })
+
+  it('as 3 gravações do pendente falham ⇒ "NÃO pôde ser gravada", exatamente 3 tentativas', async () => {
+    const c = criar({ [AB]: [pronta(AB, { divergentes: [div('A|1')] })] })
+    c.api.instantesDeLogs.mockResolvedValue([])
+    c.alarme.abrirIncidente.mockResolvedValueOnce(null)
+    c.falhar.pendente = 99
+    const s = await c.run()
+    expect(da(s, AB).situacao).toBe('erro')
+    expect(da(s, AB).motivo).toMatch(/NÃO pôde ser gravada/)
+    expect(c.ctl.has(PEND)).toBe(false)
+    expect(c.todas('monde_ct_controle_gravar').filter((x) => (x.args.p_itens as { chave: string }[])[0].chave === PEND)).toHaveLength(3)
+  })
+
   it('resolver falha ⇒ pendente {acao: resolver}, base erro', async () => {
     const c = criar({ [AB]: [pronta(AB)] })
     c.alarme.resolverIncidente.mockResolvedValueOnce(false)
@@ -625,12 +657,14 @@ describe('executarConferenciaContas — semProva, número ausente e erro do banc
     expect(da(s, AB).situacao).toBe('parcial')
   })
 
-  it('erro do banco: só code + message; details/hint não vão a log, motivo nem resultado', async () => {
+  it('erro do banco: só RPC + SQLSTATE + identificador; o texto do banco, details e hint não vão a log, motivo nem resultado', async () => {
     const c = criar({ [AB]: ['ERRO_DETALHE'] })
     const s = await c.run()
     expect(da(s, AB).situacao).toBe('erro')
     expect(da(s, AB).motivo).toContain('23505')
-    expect(da(s, AB).motivo).toContain('duplicada')
+    expect(da(s, AB).motivo).toContain('monde_ct_conferir')
+    expect(da(s, AB).motivo).toContain('NUMERO_DUPLICADO')
+    expect(da(s, AB).motivo).not.toContain('duplicado')
     expect(JSON.stringify(s)).not.toContain('SEGREDO')
     expect(JSON.stringify(c.onLog.mock.calls)).not.toContain('SEGREDO')
   })
@@ -670,7 +704,7 @@ describe('alarme contas_api_divergencia — e-mail, reenvio e rótulo', () => {
   }
   it('semProva > 0 aparece no corpo (linha própria e 1ª linha); 0 não aparece', () => {
     const com = templateAlarmeIngestao({ ...alarme, semProva: 2 }, { teste: false, link: null })
-    for (const trecho of ['Sem prova após 3 conferências (a API não respondeu a tempo)', 'sendo 2 sem prova']) {
+    for (const trecho of ['Sem prova de alteração após 3 conferências seguidas', 'sendo 2 sem prova']) {
       expect(com.text).toContain(trecho)
       expect(com.html).toContain(trecho)
     }

@@ -8,7 +8,7 @@ import type { MondeDb } from '../ingest'
 import {
   executarCargaContas, CT_CATEGORIAS_DIA, CT_DESCOBERTA_FECHADA, CT_MOV_HOJE_EM, CT_PEDIDO_MOVIMENTOS,
   CT_PEDIDO_MOVIMENTOS_PROX, CT_PEDIDO_ABERTAS, CT_VARREDURA_INICIO, CT_VARREDURA_ABERTA, CT_HISTORICO, CT_PODA_DIA,
-  TETO_PAGINAS_VARREDURA, TETO_PAGINAS_DIA, CT_HISTORICO_CONCLUIDO_EM, CT_DESCOBERTA_DIAS, lerDetalhesDeContas, buscarContasPorNumero,
+  TETO_PAGINAS_VARREDURA, TETO_PAGINAS_DIA, CT_HISTORICO_CONCLUIDO_EM, CT_DESCOBERTA_DIAS, FILA_FORMATO_CONSECUTIVOS_MAX, RESERVA_RELEITURA_DIA_MS, lerDetalhesDeContas, buscarContasPorNumero,
   type ResumoCargaContas,
 } from './carga'
 
@@ -794,6 +794,52 @@ describe('correções do revisor (v6.6.2)', () => {
     expect(c.listarMovimentacoes).not.toHaveBeenCalled()
     expect(t.de('monde_ct_movimentacoes_upsert')).toHaveLength(0)
     expect(r.erros).toEqual([])
+  })
+
+  it('descoberta: se 1 dia leu muitas páginas e 2 dias não caberiam, a fatia NÃO cresce (sem oscilar 1↔2)', async () => {
+    const t = criarDb({ ...BASE, [CT_DESCOBERTA_FECHADA]: '2026-11-01', [CT_DESCOBERTA_DIAS]: '1' })
+    // 30 páginas por consulta: 30 × 2 / 1 = 60 > 40
+    const c = criarCliente({ contas: (_f, cur) => (cur === null ? pag([contaApi(1)], 'c1') : cur === 'c29' ? pag([]) : pag([contaApi(1)], `c${Number(cur.slice(1)) + 1}`)) })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.descoberta.completa).toBe(true)
+    expect(t.ctl.get(CT_DESCOBERTA_FECHADA)).toBe('2026-11-02')
+    expect(t.ctl.get(CT_DESCOBERTA_DIAS)).toBe('1')
+  })
+
+  it('descoberta: projeção que cabe (20 páginas × 2 / 1 = 40) ainda cresce', async () => {
+    const t = criarDb({ ...BASE, [CT_DESCOBERTA_FECHADA]: '2026-11-01', [CT_DESCOBERTA_DIAS]: '1' })
+    const c = criarCliente({ contas: (_f, cur) => (cur === null ? pag([contaApi(1)], 'c1') : cur === 'c19' ? pag([]) : pag([contaApi(1)], `c${Number(cur.slice(1)) + 1}`)) })
+    await rodar(t.db, c.cliente)
+    expect(t.ctl.get(CT_DESCOBERTA_DIAS)).toBe('2')
+  })
+
+  it('movimento solto com 404 e orçamento abaixo do pior caso do dia: NÃO relê (nenhuma lista de movimentos) e não há erro', async () => {
+    const t = criarDb(BASE, { monde_ct_movimentos_sem_detalhe: () => [{ id: uid(1), data: '2026-12-03' }] })
+    const c = criarCliente({ detalheMov: () => null, resta: () => RESERVA_RELEITURA_DIA_MS - 1 })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.movimentos_404).toBe(1)
+    expect(c.listarMovimentacoes).not.toHaveBeenCalled()
+    expect(r.erros).toEqual([])
+    expect(r.orcamento_esgotado).toBe(false)
+  })
+
+  it(`fila: ${FILA_FORMATO_CONSECUTIVOS_MAX} FORMATO seguidos param a fila com 1 erro de disjuntor; a conta seguinte não é tocada`, async () => {
+    const t = criarDb(BASE, {}, fila([1], [2], [3], [4]))
+    const c = criarCliente({ detalheConta: () => new ErroFormato('[monde:bill] formato inesperado: NOME-SECRETO') })
+    const r = await rodar(t.db, c.cliente)
+    expect(c.detalheConta).toHaveBeenCalledTimes(FILA_FORMATO_CONSECUTIVOS_MAX)
+    expect(t.de('monde_ct_fila_falha').map((x) => x.args.p_conta_id)).toEqual([uid(1), uid(2), uid(3)]) // só as lidas
+    expect(r.erros.filter((e) => e.includes('interrompido'))).toHaveLength(1)
+    expect(JSON.stringify(r)).not.toContain('SECRETO')
+  })
+
+  it('fila: FORMATO intercalado com detalhe lido com sucesso não dispara o disjuntor', async () => {
+    const t = criarDb(BASE, {}, fila([1], [2], [3], [4], [5], [6]))
+    const c = criarCliente({ detalheConta: (id) => ([uid(1), uid(2), uid(4), uid(5)].includes(id) ? new ErroFormato('x') : detalheApi(id)) })
+    const r = await rodar(t.db, c.cliente)
+    expect(c.detalheConta).toHaveBeenCalledTimes(6)
+    expect(r.erros.some((e) => e.includes('interrompido'))).toBe(false)
+    expect(r.detalhes).toBe(2)
   })
 
   it('erro de banco: só o code e o identificador das nossas validações — nunca o resto da mensagem (eco de valor)', async () => {

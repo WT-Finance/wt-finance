@@ -1,12 +1,10 @@
 # ADR-0187 — Espelho de contas do Monde pela API: base paralela ao upload, cadência A, conferência por carga com portão e classificação "atrasada / em trânsito / real"
 
-**Status:** rascunho (v6.6.2, em implementação — o orquestrador revisa) · **Data:** 2026-12-04 ·
+**Status:** aceito (v6.6.2) · **Data:** 2026-12-04 ·
 **Contexto:** v6.6.2, "Fonte API, etapa 2: espelho de contas do Monde" (segunda da série v6.6.0 → v6.6.4 → v7.0.0, decidida pelo Yan em 03/12/2026; Rota A) ·
 **Briefing:** `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` ·
-**Migrations:** `0313` (aditiva: 15 tabelas, 3 auxiliares, 20 RPCs `monde_ct_*`, 2 crons inativos) e `0314` (destrutiva por classificação — alarga os CHECKs do vigia e corrige a descrição da expectativa da conferência de Vendas; nasce como patch em `supabase/patches/`, aplicada pelo Yan em TTY; a versão funciona sem ela) ·
+**Migrations:** `0313` (aditiva: 15 tabelas, 3 auxiliares, 20 RPCs `monde_ct_*`, 2 crons inativos; aplicada em 04/12) e `0314` (destrutiva por classificação — alarga os CHECKs do vigia e corrige a descrição da expectativa da conferência de Vendas; nasceu como patch em `supabase/patches/`, **aplicada pelo Yan em TTY em 04/12**) ·
 **Código:** `src/lib/monde/` (cliente, transform, carga, conferência), `src/app/api/monde/ingest/route.ts` (modos `contas` e `contas-conferencia`), `src/app/api/monde/webhook/route.ts`
-
-> Numeração a conferir contra `docs/adr/` e contra as worktrees irmãs no fechamento (último real na escrita: ADR 0186).
 
 ## O problema
 
@@ -65,7 +63,8 @@ As bases financeiras do Janus (Lançamentos em aberto, Lançamentos por moviment
      não conta — melhor um real a investigar do que esconder uma divergência); conta com mais de 3 páginas de log fica sem prova.
    Reais > 0 viram alarme de ESTADO `contas_api_divergencia` (chave por base), pelo canal do vigia. Como a gravação `completa` tira a carga da conferência (`ja_conferida`), uma
    ação de alarme que falha (abrir ou resolver) fica **pendente** em `ct_alarme_pendente:<base>` e é reaplicada no começo da execução seguinte — senão a divergência real ficaria
-   sem alarme até o próximo upload.
+   sem alarme até o próximo upload. A gravação do pendente é tentada até 3 vezes (recuo de 1 s e 2 s). **Resíduo aceito:** uma queda do banco mais longa que isso, no mesmo
+   instante em que a ação de alarme falhou, perde a decisão — a execução sai `erro` com o motivo ("decisão pendente NÃO pôde ser gravada"), visível no vigia e no log.
 5. **Regras de valor.** *Sinal:* receita +, despesa −, **por categoria** (`monde.categoria.natureza`): Σ(revenue ? +amount : −amount) bate o arquivo (284/284 na sondagem); conta sem
    categoria usa `+valor_final` (credit) / `−valor_final` (debit); categoria cuja natureza não foi carregada dá valor NULL (diverge — fail-closed). *Cartão:* a fatura
    (`kind = credit_card_invoice`) nunca aparece nos arquivos, então fica fora do Em aberto; **na Movimentação**, a fatura paga no dia D com UM movimento se expande nas suas compras

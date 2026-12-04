@@ -1,4 +1,4 @@
-import { OrcamentoEsgotado, ErroTransitorio, ErroMonde, ErroFormato, type ClienteMonde, type FiltroContas, type PaginaLista } from '../client'
+import { OrcamentoEsgotado, ErroTransitorio, ErroMonde, ErroFormato, INTERVALO_MS, type ClienteMonde, type FiltroContas, type PaginaLista } from '../client'
 import type { MondeDb } from '../ingest'
 import { brasilia, type InstanteBrasilia } from '../vendas-produto/carga'
 import { menosDias } from '../auditoria'
@@ -83,6 +83,10 @@ export const SOLTOS_DIAS_RELIDOS_MAX = 2
 export const RESERVA_MS = 3_000
 /** Movimentos soltos só rodam com folga de orçamento. */
 export const RESERVA_SOLTOS_MS = 20_000
+/** Pior caso de UM dia relido por inteiro (TETO_PAGINAS_DIA páginas no ritmo do cliente) + a reserva para gravar. */
+export const RESERVA_RELEITURA_DIA_MS = TETO_PAGINAS_DIA * INTERVALO_MS + RESERVA_MS
+/** `ErroFormato` CONSECUTIVOS no detalhe que param o consumo da fila no tick (a API mudou a forma de TODOS os corpos). */
+export const FILA_FORMATO_CONSECUTIVOS_MAX = 3
 const MAX_ERROS = 20
 
 const RE_DATA = /^\d{4}-\d{2}-\d{2}$/
@@ -144,6 +148,14 @@ export class ErroRpc extends Error {
   }
 }
 
+/** Monta o `ErroRpc` a partir do `error` do PostgREST — regra ÚNICA (carga e conferência): só o SQLSTATE e o
+ *  identificador das nossas validações; `message`/`details`/`hint` poderiam carregar a linha ou o valor recebido. */
+export function erroRpcDe(fn: string, error: unknown): ErroRpc {
+  const e = (typeof error === 'object' && error !== null ? error : {}) as { message?: unknown; code?: unknown }
+  const ident = typeof e.message === 'string' ? (/^([A-Z][A-Z0-9_]{2,60}):/.exec(e.message)?.[1] ?? null) : null
+  return new ErroRpc(fn, typeof e.code === 'string' && e.code !== '' ? e.code.slice(0, 20) : null, ident)
+}
+
 interface Ctx {
   op: OpcoesCargaContas
   db: MondeDb
@@ -156,12 +168,7 @@ interface Ctx {
 // ── Utilidades ─────────────────────────────────────────────────────────────────────────────────
 async function rpc(db: MondeDb, fn: string, args?: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await db.rpc(fn, args)
-  if (error) {
-    const e = (typeof error === 'object' && error !== null ? error : {}) as { message?: unknown; code?: unknown }
-    // Só o código e o identificador das nossas validações: `message`/`details` poderiam carregar a linha ou o valor.
-    const ident = typeof e.message === 'string' ? (/^([A-Z][A-Z0-9_]{2,60}):/.exec(e.message)?.[1] ?? null) : null
-    throw new ErroRpc(fn, typeof e.code === 'string' ? e.code : null, ident)
-  }
+  if (error) throw erroRpcDe(fn, error)
   return data
 }
 
@@ -304,7 +311,8 @@ async function passoDescoberta(ctx: Ctx): Promise<void> {
   let de = fechada !== null && RE_DATA.test(fechada) ? maisDias(fechada, 1) : menosDias(hoje, JANELA_INICIAL_DIAS)
   if (de > hoje) de = hoje
   // Fatia ADAPTATIVA: estourou o teto de páginas ⇒ a do próximo tick encolhe (metade, mínimo 1); sucesso ⇒ cresce 1 até
-  // o máximo. Sem isso a MESMA fatia seria relida a cada tick (até 80 linhas no Histórico do Monde), para sempre.
+  // o máximo SÓ se a projeção de páginas da fatia maior couber no teto (sem isso oscilaria 1↔2, estourando a cada dois
+  // ticks). Sem a adaptação a MESMA fatia seria relida a cada tick (até 80 linhas no Histórico do Monde), para sempre.
   const salvo = Number(await controle(ctx.db, CT_DESCOBERTA_DIAS))
   const diasFatia = Number.isInteger(salvo) && salvo >= 1 ? Math.min(salvo, DESCOBERTA_DIAS_MAX) : DESCOBERTA_DIAS_MAX
   const ate = diasEntre(de, hoje) > diasFatia - 1 ? maisDias(de, diasFatia - 1) : hoje
@@ -316,6 +324,7 @@ async function passoDescoberta(ctx: Ctx): Promise<void> {
     { status: ['settled'], dateField: 'settlement_date', dateFrom: de, dateTo: ate },
     { status: STATUS_TODOS, dateField: 'issue_date', dateFrom: de, dateTo: ate },
   ]
+  let maxPaginas = 0
   for (const filtro of consultas) {
     const r = await percorrer(ctx, (c) => ctx.cliente.listarContas(filtro, c), {
       teto: TETO_PAGINAS_DESCOBERTA,
@@ -329,13 +338,18 @@ async function passoDescoberta(ctx: Ctx): Promise<void> {
       }
       throw erroTeto
     }
+    maxPaginas = Math.max(maxPaginas, r.paginas)
   }
+  // Só cresce se a PROJEÇÃO couber (páginas ∝ dias): sem isto 1 dia cabe, 2 não, e a fatia oscilaria 1→2→1→2 para
+  // sempre, jogando fora até 80 linhas do Histórico do Monde a cada estouro.
+  const cresce = diasFatia < DESCOBERTA_DIAS_MAX && (maxPaginas * (diasLidos + 1)) / diasLidos <= TETO_PAGINAS_DESCOBERTA
+  const proximaFatia = cresce ? diasFatia + 1 : diasFatia
   // Um dia só é "fechado" quando um tick de um dia POSTERIOR o leu inteiro (o que entra no fim da noite aparece
   // na leitura do dia seguinte). Fatia que acaba antes de hoje fecha até `ate`; a que alcança hoje fecha até ontem.
   const novoFechado = ate < hoje ? ate : menosDias(hoje, 1)
   await gravar(ctx.db, [
     { chave: CT_DESCOBERTA_FECHADA, valor: novoFechado },
-    { chave: CT_DESCOBERTA_DIAS, valor: String(Math.min(DESCOBERTA_DIAS_MAX, diasFatia + 1)) },
+    { chave: CT_DESCOBERTA_DIAS, valor: String(proximaFatia) },
   ])
   ctx.resumo.descoberta.completa = true
 }
@@ -589,7 +603,7 @@ async function passoFila(ctx: Ctx): Promise<void> {
   const { cliente } = ctx
   const tentados = new Set<string>()
   let travadasTentadas = 0
-  const leitor = criarLeitor(ctx)
+  const leitor = criarLeitor(ctx, { disjuntor: true })
 
   try {
     for (;;) {
@@ -614,6 +628,12 @@ async function passoFila(ctx: Ctx): Promise<void> {
     }
     await leitor.descarregar()
   } catch (e) {
+    if (e instanceof DisjuntorFormato) {
+      // Grava o que já foi lido com sucesso; as contas que não chegaram a ser lidas ficam intactas (sem falha).
+      await leitor.descarregar()
+      erro(ctx, `fila: ${FILA_FORMATO_CONSECUTIVOS_MAX} detalhes seguidos com FORMATO — consumo da fila interrompido neste tick`)
+      return
+    }
     await leitor.salvarAoFalhar(e)
     throw e
   }
@@ -623,7 +643,16 @@ async function passoFila(ctx: Ctx): Promise<void> {
  * Leitor de detalhes em lotes — o miolo da etapa (f), reusado por `lerDetalhesDeContas` (conferência, M6).
  * `ler(id)`: GET do detalhe; 404 ⇒ excluída; erro de UMA conta ⇒ `fila_falha` e segue; infra/credencial/orçamento sobem.
  */
-function criarLeitor(ctx: Ctx) {
+/** Disjuntor: N `ErroFormato` seguidos — interno, capturado por `passoFila` (nunca sai do módulo). */
+class DisjuntorFormato extends Error {
+  constructor() {
+    super('disjuntor de formato')
+    this.name = 'DisjuntorFormato'
+  }
+}
+
+function criarLeitor(ctx: Ctx, opts: { disjuntor?: boolean } = {}) {
+  let formatoSeguidos = 0
   let lote: ContaDetalhePayload[] = []
   let excluidas: string[] = []
   let lidoAntes: string | null = null
@@ -646,6 +675,8 @@ function criarLeitor(ctx: Ctx) {
       // para sempre, sem nunca receber `fila_falha`, e o lote baixado em memória se perdia.
       if (e instanceof ErroFormato) {
         await registrarFalha(ctx, id, 'FORMATO')
+        formatoSeguidos++
+        if (opts.disjuntor && formatoSeguidos >= FILA_FORMATO_CONSECUTIVOS_MAX) throw new DisjuntorFormato()
         return
       }
       // Infra/autenticação/orçamento: não é culpa da conta (e repetiria nas demais) — para o passo.
@@ -653,6 +684,7 @@ function criarLeitor(ctx: Ctx) {
       await registrarFalha(ctx, id, `HTTP ${e.status}`)
       return
     }
+    formatoSeguidos = 0 // corpo lido (mesmo 404): a API não mudou a forma de TODOS os detalhes
     if (corpo === null) {
       excluidas.push(id)
     } else {
@@ -789,7 +821,7 @@ async function passoSoltos(ctx: Ctx): Promise<void> {
   // volta da RPC e dá 404 de novo.
   let relidos = 0
   for (const dia of dias404) {
-    if (relidos >= SOLTOS_DIAS_RELIDOS_MAX || ctx.resumo.orcamento_esgotado || cliente.restaMs() <= RESERVA_SOLTOS_MS) break
+    if (relidos >= SOLTOS_DIAS_RELIDOS_MAX || ctx.resumo.orcamento_esgotado || cliente.restaMs() < Math.max(RESERVA_SOLTOS_MS, RESERVA_RELEITURA_DIA_MS)) break
     try {
       await lerDia(ctx, dia)
       relidos++
