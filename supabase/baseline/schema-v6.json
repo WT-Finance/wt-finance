@@ -53,7 +53,7 @@
       "active": true,
       "database": "postgres",
       "hash_comando": "a56d4b0d7d9277cf4c542e4da957601566bc66507eeb862af02baf08546b7027",
-      "schedule": "30 16 * * *",
+      "schedule": "20 16 * * *",
       "username": "postgres"
     },
     "monde-vendas-produto": {
@@ -18146,7 +18146,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0311",
+  "ultima_migration": "0312",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {
