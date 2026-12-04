@@ -3,12 +3,12 @@ import { describe, it, expect, vi } from 'vitest'
 // carga.ts importa `client` (server-only) — mock vazio, como em client.test.ts.
 vi.mock('server-only', () => ({}))
 
-import { OrcamentoEsgotado, ErroMonde, ErroTransitorio, type ClienteMonde, type FiltroContas } from '../client'
+import { OrcamentoEsgotado, ErroMonde, ErroTransitorio, ErroFormato, type ClienteMonde, type FiltroContas } from '../client'
 import type { MondeDb } from '../ingest'
 import {
   executarCargaContas, CT_CATEGORIAS_DIA, CT_DESCOBERTA_FECHADA, CT_MOV_HOJE_EM, CT_PEDIDO_MOVIMENTOS,
   CT_PEDIDO_MOVIMENTOS_PROX, CT_PEDIDO_ABERTAS, CT_VARREDURA_INICIO, CT_VARREDURA_ABERTA, CT_HISTORICO, CT_PODA_DIA,
-  TETO_PAGINAS_VARREDURA, TETO_PAGINAS_DIA, CT_HISTORICO_CONCLUIDO_EM, lerDetalhesDeContas, buscarContasPorNumero,
+  TETO_PAGINAS_VARREDURA, TETO_PAGINAS_DIA, CT_HISTORICO_CONCLUIDO_EM, CT_DESCOBERTA_DIAS, lerDetalhesDeContas, buscarContasPorNumero,
   type ResumoCargaContas,
 } from './carga'
 
@@ -586,12 +586,13 @@ describe('a, g, h — categorias, movimentos soltos e poda', () => {
     })
     const r = await rodar(t.db, c.cliente)
     const up = t.de('monde_ct_movimentacoes_upsert')
-    expect(up).toHaveLength(1)
+    expect(up).toHaveLength(2) // o lote dos soltos + a releitura do dia do 404
     expect(up[0].args.p_itens).toEqual([{
       id: uid(1), data: HOJE, valor: -10, natureza: 'debit', descricao: 'x',
       conta_bancaria_id: uid(90), conta_id: uid(91), fatura_id: null, contrapartida_id: null,
     }])
     expect(up[0].args.p_dias_completos).toBeUndefined()
+    expect(up[1].args.p_dias_completos).toEqual([HOJE])
     expect(r.movimentos_soltos).toBe(1)
     expect(r.movimentos_404).toBe(1)
 
@@ -723,6 +724,92 @@ describe('a fila nunca fica sem tick e dia não lido não vira dia concluído', 
     expect(c.listarMovimentacoes).not.toHaveBeenCalled()
     expect(c.listarContas.mock.calls.filter((x) => x[0].dateFrom === '2024-01-01')).toHaveLength(0)
     expect(r.detalhes).toBe(1)
+  })
+})
+
+describe('correções do revisor (v6.6.2)', () => {
+  it('corpo malformado de UMA conta (envelope) ⇒ fila_falha FORMATO só dela; as outras do lote são gravadas', async () => {
+    const t = criarDb(BASE, {}, fila([1], [2], [3]))
+    const c = criarCliente({
+      detalheConta: (id) => (id === uid(2) ? new ErroFormato('[monde:bill] formato inesperado na resposta: NOME-SECRETO') : detalheApi(id)),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_ct_fila_falha').map((x) => [x.args.p_conta_id, x.args.p_erro])).toEqual([[uid(2), 'FORMATO']])
+    const up = t.de('monde_ct_contas_detalhe_upsert')
+    expect(up).toHaveLength(1)
+    expect((up[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(1), uid(3)])
+    expect(c.detalheConta).toHaveBeenCalledTimes(3)
+    expect(r.fila.falhas).toBe(1)
+    expect(JSON.stringify(r)).not.toContain('SECRETO')
+  })
+
+  it('descoberta: estourou o teto com 7 dias ⇒ a fatia do próximo tick encolhe; sucesso avança e volta a crescer', async () => {
+    const base = { ...BASE, [CT_DESCOBERTA_FECHADA]: '2026-11-01' }
+    const t1 = criarDb(base)
+    const c1 = criarCliente({ contas: () => pag([contaApi(1)], 'sempre') })
+    const r1 = await rodar(t1.db, c1.cliente)
+    expect(c1.listarContas.mock.calls[0][0]).toMatchObject({ dateFrom: '2026-11-02', dateTo: '2026-11-08' })
+    expect(t1.ctl.get(CT_DESCOBERTA_FECHADA)).toBe('2026-11-01')
+    expect(t1.ctl.get(CT_DESCOBERTA_DIAS)).toBe('3')
+    expect(r1.erros.some((e) => e.startsWith('descoberta'))).toBe(true)
+
+    const t2 = criarDb(Object.fromEntries(t1.ctl))
+    const c2 = criarCliente()
+    const r2 = await rodar(t2.db, c2.cliente)
+    expect(c2.listarContas.mock.calls[0][0]).toMatchObject({ dateFrom: '2026-11-02', dateTo: '2026-11-04' })
+    expect(t2.ctl.get(CT_DESCOBERTA_FECHADA)).toBe('2026-11-04')
+    expect(t2.ctl.get(CT_DESCOBERTA_DIAS)).toBe('4')
+    expect(r2.descoberta.completa).toBe(true)
+  })
+
+  it('descoberta: fatia de 1 dia que ainda estoura segue como erro visível, sem encolher nem fechar', async () => {
+    const t = criarDb(BASE) // de = hoje: 1 dia
+    const c = criarCliente({ contas: () => pag([contaApi(1)], 'sempre') })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.ctl.has(CT_DESCOBERTA_DIAS)).toBe(false)
+    expect(t.ctl.get(CT_DESCOBERTA_FECHADA)).toBe('2026-12-03')
+    expect(r.erros.some((e) => e.startsWith('descoberta'))).toBe(true)
+  })
+
+  it('movimento solto com 404 ⇒ o DIA dele é relido por inteiro (p_dias_completos), deduplicado e no máximo 2 dias por tick', async () => {
+    const t = criarDb(BASE, {
+      monde_ct_movimentos_sem_detalhe: () => [
+        { id: uid(1), data: '2026-12-03' }, { id: uid(2), data: '2026-12-03' },
+        { id: uid(3), data: '2026-12-02' }, { id: uid(4), data: '2026-12-01' },
+      ],
+    })
+    const c = criarCliente({ detalheMov: () => null })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.movimentos_404).toBe(4)
+    expect(c.listarMovimentacoes.mock.calls.map((x) => x[0])).toEqual(['2026-12-03', '2026-12-02'])
+    expect(t.de('monde_ct_movimentacoes_upsert').map((u) => u.args.p_dias_completos)).toEqual([['2026-12-03'], ['2026-12-02']])
+  })
+
+  it('movimento solto com 404 sem orçamento para a releitura: o dia fica para o próximo tick (sem erro)', async () => {
+    let baixo = false
+    const t = criarDb(BASE, { monde_ct_movimentos_sem_detalhe: () => [{ id: uid(1), data: '2026-12-03' }] })
+    const c = criarCliente({ detalheMov: () => { baixo = true; return null }, resta: () => (baixo ? 10_000 : 120_000) })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.movimentos_404).toBe(1)
+    expect(c.listarMovimentacoes).not.toHaveBeenCalled()
+    expect(t.de('monde_ct_movimentacoes_upsert')).toHaveLength(0)
+    expect(r.erros).toEqual([])
+  })
+
+  it('erro de banco: só o code e o identificador das nossas validações — nunca o resto da mensagem (eco de valor)', async () => {
+    const t1 = criarDb(BASE, {
+      monde_ct_contas_detalhe_upsert: () => erroBanco('invalid input syntax for type uuid: "SEGREDO-123"', '22P02'),
+    }, fila([1]))
+    const r1 = await rodar(t1.db, criarCliente({ detalheConta: (id) => detalheApi(id) }).cliente)
+    expect(r1.erros.join(' ')).toContain('22P02')
+    expect(r1.erros.join(' ')).not.toContain('SEGREDO')
+
+    const t2 = criarDb(BASE, {
+      monde_ct_contas_detalhe_upsert: () => erroBanco('LEITURA_NO_FUTURO: valor SEGREDO-456 adiante do relogio', '22023'),
+    }, fila([1]))
+    const r2 = await rodar(t2.db, criarCliente({ detalheConta: (id) => detalheApi(id) }).cliente)
+    expect(r2.erros.join(' ')).toContain('LEITURA_NO_FUTURO')
+    expect(r2.erros.join(' ')).not.toContain('SEGREDO')
   })
 })
 

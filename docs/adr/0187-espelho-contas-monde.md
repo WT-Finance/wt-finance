@@ -36,12 +36,18 @@ As bases financeiras do Janus (Lançamentos em aberto, Lançamentos por moviment
    fila guarda o último **sinal** (`sinal_em`): a leitura do detalhe só tira da fila quem não recebeu aviso depois dela, e quem falhou 5 vezes vai para o fim da sua prioridade.
 3. **Conferência por CARGA aplicada, com portão.** `monde-contas-conferencia` roda de hora em hora (minuto 5) mas só age quando existe carga `aplicada` mais nova que a
    última conferência `completa` da base. Duas fases: `monde_ct_conferir` (SÓ LEITURA, STABLE) compara a última carga com o espelho na MESMA janela e devolve os dados do
-   portão e as divergentes; o TS classifica; `monde_ct_conferencia_gravar` grava. **Portão verde** (decidido no TS com os dados que a RPC devolve) = (Em aberto e Contas a
-   receber) varredura `abertas` COMPLETA iniciada depois de T_upload, fila de prioridade 0 vazia e **histórico concluído** (fila de prioridade 1 vazia) — sem o histórico, Contas a
-   receber compararia liquidadas antigas que o espelho ainda não leu; (Movimentação) todos os dias da janela lidos **ao menos uma vez** (reler a janela inteira — ~1.078 dias — a
-   cada upload custaria mais de mil linhas no Histórico; a recência vem da releitura do detalhe das divergentes, item 4), nenhum movimento SOLTO (sem ligação a conta ou fatura) sem
-   detalhe e nenhum movimento sem conta. Itens da fila com 5+ falhas são devolvidos à parte (`fila_com_falha`). Sem portão a execução é registrada como `parcial` — **não alarma,
-   não conta tentativa e não resolve nada** (contador e limpeza de `contas_divergencia` só andam com portão verde). **`completa` = portão verde E zero não classificadas**; só ela
+   portão e as divergentes; o TS classifica; `monde_ct_conferencia_gravar` grava. **Portão verde** (decidido no TS com os dados que a RPC devolve):
+   - **nas três bases**, a fila de detalhe vazia nas DUAS prioridades (`fila_prioridade_0 + fila_prioridade_1`), descontados os itens com 5+ falhas (devolvidos à parte em
+     `fila_com_falha`, informados, não seguram). Incluir o histórico (prioridade 1) é deliberado: conta aberta conhecida só pela lista do histórico entraria no Em aberto sem as
+     categorias (o sinal vem delas) e a Movimentação precisa do detalhe das liquidadas — por isso nenhuma base fica verde durante a carga inicial do histórico;
+   - **Em aberto e Contas a receber:** varredura `abertas` COMPLETA iniciada depois de T_upload; Contas a receber exige também as **listas do histórico concluídas**
+     (`ct_historico_concluido_em`) — sem elas compararia liquidadas antigas que o espelho ainda não viu;
+   - **Movimentação:** todos os dias da janela lidos **ao menos uma vez** (reler a janela inteira — ~1.078 dias — a cada upload custaria mais de mil linhas no Histórico; a recência
+     vem da releitura do detalhe das divergentes, item 4), nenhum movimento SOLTO (sem ligação a conta ou fatura) sem detalhe e nenhuma conta liquidada na janela ainda na fila.
+     `movimentos_sem_conta`, `movimentos_multi_conta` e `dias_lidos_antes_de_t_upload` são informados (não seguram: a comparação por título já pega o que importa).
+   Sem portão a execução é registrada como `parcial` — **não alarma, não conta tentativa e não resolve nada** (contador e limpeza de `contas_divergencia` só andam com portão
+   verde) — e o TS PEDE ao carregador o que falta: `ct_pedido_abertas` (varredura iniciada depois de T_upload) ou `ct_pedido_movimentos` (`{de, ate}` = primeiro e último dia sem
+   leitura da amostra devolvida pela RPC, nunca os dias já lidos). **`completa` = portão verde E zero não classificadas**; só ela
    resolve o alarme. T_upload = `coalesce(extraido_em, concluido_em)` da última carga aplicada da base. A execução que **não tem o que fazer** (sem carga nova, já conferida,
    portão vermelho) conclui como `ok` no vigia; só colisão de lock sai `pulado` — e, para as conferências, `pulado` não é sinal de vida (0314).
 4. **Releitura do detalhe das divergentes ANTES de classificar.** O TS enfileira e relê o detalhe das contas divergentes (as ids vêm em `contas`, de TODAS as contas com o número,
@@ -51,9 +57,15 @@ As bases financeiras do Janus (Lançamentos em aberto, Lançamentos por moviment
      da página que mostrou a mudança]` e só existe se essa varredura anterior VIU a conta (hash conhecido); vale com o **limite inferior** ≥ T_upload − folga (senão a alteração pode
      ser anterior à exportação e já estar nos dois lados); webhook e `/logs` são pontuais (início = fim). As provas de uma conta se **mesclam** (maior início, maior fim) — um
      intervalo largo de lista nunca apaga uma prova pontual posterior. Sem lastro de varredura não se registra intervalo: a conta cai em `/logs`;
-   - **real** = o resto (sem prova de alteração posterior a T_upload). O que excede o **teto de `/logs`** por execução fica **não classificada** e é reclassificada na próxima;
-     **na 3ª execução sem prova vira real** (`contas_divergencia.execucoes_sem_prova`, por carga e chave), para a dúvida não segurar um alarme para sempre.
-   Reais > 0 viram alarme de ESTADO `contas_api_divergencia` (chave por base), pelo canal do vigia.
+   - **real** = o resto (sem prova de alteração posterior a T_upload). O que não coube no **orçamento de API** da execução — tetos por execução (releitura 120 contas, busca por
+     número 20, `/logs` 60), mas quem manda é o PRAZO: 100 s de API desde o início da invocação, para não segurar o lock até o `monde-vendas-produto` do minuto 7 — e o que a API
+     não respondeu (erro, `/logs` ilegível, detalhe relido antes de T_upload) fica **não classificada**, nunca real direto, e é reclassificado na próxima; **na 3ª execução sem prova
+     vira real** (`contas_divergencia.execucoes_sem_prova`, por carga e chave), para a dúvida não segurar um alarme para sempre. O e-mail separa esses "sem prova" dos reais
+     provados por `/logs`. `/logs` só conta como alteração os tipos `insertion`, `edition`, `deletion` e `custom` (consulta pela API e e-mail não mudam a conta; tipo desconhecido
+     não conta — melhor um real a investigar do que esconder uma divergência); conta com mais de 3 páginas de log fica sem prova.
+   Reais > 0 viram alarme de ESTADO `contas_api_divergencia` (chave por base), pelo canal do vigia. Como a gravação `completa` tira a carga da conferência (`ja_conferida`), uma
+   ação de alarme que falha (abrir ou resolver) fica **pendente** em `ct_alarme_pendente:<base>` e é reaplicada no começo da execução seguinte — senão a divergência real ficaria
+   sem alarme até o próximo upload.
 5. **Regras de valor.** *Sinal:* receita +, despesa −, **por categoria** (`monde.categoria.natureza`): Σ(revenue ? +amount : −amount) bate o arquivo (284/284 na sondagem); conta sem
    categoria usa `+valor_final` (credit) / `−valor_final` (debit); categoria cuja natureza não foi carregada dá valor NULL (diverge — fail-closed). *Cartão:* a fatura
    (`kind = credit_card_invoice`) nunca aparece nos arquivos, então fica fora do Em aberto; **na Movimentação**, a fatura paga no dia D com UM movimento se expande nas suas compras
@@ -67,6 +79,8 @@ As bases financeiras do Janus (Lançamentos em aberto, Lançamentos por moviment
 7. **Mapa de minutos do lock compartilhado** (um minuto para cada processo; todos sob `monde_ingest_claim`): incremental do espelho 0/15/30/45 (até ~231 s) · vendas-produto 7/22/37/52 ·
    **contas 10/25/40/55** (orçamento ≤ 230 s, termina antes do próximo incremental) · **contas-conferência :05** · vendas-conferência 16:20 UTC (0312) · reconciliação 06:05/06:20/06:35 UTC.
    O `timeout_milliseconds` dos dois crons novos é 320000 (> maxDuration 300 s da rota — lição da 0236). Crons nascem INATIVOS e são ligados pós-deploy por `monde_ct_cron_definir(true)`.
+   As duas CONFERÊNCIAS (contas e Vendas) **esperam o lock** até 60 s (nova tentativa a cada 5 s) em vez de pular na 1ª tentativa — a de Vendas saiu `pulado` no 1º dia por colidir
+   no mesmo segundo com o incremental. A espera consome o orçamento da invocação, não o estende.
 8. **Retenções.** Entregas de webhook: 30 dias. `contas_conferencia`: 180 dias. `contas_divergencia`: 30 dias depois de uma conferência `completa` da carga, ou 90 dias parada (carga substituída sem nunca ficar completa). Poda por `monde_ct_podar()`
    (RPC; o `DELETE` é runtime). Sem retenção ainda: `conta_alteracao` (uma linha por conta), `conta_fila` (esvazia sozinha) e as tabelas de espelho (são o dado).
 9. **Privacidade na origem e na saída.** `monde.conta.raw` é montado por allowlist no TS e o banco recusa as chaves `document`, `observations`, `billet`, `check`, `card`, `attachments`.

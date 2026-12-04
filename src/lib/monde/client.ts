@@ -78,6 +78,17 @@ export class ErroTransitorio extends ErroMonde {
   }
 }
 
+/**
+ * Corpo da resposta fora da forma esperada (validação Zod do envelope). Não é falha HTTP nem de infraestrutura:
+ * o chamador que lê UM recurso por id pode tratá-lo como falha daquele recurso (v6.6.2). A mensagem é a de sempre.
+ */
+export class ErroFormato extends Error {
+  constructor(mensagem: string) {
+    super(mensagem)
+    this.name = 'ErroFormato'
+  }
+}
+
 export interface OpcoesCliente {
   /** Instante (epoch ms) a partir do qual nenhuma chamada nova começa. Default: sem limite. */
   prazo?: number
@@ -343,7 +354,7 @@ export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
 
   function validar<T>(schema: z.ZodType<T>, json: unknown, contexto: string): T {
     const r = schema.safeParse(json)
-    if (!r.success) throw new Error(`[monde:${contexto}] formato inesperado na resposta: ${r.error.message}`)
+    if (!r.success) throw new ErroFormato(`[monde:${contexto}] formato inesperado na resposta: ${r.error.message}`)
     return r.data
   }
 

@@ -26,7 +26,7 @@ import type {
   AlarmeProcessoSemResultado, AlarmeCargaEsperadaNaoChegou,
   AlarmeOperacoesPuladas, AlarmeOperacoesRemovidas, AlarmeVendasApiDivergencia, AlarmeContasApiDivergencia,
 } from '@/lib/email/template'
-import type { BaseIngestao } from './bases'
+import { ehBaseIngestao, type BaseIngestao } from './bases'
 import type { Json } from '@/types/database'
 
 // `database.ts` regenerado (0280 aplicada) tipa as quatro RPCs desta camada — chamadas
@@ -199,12 +199,17 @@ export async function abrirIncidente(tipo: TipoAlarmeIngestao, chave: string, de
 
 /** `ingestao_alarme_resolver` — tolerante por natureza da RPC (resolver o que já não está
  *  aberto não é erro); nunca lança. */
-export async function resolverIncidente(tipo: TipoAlarmeIngestao, chave: string): Promise<void> {
+export async function resolverIncidente(tipo: TipoAlarmeIngestao, chave: string): Promise<boolean> {
   try {
     const { error } = await getAdminClient().rpc('ingestao_alarme_resolver', { p_tipo: tipo, p_chave: chave })
-    if (error) console.error(`[ingestao/alarme] ingestao_alarme_resolver(${tipo}, ${chave}) falhou:`, error.message)
+    if (error) {
+      console.error(`[ingestao/alarme] ingestao_alarme_resolver(${tipo}, ${chave}) falhou:`, error.message)
+      return false
+    }
+    return true
   } catch (err) {
     console.error(`[ingestao/alarme] ingestao_alarme_resolver(${tipo}, ${chave}) lançou:`, err)
+    return false
   }
 }
 
@@ -314,7 +319,8 @@ export function comoAlarmeIngestao(tipoEsperado: string, detalhe: unknown): Alar
         ? (o as unknown as AlarmeVendasApiDivergencia) : null
     // v6.6.2 — idem: sem ramo, o e-mail da conferência de contas que falhou nunca seria reenviado.
     case 'contas_api_divergencia':
-      return typeof o.base === 'string' && typeof o.reais === 'number' && typeof o.emTransito === 'number'
+      return ehBaseIngestao(o.base) && typeof o.reais === 'number' && typeof o.emTransito === 'number'
+        && typeof o.semProva === 'number'
         && typeof o.titulosUpload === 'number' && typeof o.titulosApi === 'number'
         && Array.isArray(o.amostra) && o.amostra.every((s) => typeof s === 'string')
         ? (o as unknown as AlarmeContasApiDivergencia) : null

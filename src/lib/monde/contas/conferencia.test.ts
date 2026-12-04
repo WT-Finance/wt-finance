@@ -67,6 +67,7 @@ function criar(conferir: Partial<Record<BaseConferida, Fila>>, controle: Record<
         case 'monde_ct_conferir': {
           const fila = conferir[args.p_base as BaseConferida] ?? [{ situacao: 'sem_carga' }]
           const v = fila.length > 1 ? fila.shift() : fila[0]
+          if (v === 'ERRO_DETALHE') return { data: null, error: { code: '23505', message: 'duplicada', details: 'Key (numero)=(SEGREDO-123) ja existe', hint: 'dica SEGREDO' } }
           return v === 'ERRO' ? { data: null, error: { message: 'timeout' } } : { data: v, error: null }
         }
         case 'monde_ingest_control_get': return { data: ctl.get(String(args.p_chave)) ?? null, error: null }
@@ -86,8 +87,8 @@ function criar(conferir: Partial<Record<BaseConferida, Fila>>, controle: Record<
     },
   }
   const alarme = {
-    abrirIncidente: vi.fn(async () => ({ novo: true, id: 'inc-1' })),
-    resolverIncidente: vi.fn(async () => {}),
+    abrirIncidente: vi.fn<DependenciasAlarme['abrirIncidente']>(async () => ({ novo: true, id: 'inc-1' })),
+    resolverIncidente: vi.fn<DependenciasAlarme['resolverIncidente']>(async () => true),
     marcarNotificado: vi.fn(async () => {}),
     enviarAlarmeIngestao: vi.fn(async () => ({ ok: true })),
   }
@@ -165,7 +166,7 @@ describe('avaliarPortao — cada condição', () => {
   })
   it('movimentação: dias sem leitura, movimentos sem detalhe e fila de liquidadas (menos as com falha)', () => {
     expect(avaliarPortao(MV, leia(MV, { portao: portaoMov({ dias_sem_leitura: 2, dias_sem_leitura_amostra: ['2026-11-05', '2026-11-06'] }) }), null))
-      .toMatchObject({ verde: false, pedidoMovimentos: { de: '2026-11-05', ate: '2026-11-30' } })
+      .toMatchObject({ verde: false, pedidoMovimentos: { de: '2026-11-05', ate: '2026-11-06' } })
     expect(avaliarPortao(MV, leia(MV, { portao: portaoMov({ movimentos_sem_detalhe: 1 }) }), null).verde).toBe(false)
     expect(avaliarPortao(MV, leia(MV, { portao: portaoMov({ fila_contas_liquidadas_na_janela: 3, fila_contas_liquidadas_na_janela_com_falha: 2 }) }), null).verde).toBe(false)
     // só com falha ⇒ não segura
@@ -239,15 +240,24 @@ describe('executarConferenciaContas — portão vermelho', () => {
     expect(antigo.todas('monde_ct_controle_gravar')).toHaveLength(1)
   })
 
-  it('pedido de movimentos: {de: 1º dia da amostra, ate: fim da janela}; idêntico não regrava', async () => {
+  it('pedido de movimentos: {de: 1º dia da amostra, ate: ÚLTIMO dia da amostra}; idêntico não regrava', async () => {
     const over = { portao: portaoMov({ dias_sem_leitura: 2, dias_sem_leitura_amostra: ['2026-11-10', '2026-11-12'] }) }
     const c = criar({ [MV]: [pronta(MV, over)] })
     const s = await c.run()
-    expect(c.ult('monde_ct_controle_gravar')?.args.p_itens).toEqual([{ chave: 'ct_pedido_movimentos', valor: '{"de":"2026-11-10","ate":"2026-11-30"}' }])
+    expect(c.ult('monde_ct_controle_gravar')?.args.p_itens).toEqual([{ chave: 'ct_pedido_movimentos', valor: '{"de":"2026-11-10","ate":"2026-11-12"}' }])
     expect(da(s, MV).pedidos).toEqual(['ct_pedido_movimentos'])
-    const igual = criar({ [MV]: [pronta(MV, over)] }, { ct_pedido_movimentos: '{"ate":"2026-11-30","de":"2026-11-10"}' })
+    const igual = criar({ [MV]: [pronta(MV, over)] }, { ct_pedido_movimentos: '{"ate":"2026-11-12","de":"2026-11-10"}' })
     await igual.run()
     expect(igual.todas('monde_ct_controle_gravar')).toHaveLength(0)
+  })
+
+  it('pedido de movimentos: não relê a janela inteira; amostra vazia cai na janela', async () => {
+    const larga = criar({ [MV]: [pronta(MV, { portao: portaoMov({ dias_sem_leitura: 3, dias_sem_leitura_amostra: ['2026-11-05', '2026-11-09', '2026-11-07'] }) })] })
+    await larga.run()
+    expect(larga.ult('monde_ct_controle_gravar')?.args.p_itens).toEqual([{ chave: 'ct_pedido_movimentos', valor: '{"de":"2026-11-05","ate":"2026-11-09"}' }])
+    const vazia = criar({ [MV]: [pronta(MV, { portao: portaoMov({ dias_sem_leitura: 2, dias_sem_leitura_amostra: [] }) })] })
+    await vazia.run()
+    expect(vazia.ult('monde_ct_controle_gravar')?.args.p_itens).toEqual([{ chave: 'ct_pedido_movimentos', valor: '{"de":"2026-11-01","ate":"2026-11-30"}' }])
   })
 })
 
@@ -485,6 +495,147 @@ describe('executarConferenciaContas — erros e ilegível', () => {
   })
 })
 
+describe('executarConferenciaContas — alarme que falha não se perde (pendente)', () => {
+  const PEND = `ct_alarme_pendente:${AB}`
+  const ALARME_PEND: AlarmeContasApiDivergencia = {
+    tipo: 'contas_api_divergencia', base: AB, reais: 2, emTransito: 0, semProva: 0, titulosUpload: 1000, titulosApi: 998, amostra: ['9 · 20/11/2026 · 100,00 × 90,00'],
+  }
+  const JA = [{ situacao: 'ja_conferida' }]
+
+  it('abrir devolve null ⇒ decisão gravada como pendente, base erro, sem e-mail', async () => {
+    const c = criar({ [AB]: [pronta(AB, { divergentes: [div('A|1', { descricao: 'NOME QUE NAO PODE SAIR' })] })] })
+    c.api.instantesDeLogs.mockResolvedValue([])
+    c.alarme.abrirIncidente.mockResolvedValueOnce(null)
+    const s = await c.run()
+    expect(da(s, AB)).toMatchObject({ situacao: 'erro', notificado: false })
+    expect(da(s, AB).motivo).toMatch(/conferência gravada, mas o alarme não foi aplicado — pendente para a próxima execução/)
+    const pend = JSON.parse(c.ctl.get(PEND) as string)
+    expect(pend).toMatchObject({ acao: 'abrir', alarme: { tipo: TIPO_ALARME_CONTAS, base: AB, reais: 1, semProva: 0 } })
+    expect(JSON.stringify(pend)).not.toMatch(/NOME/)
+    expect(c.alarme.enviarAlarmeIngestao).not.toHaveBeenCalled()
+    expect(c.onLog).toHaveBeenCalledWith(expect.stringMatching(/alarme não aplicado/))
+    expect(statusDaExecucao(s)).toBe('erro')
+  })
+
+  it('resolver falha ⇒ pendente {acao: resolver}, base erro', async () => {
+    const c = criar({ [AB]: [pronta(AB)] })
+    c.alarme.resolverIncidente.mockResolvedValueOnce(false)
+    const s = await c.run()
+    expect(da(s, AB).situacao).toBe('erro')
+    expect(JSON.parse(c.ctl.get(PEND) as string)).toEqual({ acao: 'resolver' })
+  })
+
+  it('envio de e-mail que falha NÃO é pendência', async () => {
+    const c = criar({ [AB]: [pronta(AB, { divergentes: [div('A|1')] })] })
+    c.api.instantesDeLogs.mockResolvedValue([])
+    c.alarme.enviarAlarmeIngestao.mockResolvedValueOnce({ ok: false, erro: 'SMTP' } as never)
+    const s = await c.run()
+    expect(da(s, AB).situacao).toBe('completa')
+    expect(c.ctl.has(PEND)).toBe(false)
+  })
+
+  it('pendente + sucesso na reaplicação ⇒ reaplica antes do conferir, limpa a chave e notifica', async () => {
+    const c = criar({ [AB]: JA }, { [PEND]: JSON.stringify({ acao: 'abrir', alarme: ALARME_PEND }) })
+    const s = await c.run()
+    expect(c.alarme.abrirIncidente).toHaveBeenCalledWith(TIPO_ALARME_CONTAS, AB, ALARME_PEND)
+    expect(c.alarme.enviarAlarmeIngestao).toHaveBeenCalledTimes(1)
+    expect(c.ctl.get(PEND)).toBe('')
+    expect(da(s, AB)).toMatchObject({ situacao: 'nada', notificado: true })
+    // a reaplicação vem antes do conferir
+    const i = c.chamadas.findIndex((x) => x.fn === 'monde_ct_conferir')
+    const j = c.chamadas.findIndex((x) => x.fn === 'monde_ingest_control_get' && x.args.p_chave === PEND)
+    expect(j).toBeGreaterThanOrEqual(0)
+    expect(j).toBeLessThan(i)
+  })
+
+  it('pendente de resolver ⇒ resolve e limpa', async () => {
+    const c = criar({ [AB]: JA }, { [PEND]: JSON.stringify({ acao: 'resolver' }) })
+    const s = await c.run()
+    expect(c.alarme.resolverIncidente).toHaveBeenCalledWith(TIPO_ALARME_CONTAS, AB)
+    expect(c.ctl.get(PEND)).toBe('')
+    expect(da(s, AB).situacao).toBe('nada')
+  })
+
+  it('pendente + falha na reaplicação ⇒ chave mantida, base erro', async () => {
+    const valor = JSON.stringify({ acao: 'abrir', alarme: ALARME_PEND })
+    const c = criar({ [AB]: JA }, { [PEND]: valor })
+    c.alarme.abrirIncidente.mockResolvedValueOnce(null)
+    const s = await c.run()
+    expect(c.ctl.get(PEND)).toBe(valor)
+    expect(da(s, AB).situacao).toBe('erro')
+    expect(da(s, AB).motivo).toMatch(/não reaplicado/)
+    expect(statusDaExecucao(s)).toBe('erro')
+  })
+
+  it('pendente ilegível ⇒ base erro, chave mantida, nada aplicado', async () => {
+    for (const lixo of ['isto nao e json', '{"acao":"abrir"}', '{"acao":"abrir","alarme":{"tipo":"contas_api_divergencia"}}', '{"acao":"outra"}']) {
+      const c = criar({ [AB]: JA }, { [PEND]: lixo })
+      const s = await c.run()
+      expect(c.ctl.get(PEND)).toBe(lixo)
+      expect(da(s, AB).situacao).toBe('erro')
+      expect(da(s, AB).motivo).toMatch(/ilegível/)
+      expect(c.alarme.abrirIncidente).not.toHaveBeenCalled()
+      expect(c.alarme.resolverIncidente).not.toHaveBeenCalled()
+    }
+  })
+
+  it('pendente de OUTRA base não é aplicado à base errada', async () => {
+    const c = criar({ [AB]: JA }, { [PEND]: JSON.stringify({ acao: 'abrir', alarme: { ...ALARME_PEND, base: MV } }) })
+    const s = await c.run()
+    expect(da(s, AB).situacao).toBe('erro')
+    expect(c.alarme.abrirIncidente).not.toHaveBeenCalled()
+  })
+
+  it('reaplica com sucesso e segue o fluxo normal da base na mesma execução', async () => {
+    const c = criar({ [AB]: [pronta(AB)] }, { [PEND]: JSON.stringify({ acao: 'resolver' }) })
+    const s = await c.run()
+    expect(c.ctl.get(PEND)).toBe('')
+    expect(da(s, AB).situacao).toBe('completa')
+  })
+})
+
+describe('executarConferenciaContas — semProva, número ausente e erro do banco', () => {
+  it('semProva = reais da RPC − reais classificados localmente (no alarme)', async () => {
+    const c = criar({ [AB]: [pronta(AB, { divergentes: [div('A|1')] })] }, {}, () => ({ id: 1, completa: false, reais: 3, nao_classificadas: 0 }))
+    c.api.instantesDeLogs.mockResolvedValue([])
+    await c.run()
+    const alarme = (c.alarme.abrirIncidente.mock.calls[0] as unknown as [string, string, AlarmeContasApiDivergencia])[2]
+    expect(alarme).toMatchObject({ reais: 3, semProva: 2 })
+  })
+  it('semProva = 0 quando todos os reais têm prova local', async () => {
+    const c = criar({ [AB]: [pronta(AB, { divergentes: [div('A|1'), div('B|1')] })] })
+    c.api.instantesDeLogs.mockResolvedValue([])
+    await c.run()
+    const alarme = (c.alarme.abrirIncidente.mock.calls[0] as unknown as [string, string, AlarmeContasApiDivergencia])[2]
+    expect(alarme).toMatchObject({ reais: 2, semProva: 0 })
+  })
+  it('semProva nunca fica negativo (RPC com menos reais que os locais)', async () => {
+    const c = criar({ [AB]: [pronta(AB, { divergentes: [div('A|1')] })] }, {}, () => ({ id: 1, completa: false, reais: 0, nao_classificadas: 1 }))
+    c.api.instantesDeLogs.mockResolvedValue([])
+    await c.run()
+    expect(c.alarme.abrirIncidente).not.toHaveBeenCalled()
+  })
+
+  it('divergente sem conta e sem número ⇒ nao_classificada (sem busca)', async () => {
+    const c = criar({ [AB]: [pronta(AB, { divergentes: [div('A|1', { contas: [], numero: null })] })] })
+    const s = await c.run()
+    expect(c.api.buscarPorNumero).not.toHaveBeenCalled()
+    expect(resultadoGravado(c).divergentes[0].classe).toBe('nao_classificada')
+    expect(c.alarme.abrirIncidente).not.toHaveBeenCalled()
+    expect(da(s, AB).situacao).toBe('parcial')
+  })
+
+  it('erro do banco: só code + message; details/hint não vão a log, motivo nem resultado', async () => {
+    const c = criar({ [AB]: ['ERRO_DETALHE'] })
+    const s = await c.run()
+    expect(da(s, AB).situacao).toBe('erro')
+    expect(da(s, AB).motivo).toContain('23505')
+    expect(da(s, AB).motivo).toContain('duplicada')
+    expect(JSON.stringify(s)).not.toContain('SEGREDO')
+    expect(JSON.stringify(c.onLog.mock.calls)).not.toContain('SEGREDO')
+  })
+})
+
 describe('statusDaExecucao — para o vigia', () => {
   const s = (situacao: SaidaBase['situacao']): SaidaBase => ({ base: AB, situacao, motivo: null, contagens: null, pedidos: [], informados: {}, notificado: false })
   it('nada, parcial e completa ⇒ ok; pulado só quando o lock não veio; erro vence', () => {
@@ -496,10 +647,10 @@ describe('statusDaExecucao — para o vigia', () => {
 })
 
 describe('decidirAlarmeContas — decisão pura', () => {
-  const info = { emTransito: 2, titulosUpload: 10, titulosApi: 9, amostra: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }
+  const info = { emTransito: 2, titulosUpload: 10, titulosApi: 9, amostra: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], semProva: 1 }
   it('reais > 0 ⇒ abre (amostra aparada em 5)', () => {
     const d = decidirAlarmeContas(CR, { completa: true, reais: 3, naoClassificadas: 0 }, info)
-    expect(d).toMatchObject({ acao: 'abrir', alarme: { base: CR, reais: 3, emTransito: 2, amostra: ['a', 'b', 'c', 'd', 'e'] } })
+    expect(d).toMatchObject({ acao: 'abrir', alarme: { base: CR, reais: 3, emTransito: 2, semProva: 1, amostra: ['a', 'b', 'c', 'd', 'e'] } })
   })
   it('completa com 0 reais ⇒ resolve; parcial/não classificadas ⇒ nada; ilegível ⇒ nada', () => {
     expect(decidirAlarmeContas(AB, { completa: true, reais: 0, naoClassificadas: 0 }, info)).toEqual({ acao: 'resolver' })
@@ -514,9 +665,19 @@ describe('decidirAlarmeContas — decisão pura', () => {
 
 describe('alarme contas_api_divergencia — e-mail, reenvio e rótulo', () => {
   const alarme: AlarmeContasApiDivergencia = {
-    tipo: 'contas_api_divergencia', base: 'lancamentos-aberto', reais: 3, emTransito: 4, titulosUpload: 12_000, titulosApi: 11_990,
+    tipo: 'contas_api_divergencia', base: 'lancamentos-aberto', reais: 3, emTransito: 4, semProva: 0, titulosUpload: 12_000, titulosApi: 11_990,
     amostra: ['123 · 05/11/2026 · 100,00 × 90,00'],
   }
+  it('semProva > 0 aparece no corpo (linha própria e 1ª linha); 0 não aparece', () => {
+    const com = templateAlarmeIngestao({ ...alarme, semProva: 2 }, { teste: false, link: null })
+    for (const trecho of ['Sem prova após 3 conferências (a API não respondeu a tempo)', 'sendo 2 sem prova']) {
+      expect(com.text).toContain(trecho)
+      expect(com.html).toContain(trecho)
+    }
+    const sem = templateAlarmeIngestao(alarme, { teste: false, link: null })
+    expect(sem.text).not.toContain('sem prova')
+    expect(sem.text).not.toContain('Sem prova')
+  })
   it('o e-mail EXIGE os dados no corpo (assunto, base, contagens e amostra)', () => {
     const t = templateAlarmeIngestao(alarme, { teste: false, link: null })
     expect(t.assunto).toContain('3 título(s) da API divergem do upload')
@@ -530,6 +691,8 @@ describe('alarme contas_api_divergencia — e-mail, reenvio e rótulo', () => {
     expect(comoAlarmeIngestao(TIPO_ALARME_CONTAS, alarme)).toEqual(alarme)
     expect(comoAlarmeIngestao(TIPO_ALARME_CONTAS, { ...alarme, reais: 'três' })).toBeNull()
     expect(comoAlarmeIngestao(TIPO_ALARME_CONTAS, { ...alarme, base: undefined })).toBeNull()
+    expect(comoAlarmeIngestao(TIPO_ALARME_CONTAS, { ...alarme, base: 'base-que-nao-existe' })).toBeNull()
+    expect(comoAlarmeIngestao(TIPO_ALARME_CONTAS, { ...alarme, semProva: undefined })).toBeNull()
     expect(comoAlarmeIngestao(TIPO_ALARME_CONTAS, { ...alarme, amostra: [1] })).toBeNull()
   })
   it('tem rótulo na tela de ingestão (não cai no tipo cru)', () => {

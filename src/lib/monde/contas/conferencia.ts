@@ -1,7 +1,7 @@
 import type { MondeDb } from '../ingest'
 import type { DependenciasAlarme } from '../vendas-produto/conferencia'
 import type { AlarmeContasApiDivergencia } from '@/lib/email/template'
-import { abrirIncidente, resolverIncidente, marcarNotificado } from '@/lib/ingestao/alarme'
+import { abrirIncidente, resolverIncidente, marcarNotificado, comoAlarmeIngestao } from '@/lib/ingestao/alarme'
 import { enviarAlarmeIngestao } from '@/lib/email/alarme-ingestao'
 
 // Conferência do ESPELHO DE CONTAS do Monde (v6.6.2, ADR-0187) contra as três bases de upload que ele substitui:
@@ -16,6 +16,8 @@ import { enviarAlarmeIngestao } from '@/lib/email/alarme-ingestao'
 //   3. o alarme de ESTADO `contas_api_divergencia` (chave = a base): reais > 0 abre (só a 1ª abertura notifica),
 //      gravação `completa` com reais = 0 resolve, o resto não mexe. Nunca `dispararAlarmeDeEvento` (resolveria
 //      logo depois de notificar). Retorno ilegível de RPC NUNCA vira "zero divergências".
+//    Alarme que NÃO se aplicou (abrir → null; resolver falhou) não se perde: a decisão fica em `ct_alarme_pendente:<base>`
+//    (a próxima execução a reaplica ANTES do `conferir`, porque a carga já sai `ja_conferida`) e a base sai `erro`.
 // Tudo que é API do Monde chega por INJEÇÃO (`comApi`, que a rota implementa tomando o lock): só se pede quando há
 // base com portão verde E divergentes; o resto é só banco e não precisa de lock.
 
@@ -234,7 +236,7 @@ export interface AvaliacaoPortao {
   motivos: string[]
   /** `true` ⇒ falta uma varredura de abertas concluída e iniciada depois de T_upload (pedir ao carregador). */
   precisaVarredura: boolean
-  /** Dias a reler na Movimentação (`de` = 1º dia sem leitura da amostra, `ate` = fim da janela). */
+  /** Dias a reler na Movimentação (`de`/`ate` = 1º/último dia da amostra de dias sem leitura). */
   pedidoMovimentos: { de: string; ate: string } | null
   /** Só informados — NÃO seguram o portão. */
   informados: Record<string, number>
@@ -272,8 +274,11 @@ export function avaliarPortao(base: BaseConferida, r: ConferirPronta, historicoC
     const m = p.mov
     if (m.dias_sem_leitura > 0) {
       motivos.push(`${m.dias_sem_leitura} dia(s) da janela sem leitura completa`)
-      const de = m.dias_sem_leitura_amostra[0] ?? r.janela.inicio
-      if (de && r.janela.fim) pedidoMovimentos = { de, ate: r.janela.fim }
+      // Estreito: do 1º ao ÚLTIMO dia da amostra (não relê dias já lidos). Janela só se a amostra vier vazia.
+      const dias = [...m.dias_sem_leitura_amostra].sort()
+      const de = dias[0] ?? r.janela.inicio
+      const ate = dias.length > 0 ? dias[dias.length - 1] : r.janela.fim
+      if (de && ate) pedidoMovimentos = { de, ate }
     }
     if (m.movimentos_sem_detalhe > 0) motivos.push(`${m.movimentos_sem_detalhe} movimento(s) sem detalhe lido`)
     const filaJan = m.fila_contas_liquidadas_na_janela - m.fila_contas_liquidadas_na_janela_com_falha
@@ -317,14 +322,14 @@ export type DecisaoAlarmeContas =
  */
 export function decidirAlarmeContas(
   base: BaseConferida, g: GravacaoLida | null,
-  info: { emTransito: number; titulosUpload: number; titulosApi: number; amostra: string[] },
+  info: { emTransito: number; titulosUpload: number; titulosApi: number; amostra: string[]; semProva: number },
 ): DecisaoAlarmeContas {
   if (g === null) return { acao: 'nada', motivo: 'resultado_ilegivel' }
   if (g.reais > 0) {
     return {
       acao: 'abrir',
       alarme: {
-        tipo: TIPO_ALARME_CONTAS, base, reais: g.reais, emTransito: info.emTransito,
+        tipo: TIPO_ALARME_CONTAS, base, reais: g.reais, emTransito: info.emTransito, semProva: info.semProva,
         titulosUpload: info.titulosUpload, titulosApi: info.titulosApi,
         amostra: info.amostra.slice(0, AMOSTRA_NO_EMAIL),
       },
@@ -374,7 +379,13 @@ export interface OpcoesConferenciaContas {
 
 async function chamar(db: MondeDb, fn: string, args: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await db.rpc(fn, args)
-  if (error) throw new Error(`RPC ${fn} falhou: ${JSON.stringify(error)}`)
+  if (error) {
+    // Só `code` + `message` truncada: `details`/`hint` do Postgres podem ecoar valores de linha.
+    const e = error as { code?: unknown; message?: unknown }
+    const code = typeof e.code === 'string' && e.code !== '' ? ` [${e.code.slice(0, 20)}]` : ''
+    const message = typeof e.message === 'string' ? e.message.slice(0, 200) : ''
+    throw new Error(`RPC ${fn} falhou${code}: ${message}`)
+  }
   return data
 }
 
@@ -406,7 +417,7 @@ interface Orcamento {
 async function classificarEGravar(
   op: OpcoesConferenciaContas, base: BaseConferida, c1: ConferirPronta, api: ApiConferencia,
   orc: Orcamento, informados: Record<string, number>,
-): Promise<{ s: SaidaBase; g: GravacaoLida | null; amostra: string[]; emTransito: number; c2: ConferirPronta } | SaidaBase> {
+): Promise<{ s: SaidaBase; g: GravacaoLida | null; amostra: string[]; emTransito: number; semProva: number; c2: ConferirPronta } | SaidaBase> {
   const folga = op.folgaMin ?? FOLGA_PADRAO_MIN
   const ordenados = [...c1.divergentes].sort((a, b) => dif(b) - dif(a))
 
@@ -462,8 +473,8 @@ async function classificarEGravar(
     if (d.alteracao && (instante(d.alteracao.inicio) as number) >= corte) { classes.set(d.chave, 'em_transito'); continue }
     if (d.contas.length === 0) {
       // O número não existe no espelho nem depois da busca ⇒ o título do upload não existe na API. Sem busca
-      // (teto/falha) não dá para dizer.
-      classes.set(d.chave, buscadoOk(d) ? 'real' : 'nao_classificada')
+      // (teto/falha) — ou sem número para buscar — não dá para dizer.
+      classes.set(d.chave, d.numero !== null && buscadoOk(d) ? 'real' : 'nao_classificada')
       continue
     }
     // Espelho lido ANTES do upload não prova nada (releitura falhou/não coube no teto): ausência de prova ≠ real.
@@ -523,27 +534,61 @@ async function classificarEGravar(
   const s: SaidaBase = g === null
     ? saida(base, 'erro', 'retorno ilegível de monde_ct_conferencia_gravar', { contagens, informados })
     : saida(base, g.completa ? 'completa' : 'parcial', g.completa ? null : 'divergências ainda não classificadas', { contagens, informados })
-  return { s, g, amostra, emTransito, c2 }
+  // Reais que a RPC contou além dos que ESTA execução classificou como reais (promoção na 3ª execução sem prova).
+  const semProva = g === null ? 0 : Math.max(0, g.reais - reaisLocais.length)
+  return { s, g, amostra, emTransito, semProva, c2 }
 }
 
-/** Aplica a decisão de alarme (abre/resolve). Nunca lança: as camadas de alarme não lançam. */
+/** Decisão que SE APLICA (abrir/resolver) — é o que fica guardado em `ct_alarme_pendente:<base>` se falhar. */
+type DecisaoAplicavel = Extract<DecisaoAlarmeContas, { acao: 'abrir' | 'resolver' }>
+
+export const PREFIXO_ALARME_PENDENTE = 'ct_alarme_pendente:'
+export const chaveAlarmePendente = (base: BaseConferida) => `${PREFIXO_ALARME_PENDENTE}${base}`
+
+export interface ResultadoAplicacao {
+  notificado: boolean
+  /** Razão da falha de ABRIR/RESOLVER (a decisão não foi aplicada); `null` = aplicada (ou nada a aplicar). */
+  falha: string | null
+}
+
+/**
+ * Aplica a decisão de alarme (abre/resolve). Nunca lança: as camadas de alarme não lançam. Abrir que devolve `null`
+ * ou resolver que falha ⇒ `falha` (o chamador guarda a decisão como pendente). Envio de e-mail que falha NÃO é falha
+ * aqui: o incidente existe e o vigia reenvia.
+ */
 async function aplicarAlarme(
   op: OpcoesConferenciaContas, base: BaseConferida, d: DecisaoAlarmeContas, alarmes: DependenciasAlarme,
-): Promise<boolean> {
-  if (d.acao === 'resolver') { await alarmes.resolverIncidente(TIPO_ALARME_CONTAS, base); return false }
+): Promise<ResultadoAplicacao> {
+  if (d.acao === 'resolver') {
+    const ok = await alarmes.resolverIncidente(TIPO_ALARME_CONTAS, base)
+    return ok === false ? { notificado: false, falha: 'resolver o incidente falhou' } : { notificado: false, falha: null }
+  }
   if (d.acao === 'nada') {
     if (d.motivo === 'resultado_ilegivel') op.onLog(`[contas/conferencia] ${base}: monde_ct_conferencia_gravar devolveu formato inesperado — alarme não alterado.`)
-    return false
+    return { notificado: false, falha: null }
   }
   const aberto = await alarmes.abrirIncidente(TIPO_ALARME_CONTAS, base, d.alarme)
-  if (!aberto?.novo) return false
+  if (!aberto) return { notificado: false, falha: 'abrir o incidente falhou' }
+  if (!aberto.novo) return { notificado: false, falha: null }
   const envio = await alarmes.enviarAlarmeIngestao(d.alarme)
   if (!envio.ok) {
     op.onLog(`[contas/conferencia] envio do alarme "${TIPO_ALARME_CONTAS}" (${base}) falhou — incidente ${aberto.id} fica pendente de notificação (o vigia reenvia): ${envio.erro}`)
-    return false
+    return { notificado: false, falha: null }
   }
   await alarmes.marcarNotificado(aberto.id)
-  return true
+  return { notificado: true, falha: null }
+}
+
+/** Lê a decisão guardada. `null` = ilegível (a chave fica, a base sai `erro`: nunca se descarta em silêncio). */
+export function lerDecisaoPendente(valor: string, base: BaseConferida): DecisaoAplicavel | null {
+  let o: Record<string, unknown> | null
+  try { o = objeto(JSON.parse(valor)) } catch { return null }
+  if (!o) return null
+  if (o.acao === 'resolver') return { acao: 'resolver' }
+  if (o.acao !== 'abrir') return null
+  const alarme = comoAlarmeIngestao(TIPO_ALARME_CONTAS, o.alarme)
+  if (!alarme || alarme.tipo !== TIPO_ALARME_CONTAS || alarme.base !== base) return null
+  return { acao: 'abrir', alarme }
 }
 
 interface Pendente { base: BaseConferida; c1: ConferirPronta; informados: Record<string, number> }
@@ -565,15 +610,69 @@ export async function executarConferenciaContas(op: OpcoesConferenciaContas): Pr
     op.onLog(`[contas/conferencia] ${base}: erro — ${msg}`)
     resultados.set(base, saida(base, 'erro', msg.slice(0, 300)))
   }
-  const finalizar = async (s: SaidaBase, g: GravacaoLida | null, info: { emTransito: number; titulosUpload: number; titulosApi: number; amostra: string[] }) => {
+  // Pendência de alarme que ficou (reaplicação falhou/ilegível) — vira `erro` da base no fim da execução.
+  const pendenteRetido = new Map<BaseConferida, { msg: string; ilegivel: boolean }>()
+  const notificadoNaReaplicacao = new Set<BaseConferida>()
+
+  const gravarControlePendente = async (base: BaseConferida, valor: string): Promise<boolean> => {
+    try {
+      await chamar(op.db, 'monde_ct_controle_gravar', { p_itens: [{ chave: chaveAlarmePendente(base), valor }] })
+      return true
+    } catch (e) {
+      op.onLog(`[contas/conferencia] ${base}: não foi possível ${valor === '' ? 'limpar' : 'gravar'} ${chaveAlarmePendente(base)}: ${e instanceof Error ? e.message : String(e)}`)
+      return false
+    }
+  }
+
+  // Fase A, antes do `conferir`: reaplica a decisão de alarme que falhou numa execução anterior.
+  const reaplicarPendente = async (base: BaseConferida) => {
+    const valor = await lerControle(op.db, chaveAlarmePendente(base))
+    if (valor === null) return
+    const d = lerDecisaoPendente(valor, base)
+    if (d === null) {
+      op.onLog(`[contas/conferencia] ${base}: ${chaveAlarmePendente(base)} ilegível — mantido para análise.`)
+      pendenteRetido.set(base, { msg: 'alarme pendente ilegível — mantido para análise', ilegivel: true })
+      return
+    }
+    const r = await aplicarAlarme(op, base, d, alarmes)
+    if (r.falha !== null) {
+      op.onLog(`[contas/conferencia] ${base}: reaplicação do alarme pendente falhou (${r.falha}) — mantido.`)
+      pendenteRetido.set(base, { msg: `alarme pendente não reaplicado (${r.falha}) — mantido para a próxima execução`, ilegivel: false })
+      return
+    }
+    if (r.notificado) notificadoNaReaplicacao.add(base)
+    if (!(await gravarControlePendente(base, ''))) {
+      pendenteRetido.set(base, { msg: 'alarme pendente reaplicado, mas a chave não pôde ser limpa', ilegivel: false })
+    }
+  }
+
+  const finalizar = async (s: SaidaBase, g: GravacaoLida | null, info: { emTransito: number; titulosUpload: number; titulosApi: number; amostra: string[]; semProva: number }) => {
     const decisao = decidirAlarmeContas(s.base, g, info)
-    s.notificado = await aplicarAlarme(op, s.base, decisao, alarmes)
+    const r = await aplicarAlarme(op, s.base, decisao, alarmes)
+    s.notificado = r.notificado
+    if (decisao.acao !== 'nada') {
+      const antigo = pendenteRetido.get(s.base)
+      if (r.falha !== null) {
+        // A decisão NÃO se perde: fica gravada para a próxima execução (a base já sai `completa`/`ja_conferida`).
+        const gravado = await gravarControlePendente(s.base, JSON.stringify(decisao))
+        op.onLog(`[contas/conferencia] ${s.base}: alarme não aplicado (${r.falha}) — decisão ${gravado ? 'gravada como pendente' : 'NÃO pôde ser gravada'}.`)
+        s.situacao = 'erro'
+        s.motivo = gravado
+          ? 'conferência gravada, mas o alarme não foi aplicado — pendente para a próxima execução'
+          : 'conferência gravada, mas o alarme não foi aplicado e a decisão pendente NÃO pôde ser gravada'
+        if (antigo && !antigo.ilegivel) pendenteRetido.delete(s.base)
+      } else if (antigo && !antigo.ilegivel && await gravarControlePendente(s.base, '')) {
+        // Decisão nova aplicada: supera o pendente antigo que não coube reaplicar.
+        pendenteRetido.delete(s.base)
+      }
+    }
     resultados.set(s.base, s)
   }
 
   // ── Fase A ──
   for (const base of BASES_CONFERIDAS) {
     try {
+      await reaplicarPendente(base)
       const c1 = lerConferir(await chamar(op.db, 'monde_ct_conferir', { p_base: base, p_folga_min: folga }), base)
       if (c1 === null) {
         op.onLog(`[contas/conferencia] ${base}: monde_ct_conferir devolveu formato inesperado — nada alterado.`)
@@ -638,7 +737,7 @@ export async function executarConferenciaContas(op: OpcoesConferenciaContas): Pr
         const s = g === null
           ? saida(base, 'erro', 'retorno ilegível de monde_ct_conferencia_gravar', { contagens, informados: portao.informados })
           : saida(base, g.completa ? 'completa' : 'parcial', null, { contagens, informados: portao.informados })
-        await finalizar(s, g, { emTransito: 0, titulosUpload: c1.contagens.titulosUpload, titulosApi: c1.contagens.titulosApi, amostra: [] })
+        await finalizar(s, g, { emTransito: 0, titulosUpload: c1.contagens.titulosUpload, titulosApi: c1.contagens.titulosApi, amostra: [], semProva: g?.reais ?? 0 })
         continue
       }
       pendentes.push({ base, c1, informados: portao.informados })
@@ -658,7 +757,7 @@ export async function executarConferenciaContas(op: OpcoesConferenciaContas): Pr
         for (const p of pendentes) {
           try {
             const r = await classificarEGravar(op, p.base, p.c1, api, orc, p.informados)
-            if ('s' in r) await finalizar(r.s, r.g, { emTransito: r.emTransito, titulosUpload: r.c2.contagens.titulosUpload, titulosApi: r.c2.contagens.titulosApi, amostra: r.amostra })
+            if ('s' in r) await finalizar(r.s, r.g, { emTransito: r.emTransito, titulosUpload: r.c2.contagens.titulosUpload, titulosApi: r.c2.contagens.titulosApi, amostra: r.amostra, semProva: r.semProva })
             else resultados.set(p.base, r)
           } catch (e) {
             falhou(p.base, e)
@@ -674,7 +773,15 @@ export async function executarConferenciaContas(op: OpcoesConferenciaContas): Pr
     }
   }
 
-  return BASES_CONFERIDAS.map((b) => resultados.get(b) ?? saida(b, 'erro', 'base não processada'))
+  return BASES_CONFERIDAS.map((b) => {
+    const s = resultados.get(b) ?? saida(b, 'erro', 'base não processada')
+    if (notificadoNaReaplicacao.has(b)) s.notificado = true
+    const p = pendenteRetido.get(b)
+    if (!p) return s
+    // Pendente retido (falhou/ilegível): a base sai `erro`, nunca "ok" por cima de um alarme não aplicado.
+    const motivo = s.situacao === 'erro' && s.motivo ? `${p.msg}; ${s.motivo}` : p.msg
+    return { ...s, situacao: 'erro' as const, motivo: motivo.slice(0, 300) }
+  })
 }
 
 /**
