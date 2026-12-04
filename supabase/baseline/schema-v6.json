@@ -5078,7 +5078,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "fced2027f2cd25ad93eece8e6eef6522ab1b808444a08a41f72107467f43f6fa",
+      "hash_corpo": "b95aadbf193902b52d6e54db45909bda0719efafe9e317c88e955e68203b4a41",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -5277,7 +5277,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "517e0ab29124782cf250878d28c04e8b6eccabe358674ed9fb970fb4d57d38cd",
+      "hash_corpo": "237284bafd422799c440afe7a8f479750bbb2c61ebc69f5c2179e31f6b2ee5e3",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -14479,7 +14479,7 @@
       },
       "constraints": {
         "execucao_pkey": "PRIMARY KEY (id)",
-        "ingestao_execucao_processo_valido": "CHECK (processo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text]))",
+        "ingestao_execucao_processo_valido": "CHECK (processo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text, 'monde-contas'::text, 'monde-contas-conferencia'::text]))",
         "ingestao_execucao_status_valido": "CHECK (status = ANY (ARRAY['em_curso'::text, 'ok'::text, 'pulado'::text, 'erro'::text]))"
       },
       "dono": "postgres",
@@ -14576,7 +14576,7 @@
         "expectativa_alterado_por_fkey": "FOREIGN KEY (alterado_por) REFERENCES auth.users(id)",
         "expectativa_pkey": "PRIMARY KEY (id)",
         "ingestao_expectativa_alvo_unico": "UNIQUE (alvo)",
-        "ingestao_expectativa_alvo_valido": "CHECK (\nCASE tipo\n    WHEN 'processo'::text THEN alvo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text])\n    WHEN 'base'::text THEN alvo = ANY (ARRAY['demonstrativo-competencia'::text, 'vendas-produto'::text, 'lancamentos-movimentacao'::text, 'lancamentos-aberto'::text, 'lancamentos-operacao'::text])\n    ELSE false\nEND)",
+        "ingestao_expectativa_alvo_valido": "CHECK (\nCASE tipo\n    WHEN 'processo'::text THEN alvo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text, 'monde-contas'::text, 'monde-contas-conferencia'::text])\n    WHEN 'base'::text THEN alvo = ANY (ARRAY['demonstrativo-competencia'::text, 'vendas-produto'::text, 'lancamentos-movimentacao'::text, 'lancamentos-aberto'::text, 'lancamentos-operacao'::text])\n    ELSE false\nEND)",
         "ingestao_expectativa_tipo_valido": "CHECK (tipo = ANY (ARRAY['processo'::text, 'base'::text]))",
         "ingestao_expectativa_tolerancia_se_ativo": "CHECK (NOT ativo OR tolerancia IS NOT NULL)"
       },
@@ -19949,7 +19949,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0313",
+  "ultima_migration": "0314",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {
