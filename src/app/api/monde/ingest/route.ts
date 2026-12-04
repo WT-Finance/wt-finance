@@ -13,6 +13,8 @@
 //     para o próximo tick. Modo desconhecido → 400.
 //   • vendas-produto — um tick da carga da base de Vendas pela API (v6.6.0, ADR-0186).
 //   • vendas-conferencia — um tick da carga + a conferência contra o upload (e o alarme de divergência).
+//   • contas — um tick do espelho de contas do Monde (v6.6.2, ADR-0187); `?historico_paginas=0..500` opcional.
+//   • contas-conferencia — confere o espelho contra Em aberto, Movimentação e Contas a receber (e o alarme de estado).
 //   • reconciliacao (3×/dia, um mês por invocação em ciclo) — varre fundo (janela de 3 meses + margem
 //     de criação), drena, e APURA o mês pela tabela de cabeçalhos para a CURA e o TRIPWIRE.
 //   • auditoria&from&to — SÓ LEITURA: lista a API e pergunta ao banco quais vendas faltam.
@@ -53,13 +55,17 @@ import { listarJanelaDaApi, menosDias, MARGEM_CRIACAO_DIAS } from '@/lib/monde/a
 import { abrirExecucao, concluirExecucao } from '@/lib/ingestao/execucao'
 import { executarCargaVendasProduto } from '@/lib/monde/vendas-produto/carga'
 import { executarConferenciaVendas, formatarAmostra } from '@/lib/monde/vendas-produto/conferencia'
+import { executarCargaContas } from '@/lib/monde/contas/carga'
+import { executarConferenciaContas, statusDaExecucao, type ApiConferencia } from '@/lib/monde/contas/conferencia'
+import { criarApiConferencia } from '@/lib/monde/contas/api-conferencia'
 
 // v5.10.0/D4-011: `unknown` em vez de `any` — o retorno já é estreitado por cast/validação.
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>
 
 /** Modos aceitos em `?mode=` (ausente = `incremental`). */
 const MODOS = [
-  'incremental', 'reconciliacao', 'auditoria', 'window', 'backfill', 'vendas-produto', 'vendas-conferencia',
+  'incremental', 'reconciliacao', 'auditoria', 'window', 'backfill', 'vendas-produto', 'vendas-conferencia', 'contas',
+  'contas-conferencia',
 ] as const
 
 /**
@@ -67,6 +73,22 @@ const MODOS = [
  * `maxDuration` (70 s) fica para staging/promover/marcar/refresh e para a cura.
  */
 const PRAZO_API_MS = 230_000
+
+/**
+ * As CONFERÊNCIAS esperam o lock (com teto) em vez de pular na 1ª tentativa (v6.6.2): a de Vendas saiu `pulado` no
+ * 1º dia por colidir com o incremental no mesmo segundo, e conferência pulada não confere nada — desde a 0314 o vigia
+ * só conta `ok` delas como sinal. O incremental segura o lock ~46 s no típico.
+ */
+const ESPERA_LOCK_CONFERENCIA_MS = 60_000
+const PASSO_ESPERA_LOCK_MS = 5_000
+
+/**
+ * API da conferência de contas por execução (releitura de detalhe, `/logs`, busca por número), contada do INÍCIO da
+ * invocação (a espera do lock consome este orçamento).
+ * Curta de propósito: roda no minuto 5 e não pode segurar o lock até o `monde-vendas-produto` do minuto 7. O que não
+ * couber sai "não classificada" e é retomado na hora seguinte.
+ */
+const PRAZO_API_CONFERENCIA_CONTAS_MS = 100_000
 
 /** Uma venda já lida só é RE-lida (revisita) depois deste intervalo. */
 const REVISITA_HORAS = 12
@@ -136,13 +158,21 @@ async function handle(req: NextRequest): Promise<Response> {
    * O recurso protegido é a STAGING COMPARTILHADA (TRUNCATE a cada lote) e, desde a v6.2.0, também o
    * RITMO da API: duas ingestões simultâneas dobrariam a taxa e levariam 429.
    */
-  async function comLock<T>(rotulo: string, corpo: () => Promise<T>): Promise<T | null> {
+  async function comLock<T>(rotulo: string, corpo: () => Promise<T>, esperaMs = 0): Promise<T | null> {
     const dono = `${rotulo}:${crypto.randomUUID()}`
-    const ganhou = await rpc('monde_ingest_claim', { p_ttl_segundos: LOCK_TTL_SEGUNDOS, p_dono: dono })
+    const limite = Date.now() + esperaMs
+    let ganhou = await rpc('monde_ingest_claim', { p_ttl_segundos: LOCK_TTL_SEGUNDOS, p_dono: dono })
+    let tentativas = 1
+    while (ganhou !== true && Date.now() + PASSO_ESPERA_LOCK_MS <= limite) {
+      await new Promise((r) => setTimeout(r, PASSO_ESPERA_LOCK_MS))
+      ganhou = await rpc('monde_ingest_claim', { p_ttl_segundos: LOCK_TTL_SEGUNDOS, p_dono: dono })
+      tentativas++
+    }
     if (ganhou !== true) {
-      onLog(`lock de ingestão ocupado — ${rotulo} PULADO (outra ingestão em curso)`)
+      onLog(`lock de ingestão ocupado — ${rotulo} PULADO (outra ingestão em curso${tentativas > 1 ? `; ${tentativas} tentativas` : ''})`)
       return null
     }
+    if (tentativas > 1) onLog(`lock de ingestão obtido na ${tentativas}ª tentativa (${rotulo})`)
     try {
       return await corpo()
     } finally {
@@ -388,7 +418,7 @@ async function handle(req: NextRequest): Promise<Response> {
           const carga = await executarCargaVendasProduto({ db, cliente: novoCliente(), onLog })
           const conferencia = comConferencia ? await executarConferenciaVendas({ db }) : null
           return { carga, conferencia }
-        })
+        }, comConferencia ? ESPERA_LOCK_CONFERENCIA_MS : 0)
         if (saida === null) {
           await concluirExecucao(execIdVendas, 'pulado', { motivo: 'lock_ocupado' })
           return NextResponse.json({ mode, pulado: 'lock', log })
@@ -414,6 +444,80 @@ async function handle(req: NextRequest): Promise<Response> {
         return NextResponse.json({ mode, ...corpo, log })
       } catch (e) {
         await concluirExecucao(execIdVendas, 'erro', null, e instanceof Error ? e.message : String(e))
+        throw e
+      }
+    }
+
+    // ── contas (v6.6.2, ADR-0187) ────────────────────────────────────────────────────────────
+    // Espelho de contas/movimentações/categorias do Monde (`monde.conta`, `monde.movimentacao`…). Um tick: categorias,
+    // descoberta, movimentos de hoje, varredura das abertas, histórico, fila de detalhes. Mesmo lock (o RITMO da API é
+    // compartilhado). `?historico_paginas=` (0–500) ajusta o teto de páginas de LISTA do histórico no tick
+    // (carga supervisionada). Resposta e `resultado` SÓ com contagens — nenhum nome, descrição ou documento.
+    if (mode === 'contas') {
+      const hp = sp.get('historico_paginas')
+      let historicoPaginas: number | undefined
+      if (hp !== null) {
+        historicoPaginas = hp.trim() === '' ? Number.NaN : Number(hp)
+        if (!Number.isInteger(historicoPaginas) || historicoPaginas < 0 || historicoPaginas > 500) {
+          return NextResponse.json({ error: 'historico_paginas deve ser inteiro de 0 a 500' }, { status: 400 })
+        }
+      }
+      const execIdContas = await abrirExecucao('monde-contas')
+      try {
+        const saida = await comLock('contas', async () => {
+          const cliente = novoCliente()
+          const carga = await executarCargaContas({ db, cliente, onLog, historicoPaginas })
+          return { carga, api: { paginas_lista: cliente.paginasLista, chamadas: cliente.metricas.chamadas, c429: cliente.metricas.c429 } }
+        })
+        if (saida === null) {
+          await concluirExecucao(execIdContas, 'pulado', { motivo: 'lock_ocupado' })
+          return NextResponse.json({ mode, pulado: 'lock', log })
+        }
+        // `OrcamentoEsgotado` não é erro (o resto fica para o próximo tick); erro de conteúdo/API é.
+        if (saida.carga.erros.length > 0) {
+          await concluirExecucao(execIdContas, 'erro', saida, saida.carga.erros.join(' | ').slice(0, 500))
+        } else {
+          await concluirExecucao(execIdContas, 'ok', saida)
+        }
+        return NextResponse.json({ mode, ...saida, log })
+      } catch (e) {
+        await concluirExecucao(execIdContas, 'erro', null, e instanceof Error ? e.message : String(e))
+        throw e
+      }
+    }
+
+    // ── contas-conferencia (v6.6.2, ADR-0187) ──────────────────────────────────────────────
+    // Confere o espelho contra as três bases de upload. O que é só banco (conferir, portão, pedidos ao carregador,
+    // registro parcial) roda SEM lock; o lock (com espera) só é tomado se alguma base tem portão verde E divergentes.
+    // Status da execução: `pulado` SÓ quando o lock não veio; "nada a fazer"/parcial é `ok` (revisor-db, M8).
+    // Resposta e `resultado`: contagens, motivos genéricos e pedidos — nenhum nome, descrição ou documento.
+    if (mode === 'contas-conferencia') {
+      const execIdConf = await abrirExecucao('monde-contas-conferencia')
+      try {
+        let api: { paginas_lista: number; chamadas: number; c429: number } | null = null
+        async function comApi<T>(fn: (a: ApiConferencia) => Promise<T>): Promise<T | null> {
+          return comLock('contas-conferencia', async () => {
+            // Prazo ABSOLUTO desde o início da invocação: a espera do lock come o orçamento, não o estende.
+            const cliente = criarClienteMonde({ prazo: inicio + PRAZO_API_CONFERENCIA_CONTAS_MS })
+            try {
+              return await fn(criarApiConferencia({ db, cliente, onLog }))
+            } finally {
+              api = { paginas_lista: cliente.paginasLista, chamadas: cliente.metricas.chamadas, c429: cliente.metricas.c429 }
+            }
+          }, ESPERA_LOCK_CONFERENCIA_MS)
+        }
+        const bases = await executarConferenciaContas({ db, comApi, onLog })
+        const status = statusDaExecucao(bases)
+        const corpo = { bases, api }
+        if (status === 'erro') {
+          const msg = bases.filter((b) => b.situacao === 'erro').map((b) => `${b.base}: ${b.motivo ?? 'erro'}`).join(' | ')
+          await concluirExecucao(execIdConf, 'erro', corpo, msg.slice(0, 500))
+        } else {
+          await concluirExecucao(execIdConf, status, corpo)
+        }
+        return NextResponse.json({ mode, ...corpo, log })
+      } catch (e) {
+        await concluirExecucao(execIdConf, 'erro', null, e instanceof Error ? e.message : String(e))
         throw e
       }
     }

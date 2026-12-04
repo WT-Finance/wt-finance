@@ -521,6 +521,7 @@ export type TipoAlarmeIngestao =
   | 'operacoes_puladas'
   | 'operacoes_removidas'
   | 'vendas_api_divergencia'
+  | 'contas_api_divergencia'
 
 /** Carga rejeitada por checksum (ou outra rejeição de conteúdo) — chave do incidente = `cargaId`. */
 export interface AlarmeChecksumFalho {
@@ -615,6 +616,23 @@ export interface AlarmeVendasApiDivergencia {
   amostra:      string[]
 }
 
+/** Conferência do espelho de contas do Monde (v6.6.2): a base lida pela API diverge do upload da base `base`
+ *  em títulos que NÃO foram alterados depois da exportação ("reais"). Alarme de ESTADO, um incidente por base
+ *  (chave = a base). A amostra já vem aparada (número · data · valores, nada de nome/descrição) e curta. */
+export interface AlarmeContasApiDivergencia {
+  tipo:         'contas_api_divergencia'
+  base:         BaseIngestao
+  reais:        number
+  /** Divergentes por alteração posterior ao upload — registradas, não alarmadas. */
+  emTransito:   number
+  /** Dos `reais`, quantos o banco promoveu a real (3ª execução) SEM prova local desta execução — a falta de prova
+   *  pode ter sido orçamento/erro da API, não divergência confirmada. */
+  semProva:     number
+  titulosUpload: number
+  titulosApi:    number
+  amostra:      string[]
+}
+
 /** Um alarme de ingestão JÁ DECIDIDO — `enviarAlarmeIngestao`/este template não decidem se
  *  há alarme, só formatam e enviam o que outro módulo decidiu (anexo v6.0.0/M6 §5). */
 export type AlarmeIngestao =
@@ -626,6 +644,7 @@ export type AlarmeIngestao =
   | AlarmeOperacoesPuladas
   | AlarmeOperacoesRemovidas
   | AlarmeVendasApiDivergencia
+  | AlarmeContasApiDivergencia
 
 /** 'AAAA-MM-DD' → 'DD/MM/AAAA' sem passar por `Date` (nenhum deslocamento de fuso possível). */
 function dataIsoParaBR(iso: string): string {
@@ -762,6 +781,21 @@ function montarCorpoAlarme(a: AlarmeIngestao): CorpoAlarme {
         ],
         lista: { rotulo: 'Amostra (venda — diferença)', itens: listaTruncadaAlarme(a.amostra) },
       }
+    case 'contas_api_divergencia':
+      return {
+        titulo: `${numPt(a.reais)} título(s) da API divergem do upload — ${ROTULO_BASE[a.base]}`,
+        linhas: [
+          ['Base', ROTULO_BASE[a.base]],
+          ['Títulos divergentes', numPt(a.reais)],
+          ['Em trânsito (alterados após o upload)', numPt(a.emTransito)],
+          ['Títulos no upload', numPt(a.titulosUpload)],
+          ['Títulos na API', numPt(a.titulosApi)],
+          ...(a.semProva > 0
+            ? [['Sem prova de alteração após 3 conferências seguidas', numPt(a.semProva)] as [string, string]]
+            : []),
+        ],
+        lista: { rotulo: 'Amostra (número · data · upload × API)', itens: listaTruncadaAlarme(a.amostra) },
+      }
   }
 }
 
@@ -791,6 +825,8 @@ function primeiraLinhaAlarme(a: AlarmeIngestao): string {
       return `Uma carga aplicada REMOVEU ${numPt(a.operacoes.length)} operação(ões) que a base "${ROTULO_BASE['lancamentos-operacao']}" tinha.`
     case 'vendas_api_divergencia':
       return `A conferência diária entre o upload de Vendas e a base lida da API do Monde achou ${numPt(a.reais)} venda(s) com valor diferente (ou presente só de um lado) que NÃO foram editadas depois da exportação. O alarme fica aberto até a divergência acabar.`
+    case 'contas_api_divergencia':
+      return `A conferência entre o upload "${ROTULO_BASE[a.base]}" e o espelho de contas lido da API do Monde achou ${numPt(a.reais)} título(s) com valor diferente (ou presente só de um lado) que NÃO foram alterados depois da exportação${a.semProva > 0 ? `, sendo ${numPt(a.semProva)} sem prova de alteração posterior à exportação por 3 conferências seguidas (por exemplo, a API não respondeu, o título não tem número ou a conta não pôde ser relida — podem não ser divergência de fato)` : ''}. O alarme fica aberto até a divergência acabar.`
   }
 }
 
@@ -806,6 +842,7 @@ function assuntoBaseAlarme(a: AlarmeIngestao): string {
     case 'operacoes_puladas':         return `${numPt(a.puladas.length)} operação(ões) pulada(s) pela RPA — ${ROTULO_BASE['lancamentos-operacao']}`
     case 'operacoes_removidas':       return `${numPt(a.operacoes.length)} operação(ões) removida(s) — ${ROTULO_BASE['lancamentos-operacao']}`
     case 'vendas_api_divergencia':    return `${numPt(a.reais)} venda(s) da API divergem do upload — Vendas`
+    case 'contas_api_divergencia':    return `${numPt(a.reais)} título(s) da API divergem do upload — ${ROTULO_BASE[a.base]}`
   }
 }
 

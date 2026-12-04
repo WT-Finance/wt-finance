@@ -231,8 +231,15 @@ describe('abrirIncidente / resolverIncidente / marcarNotificado', () => {
 
   it('resolverIncidente chama ingestao_alarme_resolver e nunca lança', async () => {
     rpcMock.mockResolvedValueOnce({ data: { resolvido: false }, error: null })
-    await expect(resolverIncidente('checksum_falho', 'carga-1')).resolves.toBeUndefined()
+    await expect(resolverIncidente('checksum_falho', 'carga-1')).resolves.toBe(true)
     expect(rpcMock).toHaveBeenCalledWith('ingestao_alarme_resolver', { p_tipo: 'checksum_falho', p_chave: 'carga-1' })
+  })
+
+  it('resolverIncidente sinaliza falha (false) sem lançar', async () => {
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'boom' } })
+    await expect(resolverIncidente('checksum_falho', 'carga-1')).resolves.toBe(false)
+    rpcMock.mockRejectedValueOnce(new Error('rede'))
+    await expect(resolverIncidente('checksum_falho', 'carga-1')).resolves.toBe(false)
   })
 
   it('marcarNotificado chama ingestao_alarme_marcar_notificado e nunca lança', async () => {

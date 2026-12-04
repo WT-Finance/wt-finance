@@ -1,0 +1,211 @@
+# Out-briefing — v6.6.2 · Fonte API, etapa 2: espelho de contas do Monde
+
+**PATCH** da série "Fonte API" · **PR** (draft, número no fechamento) · Branch `feat/v6-6-2-fonte-api-contas` · Base
+`367b0735` (merge do #321) · Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · Migrations **0312**
+(aditiva, APLICADA 04/12), **0313** (aditiva, APLICADA 04/12) e **0314** (destrutiva; nasceu em `supabase/patches/`,
+**APLICADA pelo Yan em TTY em 04/12**) · ADR-**0187** · Banco na **0314**, livre **0315**; ADR livre **0188**.
+
+## 1. Origem
+
+Segunda etapa da série "Fonte API" (decidida pelo Yan em 03/12): um espelho das contas do Monde — a pagar e a receber,
+com categorias, rateio por centro de custo e por empresa, operação, itens de fatura de cartão e movimentações —
+alimentado pela API oficial v3, em PARALELO às bases de upload, e conferido contra **Em aberto**, **Movimentação** e
+**Contas a receber** (opção "C"). Nenhuma tela troca de fonte. Webhook condicionado à sondagem (decisão "a"). Histórico
+desde 01/2024. Meta: 0 divergência real. Rota A. Em 04/12 o Yan escolheu a **cadência A** (4 ticks/h) depois que a
+regra de parada 1 do plano disparou (cada página de LISTA vira uma linha no Histórico do Monde).
+
+## 2. Entregue
+
+| Missão | Commit | O quê |
+|---|---|---|
+| M1 | `8ffc63b3` | Briefing |
+| — | `3c857c02` | **0312**: conferência de Vendas 16:30 → 16:20 UTC (no 1º dia saiu `pulado`, colidindo com o incremental do minuto :30) |
+| M3 | `0db6034c` | **0313** aplicada (espelho, 20 RPCs `monde_ct_*`, 2 crons inativos) + patch 0314 + ADR-0187 + baseline + `database.ts` |
+| M5 | `17665327` | Receptor `POST /api/monde/webhook` (HMAC, dedup, 503 sem segredo), isenção no proxy; dormente até o cadastro |
+| M4 + M6 | `816f48cd` | Cliente v3 (contas, movimentos, categorias, `/logs`), transform (allowlist, sinal), carga (modo `contas`), conferência + alarme `contas_api_divergencia` (modo `contas-conferencia`), espera de lock nas duas conferências, processos no TS |
+| — | `b9f29f98` | `scripts/monde/cadastrar-webhook.mjs` (ato do Yan pós-deploy; sem `--confirmar` só confere) |
+| Revisão 1 | `c220c5a5` | Achados do `revisor` (1 ALTO + MÉDIOs, §6) |
+| 0314 | `e91f3a9e` | 0314 aplicada pelo Yan; `git mv`; baseline; paridade de processos (8); contrato do painel (13 expectativas) |
+| Revisão 2 | `01f7f3b7` | Achados MÉDIOs da 2ª revisão (§6): pendente com 3 tentativas, fatia que só cresce com folga, régua da releitura por 404, `erroRpcDe` único, disjuntor de FORMATO |
+| M7 | (fechamento) | Carga inicial e conferência real (§5); docs |
+
+**Como funciona, em uma linha por peça** (o detalhe é o ADR-0187):
+- **Carga** (cron `monde-contas`, minutos 10/25/40/55, ≤ 230 s, mesmo lock do espelho): categorias 1×/dia; descoberta
+  das liquidadas e emitidas do dia; movimentos do dia 1×/h; varredura retomável das abertas 1×/dia e depois de cada
+  carga do Em aberto; histórico desde 01/2024 uma vez; fila de detalhe com prioridade (0 = vivo, 1 = histórico).
+- **Conferência** (cron `monde-contas-conferencia`, :05): por carga de upload aplicada; portão por base; releitura do
+  detalhe das divergentes; classes atrasada / em trânsito / real / não classificada; alarme de ESTADO por base.
+- **Webhook**: só SINAL (fila + alteração pontual); o corpo nunca é dado.
+
+## 3. Banco
+
+- **0312** (aditiva, aplicada 04/12 com backup-gate verde; `revisor-db` aprovou): `cron.alter_job` da conferência de
+  Vendas para `20 16 * * *` UTC (13:20 BRT). Motivo medido: a 1ª conferência (04/12 13:30:02) saiu `pulado` —
+  o `monde-incremental` (*/15) disparou no mesmo segundo e segurou o lock 46 s; o minuto 30 colidiria todo dia.
+- **0313** (aditiva, aplicada 04/12 ~19:10 UTC; backup-gate verde): 15 tabelas + 3 auxiliares no schema `monde` (RLS +
+  REVOKE), 20 RPCs `monde_ct_*` SECURITY DEFINER só `service_role`, 2 crons **inativos**. `revisor-db` antes de aplicar:
+  0 CRÍTICO/ALTO; MÉDIOs M1–M7 e B1 corrigidos ANTES de aplicar (§6). **Ensaio em transação revertida contra produção:
+  75/75 casos ok** (`~/projects/relatorios-janus/sonda-v6-6-2/ensaio-0313.mjs`). Pós-aplicação: RPCs pela REST com
+  service_role; baseline regenerado; `database.ts` com as 20 entradas novas tiradas do gerador (mesmo desvio consciente
+  da v6.6.0: o CLI fixado emite outro formato e regenerar o arquivo inteiro traria diff sem relação com a versão).
+- **0314** (destrutiva por classificação — recria os 2 CHECKs do vigia e `ingestao_execucao_abrir`): processos
+  `monde-contas` e `monde-contas-conferencia`; expectativas novas INATIVAS (60 min / 3 h); `ingestao_vigia_estado` deixa
+  de contar `pulado` como sinal de vida para as duas CONFERÊNCIAS. Ensaio revertido 11/11. **B7** antes da aplicação: o
+  corpo vivo de `ingestao_execucao_abrir` era idêntico ao da 0311 (`b7-execucao-abrir.mjs`). **Aplicada pelo Yan em
+  TTY em 04/12**; conferência pós-aplicação só leitura (`verifica-0314.mjs`): 0 falhas (schema_migrations, os 2 CHECKs,
+  a função, as 2 expectativas inativas, a exceção do vigia, ACL só service_role, REST devolvendo as expectativas novas).
+  Baseline: diff = exatamente os 4 objetos da 0314 + `ultima_migration`.
+- Nenhuma migration destrutiva pendente em `supabase/migrations/`.
+
+## 4. Sondagem real (M2, só GET) — o que mandou no desenho
+
+- **Custo:** cada PÁGINA de lista (`/bills`, `/account_movements`, `/bills?number=`) = 1 linha "Consultado(s) N
+  registro(s) via API" no Histórico do Monde. Detalhe, `/categories` e `/logs` não geram. → regra de parada 1; o Yan
+  escolheu a cadência A (estimativa ~880 linhas/dia + ~3,3 mil páginas de histórico uma vez).
+- **Movimentação, dia cheio (25/11):** 322 títulos no arquivo × 287 na API → 284 iguais, **0 diferença de valor**; o
+  resíduo foi explicado inteiro (fatura de cartão paga = suas compras no dia do pagamento; movimento em conta de cartão;
+  transferências; contas liquidadas em outro dia).
+- **Sinal provado por categoria** (284/284). **Cartão no Em aberto provado** (compras abertas são contas `kind=normal`;
+  a fatura nunca aparece no arquivo).
+- **Contas a receber (venc. 10/12 × carga de 26/11 16:04):** 59 iguais, 21 divergentes → 17 em trânsito (alteradas depois
+  do upload, pelo `/logs?resource_id=`) + 4 só na planilha que `/bills?number=` não acha (provável exclusão).
+- **Webhook:** `bills.changed/deleted` assináveis pela credencial; nenhum cadastrado. `/logs?resource_id=` dá a hora da
+  edição; `/logs?kind=deletion` traz nome de pessoa e não traz o número → exclusão só se prova pelo espelho (404).
+- **Achado fora do escopo:** a credencial do Monde usada pelo Janus ("Tiago") tem OUTRO consumidor — ~180 páginas/h de
+  `/sales` com filtro `status=canceled` a ~1 página/s, que nenhum código do Janus faz. Sem credencial própria, o custo
+  no Histórico não se mede por consumidor.
+
+## 5. Carga inicial e conferência real (M7)
+
+**Durações medidas antes de ligar crons (B2 do revisor-db, 2 dias de produção):** `monde-incremental` p50 27 s / p95
+231 s; `monde-vendas-produto` p50 1 s / p95 9 s / máx 32 s; `monde-reconciliacao` p50 205 s / máx 232 s. O slot do
+contas (:10, ≤ 230 s) termina antes do incremental do :15. A conferência de contas (:05) colide com a reconciliação de
+06:05 UTC: espera 60 s e sai `pulado` (que para conferência não é sinal); a das 07:05 roda.
+
+**Carga inicial** — pela rota LOCAL da worktree contra produção (precedente da v6.6.0), com o laço
+`~/projects/relatorios-janus/sonda-v6-6-2/m7-carga.mjs`: só dispara `?mode=contas` em janela sem cron de produção
+(respeita :00/:07 mod 15, 06:05/06:20/06:35 e 16:20 UTC) e com o lock LIDO livre, para nunca roubar o tick do
+incremental ou do vendas-produto. O modo `contas` não abre alarme (só grava execução; a expectativa está inativa).
+- 1º tick (04/12 20:22 UTC): 230 s, 181 chamadas, 0×429, 0 erro; 84 páginas de lista (60 da varredura das abertas, 20 do
+  histórico, descoberta), 94 detalhes, 135 categorias; 4.118 contas no espelho; fila p0 3.024 / p1 1.000.
+- Tamanho: o histórico lista ~1.000 liquidadas por mês → ~80 mil contas; a ~2 ticks por 15 min, **~3 dias** até drenar.
+- **EM CURSO** — os números finais (contas, detalhes, páginas de lista/dia, 429, erros) entram aqui no fechamento.
+
+**Conferência real — PENDENTE.** O portão exige a fila de detalhe vazia nas duas prioridades e as listas do histórico
+concluídas: nenhuma base fica verde antes do histórico drenar (deliberado, ADR-0187 item 3). Ela será feita pela fase 1
+SÓ LEITURA (`monde_ct_conferir`) e classificação fora da rota — rodar o modo `contas-conferencia` local contra produção
+abriria o alarme pelo ambiente local (lição da v6.6.0: alarme de estado aberto local engole a notificação de produção).
+
+### Gates (04/12, depois das correções da 2ª revisão)
+`npm run build` ok (com `rm -rf .next` antes, porque o `next dev` da carga rodou na worktree) · `npx tsc --noEmit` limpo ·
+`npm run lint` limpo · `npm test`: **3.136 testes verdes**; o único arquivo vermelho é `oraculo-demonstrativo` (fixture
+perdida, §10). `rpc-contrato.test.ts` inteiro verde depois da 0314. Smoke: a carga real (ticks pela rota local contra
+produção, 0 erro, 0×429) é o smoke da rota `contas`; o webhook tem os testes de assinatura/dedup e entra no build.
+
+## 6. Parecer da revisão
+
+### `revisor-db` — 0312 (aprovada) e 0313 + patch 0314 (APROVADA, 0 CRÍTICO/ALTO, antes de aplicar)
+Corrigidos antes de aplicar a 0313: **M1** contador e limpeza de `contas_divergencia` só com portão verde; **M2**
+`conta_alteracao` mescla (maior início, maior fim, fonte do maior início); **M3** prova de lista só se a varredura
+completa anterior viu a conta com hash, fim = now(); **M4** `conta_fila.sinal_em` + `p_lido_antes_de` (aviso entre o GET e
+o upsert não se perde); **M5** conta com ≥ 5 falhas vai ao fim da prioridade e sai do portão em `fila_com_falha`; **M6**
+`fila_prioridade_1` no portão; **M7** `movimentos_multi_conta` informado; **B1** poda de divergência parada 90 d.
+Pendências levadas ao TS e fechadas: M8 (conferência sem nada a fazer conclui `ok`, só lock = `pulado`), B2 (durações
+medidas, §5), B3 (teste de allowlist do `raw`), B7 (corpo vivo conferido). **Registrado, não corrigido — B5:**
+`monde_ct_conferencia_gravar` não é idempotente — uma repetição após timeout do cliente soma 2 no contador de
+execuções sem prova da carga; efeito: uma divergência sem prova pode virar real uma execução antes.
+
+### `revisor` (M4 + M6, sobre `816f48cd`) — 0 CRÍTICO, 1 ALTO, 6 MÉDIO, 4 BAIXO → corrigidos em `c220c5a5`
+- **ALTO** — decisão de alarme perdida: a carga ficava `completa` e a execução seguinte não reavaliava. Corrigido: a
+  decisão não aplicada fica em `ct_alarme_pendente:<base>` e é reaplicada antes do próximo conferir; `resolverIncidente`
+  devolve boolean.
+- MÉDIOs corrigidos: erro de FORMATO no detalhe vira falha só da conta; descoberta com fatia adaptativa; movimento solto
+  com 404 relê o dia (≤ 2/tick); pedido de releitura de movimentos estreito (1º..último dia da amostra); `semProva` no
+  e-mail. BAIXOs: eco de erro de banco na carga (`ErroRpc`), número nulo, base validada no alarme.
+- **MANTIDOS (decisão registrada):** MÉDIO 1 — "não classificada vira real na 3ª execução" vale também quando a causa é
+  falha de API: é a regra do plano/ADR; o e-mail separa esses "sem prova" — **decisão de produto do Yan** (§9).
+  MÉDIO 6 — a fila do histórico segura as três bases durante a carga inicial: deliberado (§5).
+
+### `revisor` (correções de `c220c5a5`) — APROVADO COM RESSALVAS, 0 CRÍTICO/ALTO
+Os 7 itens fecham o achado de origem. Resíduos e tratamento:
+- **M1** decisão perdida se a ação de alarme E a gravação do pendente falham juntas → gravação do pendente com até 3
+  tentativas e recuo curto; resíduo (queda de banco mais longa que as tentativas) registrado no ADR-0187.
+- **M2** fatia da descoberta oscilava 1↔2 → só cresce se a projeção de páginas couber no teto.
+- **M3** releitura de dia por 404 com folga de 20 s (o dia custa até ~39 s) → mesma régua de orçamento dos passos que listam.
+- **M4** a conferência ainda ecoava `message` do banco → mesma forma de erro da carga (código + identificador).
+- **B2** disjuntor: 3 erros de FORMATO seguidos param a fila no tick. **B5** texto dos "sem prova" no e-mail.
+- **Registrados (BAIXO):** B1 pendente ilegível só sai à mão (o log diz; pendente `abrir` velho pode gerar um e-mail
+  "aberto" seguido de resolução); B3 dia com movimento 404 que a lista ainda traz é relido todo tick (≤ 2 dias); B4 pedido
+  de movimentos com ≥ 400 dias é recusado e o portão segue vermelho; B6 Fase A sem lock (abrir/resolver idempotentes).
+- **Fora do escopo (pré-existente, v6.6.0):** o alarme `vendas_api_divergencia` tem a mesma janela de decisão perdida e
+  não usa o retorno de `resolverIncidente`; reavalia todo dia (atraso ≤ 1 dia). O boolean novo permite o mesmo conserto
+  num patch.
+
+### `verificador-visual`
+N/A — a versão não toca tela (o rótulo novo em `/admin/ingestao` vem de `ROTULO_PROCESSO`/`ROTULO_ALARME`, coberto pelo
+teste de paridade do painel).
+
+## 7. Advisor
+
+| Agente | Consultas | Mudou o rumo |
+|---|---|---|
+| Orquestrador | validação do plano (03–04/12) | sim — varreduras retomáveis (as ~253 páginas das abertas não cabem em 230 s) e portão por base |
+| implementador M3 (banco) | 1 (momento 3) | sim — `ct_prova` do cartão, REVOKE dos auxiliares, header da 0314, desempate do `DISTINCT ON` |
+| implementador M5 (webhook) | 0 | — |
+| implementador M4 (carga) | 2 (momentos 1 e 3) | sim — hash só de campos normalizados, dia com erro não avança, reserva de 60 s para a fila |
+| implementador M6 (conferência) | 1 (momento 3) | sim — cache por conta e por número no teto de API |
+| implementadores das correções (2 rodadas) | 0 | — |
+| revisor, revisor-db, exploradores | 0 | — |
+
+Custo: pendência do Yan (`/usage` é comando humano e não separa por agente).
+
+## 8. Divergências briefing × repo (decididas no plano, registradas)
+
+1. **Unidade da Movimentação = título × data de movimentação** (o arquivo é por movimento e corta parcelas pela janela).
+2. **Hora da alteração** sem feed: webhook (`occurred_at`), intervalo de varredura e `/logs?resource_id=` só das divergentes.
+3. **Carimbo de Contas a receber** = hora do upload (card manual), não da exportação — folga maior no "em trânsito".
+4. **Numeração:** o briefing previa aditiva 0312 + destrutiva 0313; a 0312 virou o horário da conferência de Vendas,
+   então o espelho é a **0313** e o vigia a **0314**.
+5. **Releitura do detalhe das divergentes** antes de classificar (nova classe "atrasada", sem alarme) substituiu a
+   varredura de a-receber (~750 páginas por carga) que o plano previa.
+
+## 9. 🔴 Pendências do Yan
+
+1. **Credencial PRÓPRIA só-leitura do Monde para o Janus (com Webhooks)** — na Vercel e no `.env.local` ANTES do deploy;
+   a atual tem outro consumidor (§4). O webhook pertence à credencial que o cadastra.
+2. **Merge** do PR (nunca pelo agente). Deploy automático.
+3. **OK para ligar** os crons (`SELECT public.monde_ct_cron_definir(true);`) e, depois do 1º tick ok, as expectativas
+   (`ingestao_expectativa_definir('monde-contas', true)`; a da conferência depois da 1ª conferência `ok`). Se o laço local
+   da carga inicial ainda estiver rodando, ele sai antes (`touch ~/projects/relatorios-janus/sonda-v6-6-2/m7-PARAR`).
+4. **Cadastrar o webhook** depois do deploy, com `MONDE_WEBHOOK_SECRET` na Vercel + redeploy:
+   `node scripts/monde/cadastrar-webhook.mjs --url https://<domínio>/api/monde/webhook` (só confere) e, com tudo ok,
+   `--confirmar`.
+5. **Decidir** a regra "não classificada vira real na 3ª execução sem prova" (inclusive por falha de API) — hoje vale e o
+   e-mail separa os "sem prova".
+6. **Identificar o outro consumidor** da credencial atual (§4).
+7. **Conferência de Vendas:** ligar o alerta só depois da 1ª conferência `ok` às 13:20 de 05/12 (`ligar-conferencia.mjs`).
+8. Ciência das linhas no Histórico do Monde (cadência A + histórico uma vez); 28 alertas do Dependabot abertos no repo.
+
+## 10. Fora desta versão (registrado)
+
+- Conferência de Centro de custo e Operação (o espelho já guarda rateio e operação) — patch seguinte, sem reler histórico.
+- Trocar a fonte de qualquer tela — depois de ~4 semanas de paridade.
+- Pendente de alarme na conferência de Vendas (§6, fora do escopo).
+- Fixtures do oráculo: a worktree nasce sem elas (git-ignored). Repostas pelo manifest
+  (`JANUS_ANEXOS_DIRS=~/projects/arquivo-worktrees-janus/fixtures-ingestao node scripts/ingestao/fixtures.mjs`, sha256
+  conferido: 16 ok). Segue vermelho só `oraculo-demonstrativo` — o `demonstrativo-cru.xlsx` se perdeu na remoção da worktree
+  da v6.0.0 (registrado na skill `pos-merge`); pré-existente. O teste falha por ENOENT em vez de se pular nomeando a
+  fixture, contra o que diz o README do arquivo — achado para um patch de teste.
+- Escrita/conciliação pela API do Monde (trilha própria).
+
+## 11. Arquivos
+
+Banco: `supabase/migrations/0312_monde_vendas_conferencia_horario.sql`, `0313_monde_contas.sql`,
+`0314_ingestao_processos_contas.sql`; `supabase/baseline/schema-v6.json`; `src/types/database.ts`.
+Código: `src/lib/monde/client.ts`, `src/lib/monde/contas/{schemas,transform,carga,conferencia,api-conferencia}.ts`,
+`src/app/api/monde/ingest/route.ts`, `src/app/api/monde/webhook/route.ts`, `src/proxy.ts`, `src/lib/email/template.ts`,
+`src/lib/ingestao/{alarme,vigia,processos}.ts`, `src/components/admin/ingestao/tipos.ts`, `scripts/monde/cadastrar-webhook.mjs`.
+Testes: `client.test.ts`, `contas/{transform,carga,conferencia,api-conferencia}.test.ts`, fixture
+`contas/__fixtures__/conta-detalhe-sintetica.json` (sintética, sem nome), `webhook/route.test.ts`, `alarme.test.ts`,
+`bases-paridade.test.ts`, `rpc-contrato.test.ts`, `cdi/serie-sgs.test.ts`.
+Docs: ADR-0187, briefing, este out-briefing, `CHANGELOG.md`, `src/data/changelog-diretoria.ts`, `docs/WORKING-CONTEXT.md`.

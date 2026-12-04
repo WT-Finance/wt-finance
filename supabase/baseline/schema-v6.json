@@ -21,6 +21,20 @@
       "schedule": "*/15 * * * *",
       "username": "postgres"
     },
+    "monde-contas": {
+      "active": false,
+      "database": "postgres",
+      "hash_comando": "5b86c9371615d2df15ce129282a103613610c13ce8f88d55fce95c4b72ecfef3",
+      "schedule": "10,25,40,55 * * * *",
+      "username": "postgres"
+    },
+    "monde-contas-conferencia": {
+      "active": false,
+      "database": "postgres",
+      "hash_comando": "5988fd8768d34b4ada05efb7b28f5e11d5be0ea3fd86de4cfa10a4ba4714903b",
+      "schedule": "5 * * * *",
+      "username": "postgres"
+    },
     "monde-ingest-incremental": {
       "active": true,
       "database": "postgres",
@@ -53,7 +67,7 @@
       "active": true,
       "database": "postgres",
       "hash_comando": "a56d4b0d7d9277cf4c542e4da957601566bc66507eeb862af02baf08546b7027",
-      "schedule": "30 16 * * *",
+      "schedule": "20 16 * * *",
       "username": "postgres"
     },
     "monde-vendas-produto": {
@@ -613,6 +627,54 @@
       "retorno": "text",
       "security_definer": false,
       "volatilidade": "IMMUTABLE"
+    },
+    "monde.ct_prova(text, boolean)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "628bca6a1e3a8f7c4feacc287c05cd24c717c217b751e8d58ac335aab4bd4616",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "record",
+      "security_definer": false,
+      "volatilidade": "STABLE"
+    },
+    "monde.ct_validar_filhos(jsonb, text, text[], text[], text[])": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "e360abbc2cd0faaa32a1cafc4dccf81bbd705d04bfa6a5d4af30c36ba5df6981",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "void",
+      "security_definer": false,
+      "volatilidade": "STABLE"
+    },
+    "monde.ct_validar_itens(jsonb, text, text[], text[], text[])": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "994bb934c5836d4b08ea0d86cacb46346640d3038b969cbca4f55c08e911817f",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "void",
+      "security_definer": false,
+      "volatilidade": "STABLE"
     },
     "patrimonio.como_estado_conservacao(text)": {
       "acl": {
@@ -5016,7 +5078,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "fced2027f2cd25ad93eece8e6eef6522ab1b808444a08a41f72107467f43f6fa",
+      "hash_corpo": "b95aadbf193902b52d6e54db45909bda0719efafe9e317c88e955e68203b4a41",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -5215,7 +5277,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "517e0ab29124782cf250878d28c04e8b6eccabe358674ed9fb970fb4d57d38cd",
+      "hash_corpo": "237284bafd422799c440afe7a8f479750bbb2c61ebc69f5c2179e31f6b2ee5e3",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -5922,6 +5984,386 @@
       "retorno": "jsonb",
       "security_definer": true,
       "volatilidade": "STABLE"
+    },
+    "public.monde_ct_alteracoes_registrar(jsonb)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "423ca28a1a81bbecd0f663969662a3c7408aeb5e43edd78f50f762ed89613720",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "integer",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_categorias_upsert(jsonb)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "384cd4019e7d73c17a50f71191b791bf904a0ebe304b8dfe0fd43bdbb8bfdf68",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_conferencia_gravar(text, uuid, jsonb)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "ca0de6f018c1d6ceaa2787bb3ffd71c6d278dba18440b5fd806c31047db4f1fc",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_conferir(text, integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "348982983219d0ec1bad06aa002923b49f4f8bb64bef64c2f36fc3b8a1599fb8",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
+    "public.monde_ct_contas_detalhe_upsert(jsonb, uuid[], timestamp with time zone)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "d5c1c2e0e7d6e970d88e345da297ea3c83c67fafd89d23d9f95f0afeabb90523",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_contas_lista_upsert(jsonb, bigint, text, smallint)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "93f2cd9fef8c4317e3c50cdfc2f85399b8461166a2bf4c61d7526ae489ec37a7",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_controle_gravar(jsonb)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "c7df73a1ed12ef35761b96b4519544d70aca15976a86639ccd2ab8751c31b736",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "integer",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_cron_definir(boolean)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "df38114b4e91e666efd31cff149f26e97916b0abd724f5305e20328514f9e9c5",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_fila_enfileirar(uuid[], text, smallint)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "c5917d3e58727c4cab6b7ac76163c50f7efb9ae16aadb24dc9f3319b3321bf95",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "integer",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_fila_falha(uuid, text)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "3bf14bcdd63cc398cefbd65a7c4a6bfef04ca9818ebbba2fe05e231d57cde74e",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "integer",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_fila_proximos(integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "41867a23926f6c6a2db0627717ae2d1b8d9ddd5b4ef6d95ceaeb0251648cecb7",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
+    "public.monde_ct_movimentacoes_upsert(jsonb, date[])": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "5ec0dab195b5b292a1e447973d45a7ce0a1692eac805a6ac6f1ac7c4578bd8c8",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_movimento_dias(date, date)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "c3d293d8841329493a43d3f315ac8fc04ae491ddee83ea1ae62347e51f98159c",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
+    "public.monde_ct_movimentos_sem_detalhe(integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "5fd23a884509959916e066b156311e80b4729ce1d5cec3b0b427e17c76c602e0",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
+    "public.monde_ct_podar()": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "e94edeacff93dd5d38ab77ba754eb8c9e3ce8ead3f785033a9118d50743297f9",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_status()": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "da567f42bcf0387594a30cee3c13721eac086f7d8d99ecd33e39321d65d532a8",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
+    "public.monde_ct_varredura_abrir(text, jsonb)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "788d404e3e48689333eaf71996272f90e5a0ac9a7c07062ea49c42fc786a1e9c",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_varredura_avancar(bigint, text, integer, integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "f1c4c03803cb1f71206cf327c49633cd4eeea87b5fcf13d5e31c760134a403ab",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "void",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_varredura_concluir(bigint)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "b80904ca61d1628739fe8665f0f080380c40c88dba8f2dd82637c966d0a74a7d",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_ct_webhook_registrar(text, text, timestamp with time zone, uuid[])": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "7397c94f07b62f32144b64d3066f61642cb340ed295e22f8fab19870389cddc5",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
     },
     "public.monde_ingest_claim(integer, text)": {
       "acl": {
@@ -14037,7 +14479,7 @@
       },
       "constraints": {
         "execucao_pkey": "PRIMARY KEY (id)",
-        "ingestao_execucao_processo_valido": "CHECK (processo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text]))",
+        "ingestao_execucao_processo_valido": "CHECK (processo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text, 'monde-contas'::text, 'monde-contas-conferencia'::text]))",
         "ingestao_execucao_status_valido": "CHECK (status = ANY (ARRAY['em_curso'::text, 'ok'::text, 'pulado'::text, 'erro'::text]))"
       },
       "dono": "postgres",
@@ -14134,7 +14576,7 @@
         "expectativa_alterado_por_fkey": "FOREIGN KEY (alterado_por) REFERENCES auth.users(id)",
         "expectativa_pkey": "PRIMARY KEY (id)",
         "ingestao_expectativa_alvo_unico": "UNIQUE (alvo)",
-        "ingestao_expectativa_alvo_valido": "CHECK (\nCASE tipo\n    WHEN 'processo'::text THEN alvo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text])\n    WHEN 'base'::text THEN alvo = ANY (ARRAY['demonstrativo-competencia'::text, 'vendas-produto'::text, 'lancamentos-movimentacao'::text, 'lancamentos-aberto'::text, 'lancamentos-operacao'::text])\n    ELSE false\nEND)",
+        "ingestao_expectativa_alvo_valido": "CHECK (\nCASE tipo\n    WHEN 'processo'::text THEN alvo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text, 'monde-contas'::text, 'monde-contas-conferencia'::text])\n    WHEN 'base'::text THEN alvo = ANY (ARRAY['demonstrativo-competencia'::text, 'vendas-produto'::text, 'lancamentos-movimentacao'::text, 'lancamentos-aberto'::text, 'lancamentos-operacao'::text])\n    ELSE false\nEND)",
         "ingestao_expectativa_tipo_valido": "CHECK (tipo = ANY (ARRAY['processo'::text, 'base'::text]))",
         "ingestao_expectativa_tolerancia_se_ativo": "CHECK (NOT ativo OR tolerancia IS NOT NULL)"
       },
@@ -14302,6 +14744,1189 @@
       "tipo": "tabela",
       "triggers": {}
     },
+    "monde.categoria": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "atualizado_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "descricao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "natureza": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "repasse": {
+          "default": "false",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "boolean"
+        }
+      },
+      "constraints": {
+        "categoria_natureza_check": "CHECK (natureza = ANY (ARRAY['revenue'::text, 'expense'::text]))",
+        "categoria_pkey": "PRIMARY KEY (id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "categoria_pkey": "CREATE UNIQUE INDEX categoria_pkey ON monde.categoria USING btree (id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.conta": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "atualizado_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "cancelada": {
+          "default": "false",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "boolean"
+        },
+        "conferida_monde": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "boolean"
+        },
+        "conferido": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "conta_bancaria_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "criada_monde_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "timestamp with time zone"
+        },
+        "descricao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "detalhe_lido_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "timestamp with time zone"
+        },
+        "emissao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "date"
+        },
+        "empresa_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "excluida_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "timestamp with time zone"
+        },
+        "fatura_fechada": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "boolean"
+        },
+        "forma_pagamento_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "gerada_sistema": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "boolean"
+        },
+        "hash_lista": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "liquidacao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "date"
+        },
+        "lista_vista_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "timestamp with time zone"
+        },
+        "moeda": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "natureza": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "numero": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "operacao_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "pessoa_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "raw": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "jsonb"
+        },
+        "regra_fatura_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "tipo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "valor": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "numeric(16,2)"
+        },
+        "valor_final": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "numeric(16,2)"
+        },
+        "varredura_vista_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "bigint"
+        },
+        "vencimento": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "date"
+        },
+        "venda_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        }
+      },
+      "constraints": {
+        "conta_natureza_check": "CHECK (natureza = ANY (ARRAY['credit'::text, 'debit'::text]))",
+        "conta_pkey": "PRIMARY KEY (id)",
+        "conta_raw_objeto_check": "CHECK (raw IS NULL OR jsonb_typeof(raw) = 'object'::text)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "conta_pkey": "CREATE UNIQUE INDEX conta_pkey ON monde.conta USING btree (id)",
+        "idx_monde_conta_abertas": "CREATE INDEX idx_monde_conta_abertas ON monde.conta USING btree (numero) WHERE ((liquidacao IS NULL) AND (NOT cancelada) AND (excluida_em IS NULL))",
+        "idx_monde_conta_liquidacao": "CREATE INDEX idx_monde_conta_liquidacao ON monde.conta USING btree (liquidacao) WHERE (liquidacao IS NOT NULL)",
+        "idx_monde_conta_numero": "CREATE INDEX idx_monde_conta_numero ON monde.conta USING btree (numero)",
+        "idx_monde_conta_sem_detalhe": "CREATE INDEX idx_monde_conta_sem_detalhe ON monde.conta USING btree (id) WHERE ((detalhe_lido_em IS NULL) AND (excluida_em IS NULL))",
+        "idx_monde_conta_varredura_vista": "CREATE INDEX idx_monde_conta_varredura_vista ON monde.conta USING btree (varredura_vista_id) WHERE (varredura_vista_id IS NOT NULL)",
+        "idx_monde_conta_vencimento_credit": "CREATE INDEX idx_monde_conta_vencimento_credit ON monde.conta USING btree (vencimento) WHERE (natureza = 'credit'::text)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.conta_alteracao": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "atualizado_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "conta_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "fim": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "fonte": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "inicio": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        }
+      },
+      "constraints": {
+        "conta_alteracao_fonte_check": "CHECK (fonte = ANY (ARRAY['webhook'::text, 'logs'::text, 'lista'::text]))",
+        "conta_alteracao_intervalo_check": "CHECK (inicio <= fim)",
+        "conta_alteracao_pkey": "PRIMARY KEY (conta_id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "conta_alteracao_pkey": "CREATE UNIQUE INDEX conta_alteracao_pkey ON monde.conta_alteracao USING btree (conta_id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.conta_cartao_item": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "conta_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "data": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "date"
+        },
+        "fatura_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "movimento_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "posicao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "valor": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "numeric(16,2)"
+        }
+      },
+      "constraints": {
+        "conta_cartao_item_pkey": "PRIMARY KEY (fatura_id, posicao)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "conta_cartao_item_pkey": "CREATE UNIQUE INDEX conta_cartao_item_pkey ON monde.conta_cartao_item USING btree (fatura_id, posicao)",
+        "idx_monde_conta_cartao_item_conta": "CREATE INDEX idx_monde_conta_cartao_item_conta ON monde.conta_cartao_item USING btree (conta_id) WHERE (conta_id IS NOT NULL)",
+        "idx_monde_conta_cartao_item_movimento": "CREATE INDEX idx_monde_conta_cartao_item_movimento ON monde.conta_cartao_item USING btree (movimento_id) WHERE (movimento_id IS NOT NULL)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.conta_categoria": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "categoria_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "conta_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "posicao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "valor": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "numeric(16,2)"
+        }
+      },
+      "constraints": {
+        "conta_categoria_pkey": "PRIMARY KEY (conta_id, posicao)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "conta_categoria_pkey": "CREATE UNIQUE INDEX conta_categoria_pkey ON monde.conta_categoria USING btree (conta_id, posicao)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.conta_fila": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "conta_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "enfileirada_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "motivo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "prioridade": {
+          "default": "0",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "smallint"
+        },
+        "sinal_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "tentativas": {
+          "default": "0",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "ultimo_erro": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        }
+      },
+      "constraints": {
+        "conta_fila_motivo_check": "CHECK (motivo = ANY (ARRAY['descoberta'::text, 'lista'::text, 'sumida'::text, 'webhook'::text, 'historico'::text, 'conferencia'::text, 'movimento'::text, 'manual'::text]))",
+        "conta_fila_pkey": "PRIMARY KEY (conta_id)",
+        "conta_fila_prioridade_check": "CHECK (prioridade = ANY (ARRAY[0, 1]))"
+      },
+      "dono": "postgres",
+      "indices": {
+        "conta_fila_pkey": "CREATE UNIQUE INDEX conta_fila_pkey ON monde.conta_fila USING btree (conta_id)",
+        "idx_monde_conta_fila_ordem": "CREATE INDEX idx_monde_conta_fila_ordem ON monde.conta_fila USING btree (prioridade, enfileirada_em, conta_id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.conta_item": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "conta_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "item_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "lado": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "posicao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "tipo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "valor": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "numeric(16,2)"
+        },
+        "venda_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "venda_produto_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        }
+      },
+      "constraints": {
+        "conta_item_pkey": "PRIMARY KEY (conta_id, posicao)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "conta_item_pkey": "CREATE UNIQUE INDEX conta_item_pkey ON monde.conta_item USING btree (conta_id, posicao)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.conta_movimento": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "conta_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "movimento_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        }
+      },
+      "constraints": {
+        "conta_movimento_pkey": "PRIMARY KEY (conta_id, movimento_id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "conta_movimento_pkey": "CREATE UNIQUE INDEX conta_movimento_pkey ON monde.conta_movimento USING btree (conta_id, movimento_id)",
+        "idx_monde_conta_movimento_movimento": "CREATE INDEX idx_monde_conta_movimento_movimento ON monde.conta_movimento USING btree (movimento_id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.conta_rateio": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "alvo_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "conta_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "percentual": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "numeric(12,6)"
+        },
+        "posicao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "tipo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "valor": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "numeric(16,2)"
+        }
+      },
+      "constraints": {
+        "conta_rateio_pkey": "PRIMARY KEY (conta_id, tipo, posicao)",
+        "conta_rateio_tipo_check": "CHECK (tipo = ANY (ARRAY['empresa'::text, 'centro_custo'::text]))"
+      },
+      "dono": "postgres",
+      "indices": {
+        "conta_rateio_pkey": "CREATE UNIQUE INDEX conta_rateio_pkey ON monde.conta_rateio USING btree (conta_id, tipo, posicao)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.conta_varredura": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "concluida_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "timestamp with time zone"
+        },
+        "contas": {
+          "default": "0",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "cursor": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "filtro": {
+          "default": "'{}'::jsonb",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "jsonb"
+        },
+        "id": {
+          "default": "nextval('monde.conta_varredura_id_seq'::regclass)",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "bigint"
+        },
+        "iniciada_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "paginas": {
+          "default": "0",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "tipo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        }
+      },
+      "constraints": {
+        "conta_varredura_filtro_objeto_check": "CHECK (jsonb_typeof(filtro) = 'object'::text)",
+        "conta_varredura_pkey": "PRIMARY KEY (id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "conta_varredura_pkey": "CREATE UNIQUE INDEX conta_varredura_pkey ON monde.conta_varredura USING btree (id)",
+        "idx_monde_conta_varredura_completas": "CREATE INDEX idx_monde_conta_varredura_completas ON monde.conta_varredura USING btree (tipo, iniciada_em DESC) WHERE (concluida_em IS NOT NULL)",
+        "uq_monde_conta_varredura_aberta": "CREATE UNIQUE INDEX uq_monde_conta_varredura_aberta ON monde.conta_varredura USING btree (tipo) WHERE (concluida_em IS NULL)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.conta_webhook_entrega": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "contas": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "entrega_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "evento": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "ocorrida_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "recebida_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        }
+      },
+      "constraints": {
+        "conta_webhook_entrega_pkey": "PRIMARY KEY (entrega_id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "conta_webhook_entrega_pkey": "CREATE UNIQUE INDEX conta_webhook_entrega_pkey ON monde.conta_webhook_entrega USING btree (entrega_id)",
+        "idx_monde_conta_webhook_entrega_recebida": "CREATE INDEX idx_monde_conta_webhook_entrega_recebida ON monde.conta_webhook_entrega USING btree (recebida_em)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.contas_conferencia": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "amostra": {
+          "default": "'[]'::jsonb",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "jsonb"
+        },
+        "atrasadas": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "base": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "carga_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "em_transito": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "executada_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "id": {
+          "default": "nextval('monde.contas_conferencia_id_seq'::regclass)",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "bigint"
+        },
+        "iguais": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "janela_fim": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "date"
+        },
+        "janela_inicio": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "date"
+        },
+        "motivo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "nao_classificadas": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "reais": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "situacao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "t_upload": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "titulos_api": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "titulos_upload": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        }
+      },
+      "constraints": {
+        "contas_conferencia_base_check": "CHECK (base = ANY (ARRAY['lancamentos-aberto'::text, 'lancamentos-movimentacao'::text, 'contas-receber'::text]))",
+        "contas_conferencia_pkey": "PRIMARY KEY (id)",
+        "contas_conferencia_situacao_check": "CHECK (situacao = ANY (ARRAY['completa'::text, 'parcial'::text]))"
+      },
+      "dono": "postgres",
+      "indices": {
+        "contas_conferencia_pkey": "CREATE UNIQUE INDEX contas_conferencia_pkey ON monde.contas_conferencia USING btree (id)",
+        "idx_monde_contas_conferencia_base_carga": "CREATE INDEX idx_monde_contas_conferencia_base_carga ON monde.contas_conferencia USING btree (base, carga_id)",
+        "idx_monde_contas_conferencia_base_exec": "CREATE INDEX idx_monde_contas_conferencia_base_exec ON monde.contas_conferencia USING btree (base, executada_em DESC)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.contas_divergencia": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "atualizado_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "base": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "carga_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "chave": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "classe": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "data": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "date"
+        },
+        "execucoes_sem_prova": {
+          "default": "0",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "numero": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "primeira_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        }
+      },
+      "constraints": {
+        "contas_divergencia_base_check": "CHECK (base = ANY (ARRAY['lancamentos-aberto'::text, 'lancamentos-movimentacao'::text, 'contas-receber'::text]))",
+        "contas_divergencia_classe_check": "CHECK (classe = ANY (ARRAY['nao_classificada'::text, 'atrasada'::text, 'em_transito'::text, 'real'::text]))",
+        "contas_divergencia_pkey": "PRIMARY KEY (base, carga_id, chave)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "contas_divergencia_pkey": "CREATE UNIQUE INDEX contas_divergencia_pkey ON monde.contas_divergencia USING btree (base, carga_id, chave)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
     "monde.ingest_control": {
       "acl": {},
       "colunas": {
@@ -14333,6 +15958,184 @@
       "dono": "postgres",
       "indices": {
         "ingest_control_pkey": "CREATE UNIQUE INDEX ingest_control_pkey ON monde.ingest_control USING btree (chave)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.movimentacao": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "atualizado_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "conta_bancaria_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "conta_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "contrapartida_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "data": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "date"
+        },
+        "descricao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "detalhe_lido_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "timestamp with time zone"
+        },
+        "excluida_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "timestamp with time zone"
+        },
+        "fatura_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "lista_vista_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "timestamp with time zone"
+        },
+        "natureza": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "valor": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "numeric(16,2)"
+        }
+      },
+      "constraints": {
+        "movimentacao_pkey": "PRIMARY KEY (id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "idx_monde_movimentacao_conta": "CREATE INDEX idx_monde_movimentacao_conta ON monde.movimentacao USING btree (conta_id) WHERE (conta_id IS NOT NULL)",
+        "idx_monde_movimentacao_data": "CREATE INDEX idx_monde_movimentacao_data ON monde.movimentacao USING btree (data)",
+        "idx_monde_movimentacao_fatura": "CREATE INDEX idx_monde_movimentacao_fatura ON monde.movimentacao USING btree (fatura_id) WHERE (fatura_id IS NOT NULL)",
+        "movimentacao_pkey": "CREATE UNIQUE INDEX movimentacao_pkey ON monde.movimentacao USING btree (id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.movimentacao_dia": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "data": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "date"
+        },
+        "lida_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "movimentos": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "paginas": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "integer"
+        }
+      },
+      "constraints": {
+        "movimentacao_dia_pkey": "PRIMARY KEY (data)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "movimentacao_dia_pkey": "CREATE UNIQUE INDEX movimentacao_dia_pkey ON monde.movimentacao_dia USING btree (data)"
       },
       "policies": {},
       "rls_forcado": false,
@@ -18146,7 +19949,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0311",
+  "ultima_migration": "0314",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {

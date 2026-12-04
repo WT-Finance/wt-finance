@@ -13,6 +13,9 @@
 export const PROCESSOS_AGENDADOS = [
   'monde-incremental', 'monde-reconciliacao', 'cdi-mensal', 'ingestao-vigia',
   'monde-vendas-produto', 'monde-vendas-conferencia',
+  // v6.6.2 — espelho de contas (ADR-0187): CHECKs alargados pela destrutiva 0314 (supabase/patches/ até o Yan aplicar
+  // em TTY; o `bases-paridade.test.ts` só fica verde depois dela em supabase/migrations/).
+  'monde-contas', 'monde-contas-conferencia',
 ] as const
 
 export type ProcessoAgendado = (typeof PROCESSOS_AGENDADOS)[number]

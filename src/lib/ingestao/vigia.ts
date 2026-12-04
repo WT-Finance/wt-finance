@@ -10,8 +10,8 @@ import 'server-only'
 // TOTAL, e o incremental do Monde roda 96×/dia; a reconciliação sumiria do recorte em ~25h
 // contra uma tolerância de 30h, e o vigia alarmaria um processo saudável (contrato da
 // delegação). `ingestao_vigia_estado()` é dedicada: uma entrada por expectativa, já com
-// `ultimo_sinal_em` (para processo: última execução `ok`/`pulado`; para base: última carga
-// `aplicada`) e o `agora` do BANCO — nunca o relógio do processo Node, que pode divergir.
+// `ultimo_sinal_em` (para processo: última execução `ok`/`pulado` — só `ok` para as CONFERÊNCIAS desde a 0314,
+// v6.6.2; para base: última carga `aplicada`) e o `agora` do BANCO — nunca o relógio do processo Node, que pode divergir.
 //
 // A decisão "abre / resolve / nada" é FUNÇÃO PURA (`decidirAcaoExpectativa`) — sem rede, sem
 // banco, exaustivamente testável. `rodarVigia` é a orquestração (I/O) que a usa.
@@ -40,7 +40,8 @@ export interface VigiaExpectativa {
   readonly ativo: boolean
   /** Tolerância em SEGUNDOS (o contrato da delegação declara explicitamente esta unidade). */
   readonly tolerancia_segundos: number
-  /** Para processo: última execução `ok`/`pulado`. Para base: última carga `aplicada`.
+  /** Para processo: última execução `ok`/`pulado` (só `ok` para `monde-vendas-conferencia` e
+   *  `monde-contas-conferencia`, desde a 0314). Para base: última carga `aplicada`.
    *  `null` = nunca houve. */
   readonly ultimo_sinal_em: string | null
 }
@@ -133,7 +134,9 @@ export type AcaoVigia =
 /**
  * `exp` — a expectativa (com `ultimo_sinal_em` já mesclado pela RPC: para processo, é
  * `ok`/`pulado` — um lock ocupado é cron SAUDÁVEL, "pulado conta como sinal saudável" é
- * resolvido NA LEITURA, esta função só compara o instante). `agoraMs` — `Date.parse(estado.agora)`,
+ * resolvido NA LEITURA, esta função só compara o instante; desde a 0314 (v6.6.2) as duas CONFERÊNCIAS são a
+ * exceção: conferência pulada não conferiu nada, e só `ok` é sinal — a 1ª de Vendas saiu `pulado` todo dia às
+ * 13:30 BRT, colidindo com o incremental, e um alarme ligado nela nunca dispararia). `agoraMs` — `Date.parse(estado.agora)`,
  * o relógio do BANCO. `incidenteAberto` — `true` se já existe um incidente ABERTO desta
  * (tipo, chave) em `estado.alarmes_abertos` (o chamador monta esse lookup uma vez por rodada).
  *
