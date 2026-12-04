@@ -9,7 +9,30 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-03 (pós-merge da v6.6.1 — PR #320 mergeado às 15:27; #319, pós-merge da v6.6.0, às 15:27).
+Última atualização: 2026-12-04 (v6.6.2 em voo — 0312, 0313 e 0314 aplicadas; carga inicial do espelho de contas rodando).
+
+---
+
+## Em voo — v6.6.2 "Fonte API, etapa 2: espelho de contas do Monde" (branch `feat/v6-6-2-fonte-api-contas`)
+
+Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
+`docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312** (aditiva: conferência
+de Vendas 16:30 → **16:20 UTC**), **0313** (aditiva: espelho, 20 RPCs `monde_ct_*`, 2 crons INATIVOS) e **0314**
+(destrutiva: vigia com 8 processos; `pulado` não é sinal para as conferências) — **as três APLICADAS** (a 0314 pelo Yan em
+TTY, 04/12). Banco na **0314**, livre **0315**. ADR livre **0188**.
+
+- Espelho PARALELO de contas (`monde.conta` e filhos, `movimentacao`, `categoria`) conferido contra Em aberto,
+  Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` construído e DORMENTE até o cadastro.
+- **Carga inicial em curso desde 04/12 20:22 UTC**, pela rota LOCAL da worktree (`next dev` +
+  `~/projects/relatorios-janus/sonda-v6-6-2/m7-carga.mjs`; parar com `touch .../m7-PARAR`): só dispara em janela sem cron
+  de produção e com o lock livre. Histórico desde 01/2024 ≈ 80 mil contas ≈ **3 dias** para drenar a fila. A conferência
+  real (meta 0 reais) só roda depois: o portão exige a fila vazia e as listas do histórico concluídas.
+- ⚠️ Se os crons `monde-contas*` forem ligados em produção com o laço local ainda rodando, o laço precisa sair (ou
+  respeitar o minuto 10 mod 15) — senão rouba o tick do cron.
+- 🔴 **Yan:** credencial PRÓPRIA só-leitura (com Webhooks) para o Janus antes do deploy — a atual tem outro consumidor
+  (~180 pág/h de `/sales`); cadastrar o webhook depois do deploy (`node scripts/monde/cadastrar-webhook.mjs --url …`,
+  primeiro sem `--confirmar`); OK para ligar crons/expectativas; decidir a regra "não classificada vira real na 3ª
+  execução" (o e-mail separa os "sem prova").
 
 ---
 
@@ -46,8 +69,10 @@ APLICADA** (03/12, aditiva) · **0311** (destrutiva, só CHECKs do vigia) **APLI
   (o `carga.paginas` = 21 do resultado inclui a página da descoberta), zero erro, zero
   pendência, lock liberado; execução registrada no vigia (a 0311 em ação).
 - Expectativas do vigia (criadas inativas pela 0311): `monde-vendas-produto` **LIGADA** em 03/12 14:55 (60 min, após
-  o 1º tick). Falta `monde-vendas-conferencia` — ligar depois da 1ª conferência (04/12 13:30 BRT):
-  `SELECT public.ingestao_expectativa_definir('monde-vendas-conferencia', true);`.
+  o 1º tick). Falta `monde-vendas-conferencia`: a 1ª conferência (04/12 13:30 BRT) saiu `pulado` por colidir com o
+  incremental; a 0312 (v6.6.2) a moveu para **13:20 BRT**. Ligar só depois da 1ª `ok` (05/12), com
+  `node ~/projects/relatorios-janus/sonda-v6-6-2/ligar-conferencia.mjs /home/yan-wt/projects/wt-finance [--ligar]`
+  (só liga com o veredito "PODE LIGAR").
 - 🟡 **Medir as exportações reais no Histórico do Monde** (1 por página do relatório): a estimativa de 80–90/dia
   supunha cada dia alterado lido UMA vez por dia; com 4 ticks/h, um dia editado o dia inteiro (hoje, por exemplo) é
   relido a cada tick — o 1º tick sozinho fez 20 (o 2º, 3; o 3º, 0). Conferir em 04/12. O `carga.paginas` SOMA as

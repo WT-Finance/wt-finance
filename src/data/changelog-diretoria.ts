@@ -35,6 +35,27 @@ export interface ChangelogEntrada {
 
 export const CHANGELOG_DIRETORIA: ChangelogEntrada[] = [
   {
+    versao: '6.6.2',
+    data: '2026-12-04T17:28', // hora real de autoria; reconciliar ao horário do merge no /pos-merge
+    itens: [
+      {
+        tipo: 'novidade',
+        texto:
+          'O Janus passou a guardar também as contas a pagar e a receber direto do sistema Monde, em paralelo às ' +
+          'planilhas de Lançamentos em aberto, Lançamentos por movimentação e Contas a receber, e a conferir as ' +
+          'duas fontes a cada planilha nova. Diferença que não se explica por uma conta alterada depois da ' +
+          'planilha gera um aviso. Nenhuma tela muda de fonte agora: é a segunda etapa para deixar de depender ' +
+          'das planilhas, depois de algumas semanas de conferência sem divergência.',
+      },
+      {
+        tipo: 'melhoria',
+        texto:
+          'A conferência diária de Vendas mudou de horário (13:20) e passou a esperar a vez quando outra leitura do ' +
+          'Monde está em andamento, em vez de pular o dia.',
+      },
+    ],
+  },
+  {
     versao: '6.6.1',
     data: '2026-12-03T15:27', // horário real do merge (PR #320), reconciliado no /pos-merge
     itens: [

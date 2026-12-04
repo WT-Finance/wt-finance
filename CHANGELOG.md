@@ -6,6 +6,47 @@ A partir de v4.4.0 este projeto adota [Versionamento Semântico](https://semver.
 
 ---
 
+## [6.6.2] — 2026-12-04
+
+PATCH (série "Fonte API") · **Fonte API — etapa 2: espelho de contas do Monde**, em paralelo às bases de upload
+Lançamentos em aberto, Lançamentos por movimentação e Contas a receber. Briefing
+`docs/briefings/briefing-v6-6-2-fonte-api-contas.md`; out-briefing
+`docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md`. Migrations **0312** (aditiva, horário da
+conferência de Vendas), **0313** (aditiva, espelho) e **0314** (destrutiva, só o vigia — APLICADA pelo Yan em TTY em
+04/12). ADR-0187. Nenhuma tela troca de fonte.
+
+### Adicionado
+
+- **Espelho de contas** no schema `monde` (`conta` e filhos — categorias, rateio por centro e por empresa, itens,
+  itens de fatura de cartão, movimentos —, `movimentacao`, `categoria`, fila com prioridade e último sinal,
+  alterações, varreduras, conferência e divergências), sem FK para o upload, `raw` por allowlist (o banco recusa
+  documento, observações, boleto, cheque, cartão e anexos). 20 RPCs `monde_ct_*` (service_role), 2 pg_cron
+  **inativos** (`monde-contas` 10/25/40/55, `monde-contas-conferencia` :05).
+- **Carga** (modo `contas` na rota do espelho, mesmo lock, ≤ 230 s): categorias 1×/dia; descoberta das liquidadas e
+  emitidas do dia (fatia adaptativa); movimentos do dia 1×/h; varredura retomável das abertas 1×/dia e após carga do
+  Em aberto; releitura de dias pedida pela conferência; histórico desde 01/2024 em fatias; fila de detalhe
+  (prioridade 0 = vivo, 1 = histórico; 404 = excluída; erro de formato = falha só daquela conta).
+- **Conferência por carga aplicada** (modo `contas-conferencia`): portão por base; releitura do detalhe das
+  divergentes; classificação atrasada / em trânsito (webhook, lista ou `/logs` com limite inferior) / real / não
+  classificada (vira real na 3ª execução sem prova); alarme de ESTADO `contas_api_divergencia` por base, que só
+  resolve com comparação completa, com decisão pendente reaplicada se o alarme falhar.
+- **Receptor de webhook** `POST /api/monde/webhook` (`bills.changed`/`bills.deleted`): HMAC em tempo constante,
+  dedup por entrega, 503 sem segredo (fail-closed), grava só sinal. Dormente até o cadastro (ato do Yan,
+  `scripts/monde/cadastrar-webhook.mjs`, com modo conferência que não escreve no Monde).
+- Cliente v3: `listarContas`, `detalheConta`, `listarMovimentacoes`, `detalheMovimentacao`, `listarCategorias`,
+  `logsDoRegistro`; `ErroFormato` para resposta fora do schema.
+
+### Alterado
+
+- **Conferência de Vendas** passa a rodar às 16:20 UTC (0312; às 16:30 colidia com o incremental e saía `pulado`)
+  e, como a de contas, **espera o lock** até 60 s em vez de pular.
+- **Vigia** (0314): `monde-contas` e `monde-contas-conferencia` nos CHECKs e em `ingestao_execucao_abrir` (8
+  processos); expectativas novas inativas; para as duas CONFERÊNCIAS, `pulado` deixa de contar como sinal de vida.
+- `resolverIncidente` devolve se resolveu; `comoAlarmeIngestao` valida a base do alarme novo.
+- `bases-paridade` lê a 0314; `rpc-contrato` espera 13 expectativas no painel. Baseline regenerado (0314).
+
+---
+
 ## [6.6.1] — 2026-12-03
 
 PATCH · **Log de Ingestão volta a abrir.** Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-1_Painel_Ingestao.md`.
