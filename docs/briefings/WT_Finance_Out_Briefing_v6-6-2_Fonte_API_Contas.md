@@ -91,6 +91,15 @@ incremental ou do vendas-produto. O modo `contas` não abre alarme (só grava ex
 - Tamanho: o histórico lista ~1.000 liquidadas por mês → ~80 mil contas; a ~2 ticks por 15 min, **~3 dias** até drenar.
 - **EM CURSO** — os números finais (contas, detalhes, páginas de lista/dia, 429, erros) entram aqui no fechamento.
 
+**Leitura antecipada (fase 1 SÓ LEITURA, `monde_ct_conferir` via REST, 04/12 20:54 UTC — portão ainda vermelho):**
+- **Em aberto** (upload de 03/12 15:25 × varredura completa das abertas iniciada em 04/12 17:22): 11.621 títulos no
+  upload × 11.673 na API → **11.565 iguais (99,5%)**, 149 divergentes (93 só na API, 41 só no upload, 15 de valor) — com
+  mais de 24 h entre o upload e a varredura, o perfil é de contas criadas, liquidadas ou editadas depois do upload; a
+  classificação (`/logs`) vem com a fila drenada.
+- Movimentação (1.048 dias da janela ainda sem leitura) e Contas a receber (liquidadas do histórico ainda não listadas):
+  sem leitura útil até o histórico avançar.
+- Script: `~/projects/relatorios-janus/sonda-v6-6-2/m7-conferir.mjs` (retorno integral em JSON ao lado, sem nome).
+
 **Conferência real — PENDENTE.** O portão exige a fila de detalhe vazia nas duas prioridades e as listas do histórico
 concluídas: nenhuma base fica verde antes do histórico drenar (deliberado, ADR-0187 item 3). Ela será feita pela fase 1
 SÓ LEITURA (`monde_ct_conferir`) e classificação fora da rota — rodar o modo `contas-conferencia` local contra produção
