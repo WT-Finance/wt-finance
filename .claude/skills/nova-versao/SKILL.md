@@ -57,9 +57,13 @@ RAIZ=<caminho da raiz do repo>; WT=<caminho da worktree>
 cp -al "$RAIZ/node_modules" "$WT/node_modules"   # HARDLINKS, não symlink: o Turbopack recusa symlink para fora da raiz e o build falha (v5.10.3, v6.0.0)
 ln -s "$RAIZ/.env.local"   "$WT/.env.local"
 mkdir -p "$WT/supabase/.temp" && cp "$RAIZ"/supabase/.temp/* "$WT/supabase/.temp/"
+# fixtures dos oráculos (git-ignored): pelo manifest, com sha256 conferido — nunca cp solto
+(cd "$WT" && JANUS_ANEXOS_DIRS="$HOME/projects/arquivo-worktrees-janus/fixtures-ingestao" node scripts/ingestao/fixtures.mjs)
 ```
 
-Sem isso faltam dependências, env e o link do Supabase — gates e `npm test` não rodam.
+Sem isso faltam dependências, env e o link do Supabase — gates e `npm test` não rodam. Sem as fixtures,
+os testes `oraculo-*` falham por ENOENT e a versão carrega vermelho "conhecido" até o fechamento (v6.6.2:
+três oráculos vermelhos até a M7; o `demonstrativo-cru.xlsx` segue perdido desde a v6.0.0).
 
 ## 4. Briefing dentro da worktree (1º commit)
 

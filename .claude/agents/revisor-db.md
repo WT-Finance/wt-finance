@@ -131,6 +131,11 @@ consulta (pergunta em uma linha, se mudou algum achado).
   (falha = ROLLBACK preserva o estado anterior).
 - Numeração do arquivo é sequencial em relação ao **maior número real** em
   `supabase/migrations/` (não o número que o briefing sugere).
+- **`cron.schedule`/`cron.alter_job` de processo que chama a API do Monde usa minuto LIVRE no mapa do lock
+  `monde_ingest_claim`** (ADR-0187 item 7) e cabe antes do próximo vizinho (p95 medido em
+  `ingestao.execucao`)? Minuto diário múltiplo de 15 colide com o `*/15` do incremental — a conferência de
+  Vendas saiu `pulado` no 1º dia (v6.6.2, 0312). Conferência que não pode pular espera o lock com teto e o
+  vigia não conta `pulado` como sinal para ela.
 
 ### Migration que mexe em DADO/ESTRUTURA existente (v5.7.0)
 - O **invariante** que autoriza a migration ("tal número não pode mudar") está provado em
