@@ -89,6 +89,10 @@ incremental ou do vendas-produto. O modo `contas` não abre alarme (só grava ex
 - 1º tick (04/12 20:22 UTC): 230 s, 181 chamadas, 0×429, 0 erro; 84 páginas de lista (60 da varredura das abertas, 20 do
   histórico, descoberta), 94 detalhes, 135 categorias; 4.118 contas no espelho; fila p0 3.024 / p1 1.000.
 - Tamanho: o histórico lista ~1.000 liquidadas por mês → ~80 mil contas; a ~2 ticks por 15 min, **~3 dias** até drenar.
+- **Pausa 04/12 22:34 → 07/12 ~12:10 UTC** (o PC precisou ser desligado): o laço saiu limpo pelo `m7-PARAR` depois do
+  tick 14 (0 erro, 0×429 em todos); trava livre e nenhuma execução aberta conferidas antes de desligar e de novo na
+  retomada. Estado na pausa: 18.118 contas (2.558 com detalhe), fila p0 9.344 / p1 6.216, histórico em 2024-05. Nada se
+  perde — cursor e fila vivem no banco —, e o prazo de ~3 dias corre só com a máquina ligada.
 - **EM CURSO** — os números finais (contas, detalhes, páginas de lista/dia, 429, erros) entram aqui no fechamento.
 
 **Leitura antecipada (fase 1 SÓ LEITURA, `monde_ct_conferir` via REST, 04/12 20:54 UTC — portão ainda vermelho):**
@@ -192,7 +196,9 @@ Custo: pendência do Yan (`/usage` é comando humano e não separa por agente).
 5. **Decidir** a regra "não classificada vira real na 3ª execução sem prova" (inclusive por falha de API) — hoje vale e o
    e-mail separa os "sem prova".
 6. **Identificar o outro consumidor** da credencial atual (§4).
-7. **Conferência de Vendas:** ligar o alerta só depois da 1ª conferência `ok` às 13:20 de 05/12 (`ligar-conferencia.mjs`).
+7. ✅ **Conferência de Vendas — alerta LIGADO em 07/12 ~09:07 BRT** (pedido do Yan em 04/12, condicionado à 1ª `ok`):
+   as conferências de 05/12 e 06/12 às 13:20 saíram `ok` sem colidir com a trava (0 reais, 30.871 iguais, 16 em trânsito);
+   `ligar-conferencia.mjs --ligar` pela RPC `ingestao_expectativa_definir`, expectativa relida ativa (tolerância 30 h).
 8. Ciência das linhas no Histórico do Monde (cadência A + histórico uma vez); 28 alertas do Dependabot abertos no repo.
 
 ## 10. Fora desta versão (registrado)

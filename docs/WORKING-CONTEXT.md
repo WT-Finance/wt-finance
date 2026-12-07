@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-04 (v6.6.2 em voo — 0312, 0313 e 0314 aplicadas; carga inicial do espelho de contas rodando).
+Última atualização: 2026-12-07 (v6.6.2 em voo — carga inicial do espelho de contas retomada após a pausa; alerta da conferência de Vendas ligado).
 
 ---
 
@@ -25,8 +25,9 @@ TTY, 04/12). Banco na **0314**, livre **0315**. ADR livre **0188**.
   Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` construído e DORMENTE até o cadastro.
 - **Carga inicial em curso desde 04/12 20:22 UTC**, pela rota LOCAL da worktree (`next dev` +
   `~/projects/relatorios-janus/sonda-v6-6-2/m7-carga.mjs`; parar com `touch .../m7-PARAR`): só dispara em janela sem cron
-  de produção e com o lock livre. Histórico desde 01/2024 ≈ 80 mil contas ≈ **3 dias** para drenar a fila. A conferência
-  real (meta 0 reais) só roda depois: o portão exige a fila vazia e as listas do histórico concluídas.
+  de produção e com o lock livre. Histórico desde 01/2024 ≈ 80 mil contas ≈ **3 dias de máquina ligada** para drenar a
+  fila. **Pausada de 04/12 22:34 a 07/12 ~12:10 UTC** (PC desligado; parada limpa, trava livre) e retomada de 2024-05. A
+  conferência real (meta 0 reais) só roda depois: o portão exige a fila vazia e as listas do histórico concluídas.
 - ⚠️ Se os crons `monde-contas*` forem ligados em produção com o laço local ainda rodando, o laço precisa sair (ou
   respeitar o minuto 10 mod 15) — senão rouba o tick do cron.
 - 🔴 **Yan:** credencial PRÓPRIA só-leitura (com Webhooks) para o Janus antes do deploy — a atual tem outro consumidor
@@ -69,10 +70,9 @@ APLICADA** (03/12, aditiva) · **0311** (destrutiva, só CHECKs do vigia) **APLI
   (o `carga.paginas` = 21 do resultado inclui a página da descoberta), zero erro, zero
   pendência, lock liberado; execução registrada no vigia (a 0311 em ação).
 - Expectativas do vigia (criadas inativas pela 0311): `monde-vendas-produto` **LIGADA** em 03/12 14:55 (60 min, após
-  o 1º tick). Falta `monde-vendas-conferencia`: a 1ª conferência (04/12 13:30 BRT) saiu `pulado` por colidir com o
-  incremental; a 0312 (v6.6.2) a moveu para **13:20 BRT**. Ligar só depois da 1ª `ok` (05/12), com
-  `node ~/projects/relatorios-janus/sonda-v6-6-2/ligar-conferencia.mjs /home/yan-wt/projects/wt-finance [--ligar]`
-  (só liga com o veredito "PODE LIGAR").
+  o 1º tick). `monde-vendas-conferencia` **LIGADA em 07/12 ~09:07 BRT**: a 1ª conferência (04/12 13:30) saiu `pulado`
+  por colidir com o incremental; a 0312 (v6.6.2) a moveu para **13:20 BRT**, e as de 05/12 e 06/12 saíram `ok` (0 reais,
+  30.871 iguais, 16 em trânsito) — veredito "PODE LIGAR" do `ligar-conferencia.mjs`, expectativa relida ativa (30 h).
 - 🟡 **Medir as exportações reais no Histórico do Monde** (1 por página do relatório): a estimativa de 80–90/dia
   supunha cada dia alterado lido UMA vez por dia; com 4 ticks/h, um dia editado o dia inteiro (hoje, por exemplo) é
   relido a cada tick — o 1º tick sozinho fez 20 (o 2º, 3; o 3º, 0). Conferir em 04/12. O `carga.paginas` SOMA as
