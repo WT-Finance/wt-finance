@@ -93,7 +93,29 @@ incremental ou do vendas-produto. O modo `contas` não abre alarme (só grava ex
   tick 14 (0 erro, 0×429 em todos); trava livre e nenhuma execução aberta conferidas antes de desligar e de novo na
   retomada. Estado na pausa: 18.118 contas (2.558 com detalhe), fila p0 9.344 / p1 6.216, histórico em 2024-05. Nada se
   perde — cursor e fila vivem no banco —, e o prazo de ~3 dias corre só com a máquina ligada.
-- **EM CURSO** — os números finais (contas, detalhes, páginas de lista/dia, 429, erros) entram aqui no fechamento.
+- **Pausas e quedas** (todas sem perda — cursor e fila vivem no banco):
+  - 07/12 20:26 → 08/12 11:48 UTC: PC desligado sem aviso, **entre** dois ticks (trava sem linha, nenhuma execução aberta).
+  - 08/12 20:00 → 21:20 UTC: pausa limpa pelo `m7-PARAR`.
+  - **09/12 06:30 UTC: o PC reiniciou NO MEIO de um tick.** Efeito em produção: a trava ficou presa até o TTL (15 min) e
+    três processos saíram `pulado` por `lock_ocupado` — reconciliação das 06:35 (mês 2026-10), vendas-produto 06:37 e
+    incremental 06:45; tudo `ok` de 06:52 em diante, **0 alarme**. A execução `monde-contas` daquele tick ficou **órfã**
+    (`em_curso` sem fim): o vigia só avalia `ok`/`pulado`, então não alarma; aparece "em curso" no painel. Não foi fechada
+    (escrita em registro de produção) — pendência do Yan (§9).
+  - 10/12 10:45 → 11:56 UTC: pausa limpa pelo `m7-PARAR`.
+- **Números finais (04/12 20:22 → 10/12 21:34 UTC, 480 ticks):** **83.844 chamadas à API, 0×429**; **76.709 detalhes de
+  conta** lidos, 673 contas excluídas (404); 65.785 movimentos; tick médio de 229 s. Espelho final: **76.379 contas,
+  76.265 com detalhe** (a diferença são as excluídas), listas do histórico concluídas em 09/12 03:52 UTC.
+- **Erros: 2 ticks em 480, ambos de rede, passageiros e sem perda** — 09/12 05:11 (`[monde:bill] falha de rede` depois das
+  retentativas do cliente) e 09/12 14:25 (`RPC monde_ct_contas_detalhe_upsert falhou` sem SQLSTATE nem identificador =
+  `fetch` do supabase-js falhou ou resposta não-JSON do gateway). No segundo, o 1º lote de 20 foi gravado, o 2º falhou e a
+  etapa da fila parou com orçamento sobrando; o tick seguinte releu as mesmas contas da frente da fila sem erro (não é
+  payload). Melhoria BAIXA registrada (§10): erro de RPC sem SQLSTATE derruba a etapa da fila inteira.
+- **Páginas de lista = linhas no Histórico do Monde** (detalhe, `/logs` e `/categories` não contam — §4): 6.304 no total,
+  das quais **4.062 do histórico (uma vez)** e 1.160 das varreduras das abertas. Por dia (UTC, carga local a ~8 ticks/h):
+  04/12 645 · 07/12 1.680 · 08/12 2.165 · 09/12 1.234 · 10/12 580 (já sem histórico). **Regime depois do histórico:**
+  descoberta = 2 páginas por tick (p50; p95 3; média 2,2) + varredura diária completa das abertas = 227 páginas. Na
+  cadência A de produção (4 ticks/h) isso dá **~208 + 227 ≈ 435 linhas/dia**, mais as buscas por número da conferência
+  (teto 20 por execução, só para número que o espelho não conhece) — abaixo das ~880/dia estimadas no plano.
 
 **Leitura antecipada (fase 1 SÓ LEITURA, `monde_ct_conferir` via REST, 04/12 20:54 UTC — portão ainda vermelho):**
 - **Em aberto** (upload de 03/12 15:25 × varredura completa das abertas iniciada em 04/12 17:22): 11.621 títulos no
@@ -104,10 +126,29 @@ incremental ou do vendas-produto. O modo `contas` não abre alarme (só grava ex
   sem leitura útil até o histórico avançar.
 - Script: `~/projects/relatorios-janus/sonda-v6-6-2/m7-conferir.mjs` (retorno integral em JSON ao lado, sem nome).
 
-**Conferência real — PENDENTE.** O portão exige a fila de detalhe vazia nas duas prioridades e as listas do histórico
-concluídas: nenhuma base fica verde antes do histórico drenar (deliberado, ADR-0187 item 3). Ela será feita pela fase 1
-SÓ LEITURA (`monde_ct_conferir`) e classificação fora da rota — rodar o modo `contas-conferencia` local contra produção
-abriria o alarme pelo ambiente local (lição da v6.6.0: alarme de estado aberto local engole a notificação de produção).
+**Conferência real (fase 1 SÓ LEITURA `monde_ct_conferir` via REST + classificação fora da rota).** Rodar o modo
+`contas-conferencia` local contra produção abriria o alarme pelo ambiente local (lição da v6.6.0: alarme de estado aberto
+local engole a notificação de produção). A classificação replica a regra da rota sem gravar
+(`~/projects/relatorios-janus/sonda-v6-6-2/m7-classificar.mjs`): corte = T_upload − 5 min; prova do espelho
+(`conta_alteracao`) → `/logs?resource_id=` de cada conta (insertion/edition/deletion/custom; não gera linha no Histórico)
+→ número que o espelho não conhece: `/bills?number=` (lista, teto 60). Sem prova ⇒ real.
+
+| Base | Upload (T_upload) | Títulos upload × API | Iguais | Divergentes | Em trânsito | Real |
+|---|---|---|---|---|---|---|
+| **Contas a receber** | 08/12 14:07 BRT (card manual) | 37.180 × 37.208 | 37.162 (99,95%) | 57 (39 só API, 11 só upload, 7 valor) | **57** (46 por `/logs`, 11 pela prova do espelho) | **0** |
+| Em aberto | 10/12 09:49 BRT (RPA) | _portão_ | | | | |
+| Movimentação | 10/12 09:49 BRT (RPA) | _portão_ | | | | |
+
+Contas a receber: 46 consultas a `/logs`, nenhuma busca por número (0 linha no Histórico). O portão estava verde (varredura
+das abertas de 10/12 12:16 UTC, depois do upload de 08/12; fila vazia; histórico concluído).
+
+**Em aberto e Movimentação — portão vermelho na 1ª leitura (10/12 21:35 UTC), por desenho:** o RPA subiu as duas bases em
+10/12 às 09:49 BRT, **33 min depois** do início da varredura diária das abertas (09:16 BRT) — o Em aberto exige varredura
+iniciada depois do T_upload. A Movimentação acusou **3.259 movimentos soltos sem detalhe**: o passo que os lê só roda com
+folga de orçamento, e a carga inicial nunca teve folga (fila cheia em todo tick). Resolução sem código novo: o pedido de
+varredura que a própria rota grava (`ct_pedido_abertas`, chave `ct_*` do controle do espelho, via RPC) e o laço local
+seguindo até o portão fechar (60 soltos por tick ≈ 7 h). Prévia com o portão vermelho, só para ordem de grandeza: Em aberto
+11.202 × 11.171, 11.133 iguais, 102 divergentes; Movimentação 60.158 × 59.620, 59.538 iguais, 691 divergentes.
 
 ### Gates (04/12, depois das correções da 2ª revisão)
 `npm run build` ok (com `rm -rf .next` antes, porque o `next dev` da carga rodou na worktree) · `npx tsc --noEmit` limpo ·
@@ -200,6 +241,9 @@ Custo: pendência do Yan (`/usage` é comando humano e não separa por agente).
    as conferências de 05/12 e 06/12 às 13:20 saíram `ok` sem colidir com a trava (0 reais, 30.871 iguais, 16 em trânsito);
    `ligar-conferencia.mjs --ligar` pela RPC `ingestao_expectativa_definir`, expectativa relida ativa (tolerância 30 h).
 8. Ciência das linhas no Histórico do Monde (cadência A + histórico uma vez); 28 alertas do Dependabot abertos no repo.
+9. **Execução órfã de 09/12 06:30:37 UTC** (`monde-contas`, `em_curso` sem fim — o PC reiniciou no meio do tick, §5). Não
+   alarma; aparece "em curso" no painel. Fechar é escrita em registro de produção: se quiser, pela RPC
+   `ingestao_execucao_concluir` com status `erro` e o motivo "máquina reiniciada no meio do tick".
 
 ## 10. Fora desta versão (registrado)
 
@@ -212,6 +256,13 @@ Custo: pendência do Yan (`/usage` é comando humano e não separa por agente).
   da v6.0.0 (registrado na skill `pos-merge`); pré-existente. O teste falha por ENOENT em vez de se pular nomeando a
   fixture, contra o que diz o README do arquivo — achado para um patch de teste.
 - Escrita/conciliação pela API do Monde (trilha própria).
+- **BAIXO — erro de RPC sem SQLSTATE derruba a etapa da fila inteira** (§5, 09/12 14:25): `gravarLote` só trata
+  orçamento/erro do Monde; uma falha de rede no upsert para o tick com orçamento sobrando. Uma retentativa curta só para erro
+  sem código pouparia ~150 detalhes por ocorrência. Não corrigido: fora do escopo, sem perda (a fila não remove antes de gravar).
+- **Movimentos soltos depois da carga inicial:** o passo g só roda com folga de orçamento e a carga inicial nunca tem folga —
+  com os crons ligados, os ~3,3 mil soltos do histórico drenariam a 60 por tick (≈ 14 h a 4 ticks/h) e o portão da
+  Movimentação ficaria vermelho até lá. Aqui foram drenados pelo laço local antes do deploy; registrar para a próxima carga
+  inicial de espelho.
 
 ## 11. Arquivos
 
