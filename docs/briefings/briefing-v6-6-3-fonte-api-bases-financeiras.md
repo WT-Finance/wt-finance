@@ -43,8 +43,10 @@ histórico desde 01/2024, 0×429 em 83.844 chamadas. Conferência real (out-brie
 
 **Centro de custo** (upload único de 09/11, movimentações 01/01→23/11/2026, 21.273 linhas) × espelho — as mesmas linhas
 da conferência da Movimentação (fatura de cartão expandida nas compras) × `monde.conta_rateio` (centro de custo):
-- O de-para id do centro → nome sai inequívoco dos próprios dados para os 4 centros (Weddings, Trips, Corp, CSC); um 5º
-  id existe no espelho sem uso na janela. Vai cruzar com `/cost_centers` (metadado) antes de virar regra.
+- O de-para id do centro → nome sai inequívoco dos próprios dados para os 4 centros (Weddings, Trips, Corp, CSC) e
+  **confere com o metadado** (`/cost_centers`, 12 centros): os 4 ids têm exatamente esses nomes — com um espaço no início
+  na API (" WG - Corp"), então a junção por nome precisa de `btrim`. O 5º id usado no espelho (5 rateios) é "BLOQUEIO DE
+  CASAMENTOS", fora da janela do upload.
 - Grão do upload (número × dia × centro): **20.774 de 21.080 linhas iguais ao centavo (98,5%)**, 2 a 1 centavo, 19 de
   valor.
 - Só na API 2.439: 1.346 com data depois de 09/11 (movimento posterior ao upload) e 1.065 até 09/11, das quais **1.046
@@ -79,8 +81,14 @@ conferência da v6.6.2 repartida pelas categorias da conta (proporcional ao valo
   −188.748,53). É o resíduo declarado na v6.6.2; aqui ele precisa de regra, porque desloca dinheiro entre categorias.
 - De maio em diante soma-se o "em trânsito" e os movimentos ainda sem detalhe (a drenar pelo portão da v6.6.2).
 
-**Nomes:** 135 de 136 categorias do espelho casam pelo texto com `financeiro.dim_categoria`; o **grupo** da categoria
-não está no espelho (`/category_groups`). Conta bancária, centro e operação estão só como id. `monde.pessoa` (do
+**Nomes** (listas lidas em 10/12, 6 páginas no Histórico):
+- **Categoria:** 135 de 136 do espelho casam pelo texto com `financeiro.dim_categoria`. O grupo não está no espelho, mas o
+  detalhe da categoria traz `group` e os **15 grupos de `/category_groups` casam por nome com os 15 da dimensão**.
+- **Conta bancária:** as **77 contas usadas na Movimentação de hoje casam por nome** com `/accounts` (81 das 95 da
+  dimensão). ⚠️ São 90 contas na API com 89 nomes — **dois cadastros com o mesmo nome**: a junção por nome fica ambígua;
+  com o espelho ela pode passar a ser por id. A API marca o tipo (`checking_account`, `cashier_account`, `card_account`),
+  o que dispensa a lista fixa de nomes de cartão.
+- **Operação:** não existe lista de operações na API; o nome vem só no detalhe da venda. `monde.pessoa` (do
 espelho de vendas) tem nome e documento de 2.858 pessoas; as contas guardam só `pessoa_id` (decisão da v6.6.2).
 
 **Mapa dos consumidores** (o que trocar de fonte significa de verdade):
@@ -157,7 +165,7 @@ de Operação). Voltar a `upload` é a mesma chave, sem migration.
 | # | Missão | Saída |
 |---|---|---|
 | M1 | Briefing aprovado (este, com D1–D9 respondidas) | — |
-| M2 | Sondagem só `GET`: `/category_groups`, `/accounts`, `/cost_centers`, rota de operações; desempate de operação com itens de mais de uma venda; regra da fatura paga em mais de um movimento; custo da releitura de vendas e de 2022–2023 | fatos para M3 |
+| M2 | Sondagem só `GET`: as duas contas de mesmo nome (qual o upload usa); nome da operação no detalhe da venda; desempate de operação com itens de mais de uma venda; regra da fatura paga em mais de um movimento; custo da releitura de vendas e de 2022–2023 | fatos para M3 |
 | M3 | Migration aditiva: caches de nomes, tabelas-sombra, RPCs de regeneração-sombra e de conferência fato × sombra; patch destrutivo do CHECK de base (Yan em TTY) | banco |
 | M4 | Carga: nomes, releitura das vendas antigas, operação pelo item | código |
 | M5 | Conferência de Centro de custo e Operação + conferência fato × sombra + alarmes + vigia | código |
