@@ -1,0 +1,153 @@
+# JANUS · Briefing v6.6.3 — Fonte API, etapa 3: bases financeiras pela API — **PROPOSTA**
+
+> **Status: PROPOSTA, não aprovada.** Escrita pelo agente na noite de 10/12/2026, com a autorização do Yan para seguir
+> sozinho ("se terminar a 6.6.2, inicie a 6.6.3 em outro PR"). Tudo o que está em §4 é **decisão de produto aberta** —
+> vai como recomendação, não como decisão. Nenhuma linha de código, migration ou escrita em produção nasce deste
+> documento antes de o Yan aprovar (Rota A).
+
+**PATCH** da série "Fonte API" (v6.6.0 Vendas → v6.6.2 espelho de contas → **v6.6.3 bases financeiras** → v6.6.4
+Demonstrativo → v6.6.5 Pessoas → v7.0.0 desliga uploads) · **Base:** empilhada sobre `feat/v6-6-2-fonte-api-contas`
+(PR #322) — rebase no `main` depois do merge dele · **Branch:** `feat/v6-6-3-fonte-api-bases-financeiras` · **Migrations:**
+a partir de `0315` (conferir no remoto antes de fixar) · **ADR:** `0188` (idem) · **Rota A**.
+
+*Terceira etapa para aposentar as planilhas: as cinco bases financeiras (Em aberto, Contas a receber, Movimentação,
+Centro de custo e Operação) passam a poder vir do espelho de contas da v6.6.2 em vez do upload — primeiro em sombra,
+conferidas todo dia contra o upload no nível que as telas usam, depois trocando a fonte base a base, por chave reversível.
+Aposenta o robô de Operação.*
+
+Referências obrigatórias:
+- `docs/investigacoes/2026-11-19-api-monde-v3-evolucao-e-bases-manuais.md` — §4.2–§4.6a (regras por base), §7b (roteiro).
+- Briefing, out-briefing (§5: carga inicial e conferência real) e ADR-0187 da v6.6.2; migration `0313` (espelho e a
+  RPC `monde_ct_conferir`, que já remonta Em aberto, Movimentação e Contas a receber).
+- Sonda desta proposta (fora do repo, SÓ LEITURA, sem nome de pessoa): `~/projects/relatorios-janus/sonda-v6-6-3/`.
+
+---
+
+## 1. Já decidido pelo Yan (embutir, não rediscutir)
+
+- **Roteiro (03/12):** etapa 3 = "Em aberto e Contas a receber, depois Movimentação, Centro de custo e Operação
+  (aposenta a RPA)".
+- **Protocolo da série:** cada base roda **em paralelo com o upload do mesmo dia (~4 semanas de oráculo)** antes de a
+  tela trocar de fonte. Os uploads (card e RPA) só desligam na v7.0.0.
+- **Conferência de Centro de custo e Operação** = "patch seguinte, **sem reler o histórico**" (decisão da v6.6.2: o
+  espelho já guarda rateio e operação desde o 1º dia).
+- **Meta: zero divergência real.** Alterado no Monde depois da exportação = "em trânsito" (registrado, não alarmado).
+- **Invariantes da série:** só `GET` na API; chave nunca no cliente; webhook é ato do Yan; destrutiva só pelo Yan em TTY.
+
+## 2. Evidência medida em 10/12 (espelho cheio, SÓ LEITURA)
+
+**Espelho de contas (v6.6.2):** carga inicial concluída em 10/12 21:34 UTC — 76.379 contas, 76.265 com detalhe,
+histórico desde 01/2024, 0×429 em 83.844 chamadas. Conferência real (out-briefing da v6.6.2 §5): **Contas a receber
+57 divergentes = 57 em trânsito, 0 real**; Em aberto e Movimentação: ver o out-briefing (portão fechando na madrugada de
+11/12; a leitura com o portão ainda vermelho já dava 11.133/11.202 e 59.538/60.158 iguais).
+
+**Centro de custo** (upload único de 09/11, movimentações 01/01→23/11/2026, 21.273 linhas) × espelho — as mesmas linhas
+da conferência da Movimentação (fatura de cartão expandida nas compras) × `monde.conta_rateio` (centro de custo):
+- O de-para id do centro → nome sai inequívoco dos próprios dados para os 4 centros (Weddings, Trips, Corp, CSC); um 5º
+  id existe no espelho sem uso na janela. Vai cruzar com `/cost_centers` (metadado) antes de virar regra.
+- Grão do upload (número × dia × centro): **20.774 de 21.080 linhas iguais ao centavo (98,5%)**, 2 a 1 centavo, 19 de
+  valor.
+- Só na API 2.439: 1.346 com data depois de 09/11 (movimento posterior ao upload) e 1.065 até 09/11, das quais **1.046
+  estão na Movimentação de HOJE no mesmo dia** — liquidações lançadas no Monde depois da exportação com data anterior.
+- Só no upload 245: 109 têm o mesmo número e valor em outro dia (data de movimentação editada depois). **Remontável.**
+- Efeito colateral: o upload de Centro de custo tem um mês. É a causa conhecida dos falsos "Sem centro" na DRE por
+  centro, que o espelho elimina por construção.
+
+**Operação** (robô, última carga em 24/11; 26.064 lançamentos com liquidação desde 01/2024 ou em aberto):
+- 25.965 lançamentos existem no espelho (99,6%); valor igual em 24.250.
+- **Operação igual em 8.941; o espelho não tem operação em 17.014**: 14.321 têm venda, mas a venda espelhada não traz
+  `operation`; 2.693 não têm venda nem operação na própria conta (provável operação pelo item — `conta_item.venda_id`,
+  a provar). Operação diferente em 10.
+- Causa medida: as **22.882 vendas da carga inicial do espelho de vendas (07/2026) não têm a chave `operation`** — o
+  campo passou a vir depois; toda venda relida desde 08/2026 o traz. ⇒ **pré-requisito: reler uma vez o detalhe das
+  vendas antigas** (detalhe não gera linha no Histórico; ~23 mil chamadas ≈ 8 h a 1,3 s).
+- O upload de Operação vai até 2022-10; o espelho começa em 01/2024 (decisão D9).
+
+**Nomes:** 135 de 136 categorias do espelho casam pelo texto com `financeiro.dim_categoria`; o **grupo** da categoria
+não está no espelho (`/category_groups`). Conta bancária, centro e operação estão só como id. `monde.pessoa` (do
+espelho de vendas) tem nome e documento de 2.858 pessoas; as contas guardam só `pessoa_id` (decisão da v6.6.2).
+
+**Mapa dos consumidores** (o que trocar de fonte significa de verdade):
+- **Em aberto + Movimentação** alimentam JUNTAS o `financeiro.fato_fluxo` por `regenerar_fluxo_caixa()` (TRUNCATE +
+  rebuild das duas tabelas cruas): Fluxo de Caixa, DRE de caixa, DRE por centro, Financeiro · Geral (prejuízos,
+  antecipações), Despesas de Marketing, calendário de liquidez. As junções são por **nome** — categoria (nome + grupo),
+  conta bancária (nome; cartão por lista fixa de nomes) — e o realizado × previsto é congelado na hora da carga.
+- **Contas a receber** é lida direto (`get_geral_recebiveis`) e grava **fotos semanais só na promoção do upload**.
+- **Centro de custo** vira `financeiro.centro_custo_rateio` (peso por número), juntado ao `fato_fluxo` por número.
+- **Operação** vira `analytics.fato_lancamento_operacao` + `dim_operacao_weddings` (por **nome** de operação) →
+  Performance · Weddings.
+- Nenhuma das cinco filtra a Welcome (o filtro existe só em Vendas).
+- Três carimbos de frescor diferentes para a mesma base (carga, `carregado_em` da crua, `gerado_em` do fato).
+
+## 3. Proposta de escopo — duas fases
+
+**Fase A — sombra (nenhuma tela muda).**
+1. **Nomes no espelho:** grupos de categoria, contas bancárias, centros de custo e operações (uma página de lista por
+   dia cada — custo desprezível no Histórico). O de-para é por id, e o nome só aparece na saída.
+2. **Operação da venda:** releitura única do detalhe das vendas antigas (A2 do §2) e operação pelo item quando a conta não
+   tem venda (a provar).
+3. **Conferência de Centro de custo e Operação**, no modelo da v6.6.2 (portão, classificação em trânsito/real, alarme de
+   estado). ⚠️ Ampliar o CHECK de `base` em `monde.contas_conferencia`/`contas_divergencia` é **destrutivo** pela regra do
+   projeto ⇒ patch em `supabase/patches/` aplicado pelo Yan em TTY (ou tabelas próprias, se o desenho preferir).
+4. **Fato-sombra:** as mesmas regras de `regenerar_fluxo_caixa()`, `centro_custo_rateio` e `fato_lancamento_operacao`,
+   alimentadas pelo espelho, em tabelas-sombra; **conferência diária fato × fato-sombra** no grão que as telas leem (mês ×
+   categoria × conta bancária; número × centro; operação × mês). É esse oráculo — e não só o de título — que diz se a
+   DRE e o Fluxo de Caixa ficam iguais.
+
+**Fase B — troca de fonte, base a base, por chave reversível** (ligar = ato do Yan quando o critério D2 for atingido):
+uma chave por base (`upload` | `api`); com `api`, a regeneração lê o espelho e o carimbo mostra o frescor do espelho.
+Ordem do roteiro: (B1) Em aberto + Contas a receber → (B2) Movimentação + Centro de custo → (B3) Operação (aposenta o robô
+de Operação). Voltar a `upload` é a mesma chave, sem migration.
+
+## 4. Decisões de produto ABERTAS (recomendação do agente entre parênteses)
+
+- **D1 — Escopo desta versão.** (Recomendo: **Fase A inteira + o mecanismo da chave, com todas as chaves desligadas**.
+  A Fase B acontece fora de versão, pelo Yan, base a base, quando o critério D2 bater — sem esperar a v7.0.0.)
+- **D2 — Critério para ligar uma base.** (Recomendo: **4 semanas** de conferência diária com 0 real **e** fato-sombra igual
+  ao fato do upload ao centavo nos meses fechados; resíduo tolerado = só "em trânsito".)
+- **D3 — O que a tela mostra como "atualizado em"** depois da troca. (Recomendo: "Atualizado às HH:MM · API Monde" com a
+  hora do último tick do espelho; os três carimbos de hoje passam a uma fonte só.)
+- **D4 — Realizado × previsto.** Hoje congela na hora da carga. Com fonte contínua, um lançamento muda de previsto para
+  realizado ao longo do dia. (Recomendo: recalcular a cada tick — o número passa a andar durante o dia.)
+- **D5 — Fotos semanais de Contas a receber.** Hoje só nascem com upload. (Recomendo: o espelho grava a foto 1×/dia; a
+  série continua sem upload.)
+- **D6 — Nome de pessoa nas contas.** Despesas de Marketing (fornecedor) e Recebíveis (devedor) mostram nome. A v6.6.2
+  guardou só o id. (Recomendo: guardar **só o nome** — sem documento —, lido de `/people/{id}` para as pessoas que as
+  contas citam, como o espelho de vendas já faz.)
+- **D7 — Lançamento sem operação** depois da regra pelo item. (Recomendo: mostrar como "Sem operação", contado e
+  alarmado acima de um teto, em vez de sumir.)
+- **D8 — Welcome.** Nenhuma das cinco bases filtra a Welcome hoje. (Recomendo: manter igual — trocar de fonte não muda
+  regra de negócio.)
+- **D9 — Operação antes de 2024.** O upload tem desde 2022-10. (Recomendo: estender o histórico do espelho até 2022-10
+  só para contas com operação — ou congelar as linhas antigas do upload; a escolher pelo custo medido na sondagem.)
+
+## 5. Riscos que quebram em silêncio (do mapa de consumidores — viram teste ou conferência)
+
+1. Junção por **nome** vira NULL sem erro (categoria fora da DRE/Marketing/Geral; conta bancária nova; cartão fora da
+   lista fixa; centro/operação por nome).
+2. `dre_categoria_map`, categoria 38 (Taxa de Antecipação) e o grupo "Receita de Vendas" fixos no código.
+3. Número com sufixo `-N` e `btrim` dos dois lados; fatura com mais de um movimento (resíduo declarado na v6.6.2).
+4. Sinal: o arquivo traz o valor com sinal; a API dá categoria positiva + natureza.
+5. `regenerar_fluxo_caixa()` lê as duas cruas juntas: trocar uma só deixa o fato misto — a chave tem de ser por base
+   **dentro** da regeneração, não por tabela.
+6. Fotos e alarmes ligados ao upload (`ingestao_soma_por_ano`, grafo de dependências, vigia) precisam de equivalente.
+7. Operação depende do vencimento resolvido por número contra Aberto/Movimentação.
+8. Cartão: sem a expansão da fatura nas compras o caixa dobra ou zera.
+
+## 6. Missões propostas (se D1 = Fase A + chave)
+
+| # | Missão | Saída |
+|---|---|---|
+| M1 | Briefing aprovado (este, com D1–D9 respondidas) | — |
+| M2 | Sondagem só `GET`: `/category_groups`, `/accounts`, `/cost_centers`, rota de operações; operação pelo item; grão categoria × movimento parcial na Movimentação; custo da releitura de vendas e de 2022–2023 | fatos para M3 |
+| M3 | Migration aditiva: caches de nomes, tabelas-sombra, RPCs de regeneração-sombra e de conferência fato × sombra; patch destrutivo do CHECK de base (Yan em TTY) | banco |
+| M4 | Carga: nomes, releitura das vendas antigas, operação pelo item | código |
+| M5 | Conferência de Centro de custo e Operação + conferência fato × sombra + alarmes + vigia | código |
+| M6 | Chave por base (desligada) na regeneração e nos carimbos | código |
+| M7 | Medição real (sombra × upload em produção), revisores, gates, fechamento | PR |
+
+## 7. Fora desta versão
+
+- Ligar qualquer chave (Fase B) — ato do Yan depois do critério D2.
+- Demonstrativo (etapa 4), Pessoas (etapa 5), desligar uploads (v7.0.0).
+- Escrita/conciliação pela API.
