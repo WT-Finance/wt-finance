@@ -61,7 +61,23 @@ da conferência da Movimentação (fatura de cartão expandida nas compras) × `
 - Causa medida: as **22.882 vendas da carga inicial do espelho de vendas (07/2026) não têm a chave `operation`** — o
   campo passou a vir depois; toda venda relida desde 08/2026 o traz. ⇒ **pré-requisito: reler uma vez o detalhe das
   vendas antigas** (detalhe não gera linha no Histórico; ~23 mil chamadas ≈ 8 h a 1,3 s).
+- **Projeção da regra** (operação da conta, senão a da venda da conta), medida só onde a venda espelhada já traz a chave:
+  **8.792 de 8.802 iguais (99,9%)**, 10 diferentes, 0 venda sem operação.
+- Dos 2.693 sem venda na conta: **2.419 têm venda no item** (`conta_item`), e onde essa venda já traz a chave a operação
+  casa em 939 de 958; 69 contas têm itens de mais de uma operação (regra de desempate a decidir); **274 não têm venda nem
+  no item** (comissões, faturas de fornecedor avulsas) — ver D7.
 - O upload de Operação vai até 2022-10; o espelho começa em 01/2024 (decisão D9).
+
+**Movimentação no grão que a DRE consome** (número × dia × categoria; upload de 10/12, 100.773 linhas): cada linha da
+conferência da v6.6.2 repartida pelas categorias da conta (proporcional ao valor do movimento):
+- **100.085 linhas iguais ao centavo (99,3%)**, 13 a até 2 centavos, 2 de valor, 673 só no upload, 71 só na API.
+  Janeiro/2026 fecha ao centavo em todas as 99 categorias.
+- Regra provada: conta de **soma zero** (troca de "Entrada de clientes" por "Reembolso / Carta de Crédito" no mesmo valor,
+  movimento de R$ 0,00 — 1.138 contas) entra no upload com **cada categoria inteira**, não pelo movimento.
+- O que sobra por categoria em fev–abr é **só** a fatura de cartão paga em mais de um movimento: o espelho a mostra
+  inteira (sem categoria) e o upload, nas compras — mesmo valor dos dois lados (fev −105.154,76; mar −75.460,65; abr
+  −188.748,53). É o resíduo declarado na v6.6.2; aqui ele precisa de regra, porque desloca dinheiro entre categorias.
+- De maio em diante soma-se o "em trânsito" e os movimentos ainda sem detalhe (a drenar pelo portão da v6.6.2).
 
 **Nomes:** 135 de 136 categorias do espelho casam pelo texto com `financeiro.dim_categoria`; o **grupo** da categoria
 não está no espelho (`/category_groups`). Conta bancária, centro e operação estão só como id. `monde.pessoa` (do
@@ -132,14 +148,16 @@ de Operação). Voltar a `upload` é a mesma chave, sem migration.
    **dentro** da regeneração, não por tabela.
 6. Fotos e alarmes ligados ao upload (`ingestao_soma_por_ano`, grafo de dependências, vigia) precisam de equivalente.
 7. Operação depende do vencimento resolvido por número contra Aberto/Movimentação.
-8. Cartão: sem a expansão da fatura nas compras o caixa dobra ou zera.
+8. Cartão: sem a expansão da fatura nas compras o caixa dobra ou zera — inclusive a fatura paga em mais de um movimento,
+   que a v6.6.2 deixou como resíduo e que aqui desloca dinheiro entre categorias.
+9. Conta de soma zero (troca de categoria no mesmo valor): repartir pelo movimento (R$ 0,00) apaga as duas categorias.
 
 ## 6. Missões propostas (se D1 = Fase A + chave)
 
 | # | Missão | Saída |
 |---|---|---|
 | M1 | Briefing aprovado (este, com D1–D9 respondidas) | — |
-| M2 | Sondagem só `GET`: `/category_groups`, `/accounts`, `/cost_centers`, rota de operações; operação pelo item; grão categoria × movimento parcial na Movimentação; custo da releitura de vendas e de 2022–2023 | fatos para M3 |
+| M2 | Sondagem só `GET`: `/category_groups`, `/accounts`, `/cost_centers`, rota de operações; desempate de operação com itens de mais de uma venda; regra da fatura paga em mais de um movimento; custo da releitura de vendas e de 2022–2023 | fatos para M3 |
 | M3 | Migration aditiva: caches de nomes, tabelas-sombra, RPCs de regeneração-sombra e de conferência fato × sombra; patch destrutivo do CHECK de base (Yan em TTY) | banco |
 | M4 | Carga: nomes, releitura das vendas antigas, operação pelo item | código |
 | M5 | Conferência de Centro de custo e Operação + conferência fato × sombra + alarmes + vigia | código |
