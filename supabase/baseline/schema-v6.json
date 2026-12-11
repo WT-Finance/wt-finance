@@ -6729,6 +6729,25 @@
       "security_definer": true,
       "volatilidade": "VOLATILE"
     },
+    "public.monde_sb_operacao_numeros(date, date)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "e7be397a029cf795ce8398849759ca3332326748a607104e3b18293426aa2230",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
     "public.monde_sb_pendencia_falha(text, uuid[], text)": {
       "acl": {
         "postgres": {
@@ -21595,7 +21614,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0320",
+  "ultima_migration": "0321",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {

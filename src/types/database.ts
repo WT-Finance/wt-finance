@@ -1035,6 +1035,10 @@ export type Database = {
         Args: { p_itens: Json; p_tipo: string }
         Returns: Json
       }
+      monde_sb_operacao_numeros: {
+        Args: { p_ate: string; p_de: string }
+        Returns: Json
+      }
       monde_sb_pendencia_falha: {
         Args: { p_ids: string[]; p_motivo: string; p_tipo: string }
         Returns: number

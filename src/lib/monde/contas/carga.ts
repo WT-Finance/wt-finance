@@ -878,6 +878,147 @@ export async function buscarContasPorNumero(
   return ids
 }
 
+// ── Carga AVULSA anterior a 2024-01 (v6.6.3, D9) ───────────────────────────────────────────────
+/** Estado da carga avulsa: JSON `{mes, cursor}` ou `'concluido'`. Prefixo `ct_` (a RPC de gravação recusa outro). */
+export const CT_ANTERIOR = 'ct_anterior'
+/** Meses (liquidação) cobertos: o robô cita lançamentos de 2022-10-24 a 2023-12-31. */
+export const ANTERIOR_MES_INICIO = '2022-10'
+export const ANTERIOR_MES_FIM = '2023-12'
+/** Intervalo `[de, ate)` pedido a `monde_sb_operacao_numeros` (a cada chamada). */
+export const ANTERIOR_NUMEROS_DE = '2022-10-01'
+export const ANTERIOR_NUMEROS_ATE = '2024-01-01'
+export const ANTERIOR_PAGINAS_PADRAO = 20
+
+/** Só contagens: nenhum nome, descrição ou documento. */
+export interface ResumoCargaAnterior {
+  /** Páginas de LISTA lidas nesta chamada (cada uma é 1 linha no Histórico de exportações do Monde). */
+  paginas_lista: number
+  /** Mês (`AAAA-MM`) em que a carga está/parou; null quando já estava concluída. */
+  mes: string | null
+  /** Itens listados cujo número o robô cita. */
+  achadas: number
+  lidas: number
+  excluidas: number
+  falhas: number
+  /** Números distintos que o robô cita no período (null = chamada já concluída, não consultou). */
+  numeros_total: number | null
+  concluido: boolean
+  orcamento_esgotado: boolean
+  /** Erros de conteúdo (mensagens fixas, sem dado): a chamada não listou nem avançou. */
+  erros: string[]
+}
+
+function lerAnterior(texto: string | null): { mes: string; cursor: string | null } | null {
+  const o = objeto(json(texto))
+  if (!o || typeof o.mes !== 'string' || !/^\d{4}-\d{2}$/.test(o.mes)) return null
+  if (o.mes < ANTERIOR_MES_INICIO || o.mes > ANTERIOR_MES_FIM) return null
+  return { mes: o.mes, cursor: typeof o.cursor === 'string' ? o.cursor : null }
+}
+
+/**
+ * Estende o espelho de contas a 10/2022–12/2023 trazendo SÓ as contas que a base Operação (robô) cita (D9). Resumível
+ * (`ct_anterior`), uma fatia de `paginas` páginas de LISTA por chamada; roda sob o lock `contas` da rota, avulsa e
+ * supervisionada (não é passo do tick).
+ *
+ * Caminho: lista as liquidadas do mês (`settlement_date`, `settled` — o filtro do histórico), filtra pelo número (trim)
+ * e lê o DETALHE dos achados com extração de nomes. NÃO grava a lista (`monde_ct_contas_lista_upsert` enfileiraria em
+ * `monde.conta_fila`, que conta no portão das conferências): o upsert de detalhe cria a conta (natureza/tipo vêm do
+ * detalhe, 0313) e não enfileira. O estado só avança DEPOIS dos detalhes da página gravados: orçamento esgotado no
+ * meio ⇒ grava o baixado e a página é relida na chamada seguinte (idempotente).
+ */
+export async function executarCargaContasAnterior(
+  op: { db: MondeDb; cliente: ClienteMonde; paginas?: number; onLog?: (m: string) => void; agora?: () => Date },
+): Promise<ResumoCargaAnterior> {
+  const ctx = ctxAvulso(op)
+  const teto = op.paginas ?? ANTERIOR_PAGINAS_PADRAO
+  const out: ResumoCargaAnterior = {
+    paginas_lista: 0, mes: null, achadas: 0, lidas: 0, excluidas: 0, falhas: 0, numeros_total: null,
+    concluido: false, orcamento_esgotado: false, erros: [],
+  }
+  const fechar = (): ResumoCargaAnterior => {
+    out.lidas = ctx.resumo.detalhes
+    out.excluidas = ctx.resumo.excluidas
+    out.falhas = ctx.resumo.fila.falhas
+    out.paginas_lista = ctx.resumo.paginas_lista
+    op.onLog?.(
+      `contas-anterior: ${out.paginas_lista} página(s), mês ${out.mes ?? '-'}, ${out.achadas} achada(s), ${out.lidas} lida(s), ` +
+      `${out.excluidas} excluída(s), ${out.falhas} falha(s), concluído=${out.concluido}`,
+    )
+    return out
+  }
+
+  const bruto = await controle(ctx.db, CT_ANTERIOR)
+  if (bruto === 'concluido') { out.concluido = true; return fechar() }
+
+  const r = objeto(await rpc(ctx.db, 'monde_sb_operacao_numeros', { p_de: ANTERIOR_NUMEROS_DE, p_ate: ANTERIOR_NUMEROS_ATE }))
+  const lista = r?.numeros
+  // "Robô sem números" (total 0), total divergente ou formato estranho NÃO podem virar "carga concluída": erro de
+  // conteúdo (HTTP 200 com `erros`), sem listar, sem avançar o estado.
+  let motivo: string | null = null
+  const total = r?.total
+  if (!Array.isArray(lista) || !lista.every((x) => typeof x === 'string') || typeof total !== 'number') {
+    motivo = 'monde_sb_operacao_numeros devolveu formato inesperado'
+  } else if (total === 0 || lista.length === 0) {
+    motivo = 'a base Operação não cita nenhum número no período'
+  } else if (lista.length !== total) {
+    motivo = 'monde_sb_operacao_numeros: total diverge da lista de números'
+  }
+  if (motivo !== null) {
+    out.erros.push(motivo)
+    return fechar()
+  }
+  const numeros = new Set((lista as string[]).map((n) => n.trim()).filter((n) => n !== ''))
+  out.numeros_total = numeros.size
+
+  let est = lerAnterior(bruto) ?? { mes: ANTERIOR_MES_INICIO, cursor: null as string | null }
+  const salvar = () => gravar(ctx.db, [{ chave: CT_ANTERIOR, valor: JSON.stringify(est) }])
+  const leitor = criarLeitor(ctx, { nomes: true })
+  let usadas = 0
+
+  try {
+    while (usadas < teto && est.mes <= ANTERIOR_MES_FIM) {
+      out.mes = est.mes
+      const { from, to } = rangeDoMes(est.mes)
+      const filtro: FiltroContas = { status: ['settled'], dateField: 'settlement_date', dateFrom: from, dateTo: to }
+      const mes = est.mes
+      const p = await percorrer(ctx, (c) => {
+        if (ctx.cliente.restaMs() <= RESERVA_MS) throw new OrcamentoEsgotado()
+        return ctx.cliente.listarContas(filtro, c)
+      }, {
+        teto: teto - usadas,
+        cursorInicial: est.cursor,
+        aoPagina: async (data, _cursor, proximo) => {
+          const achados = transformarListaContas(data).filter((i) => i.numero !== null && numeros.has(i.numero.trim()))
+          out.achadas += achados.length
+          for (const a of achados) {
+            if (ctx.cliente.restaMs() <= RESERVA_MS) throw new OrcamentoEsgotado()
+            await leitor.ler(a.id)
+          }
+          await leitor.descarregar()
+          if (proximo !== null) { est = { mes, cursor: proximo }; await salvar() }
+        },
+      })
+      usadas += p.paginas
+      if (!p.terminou) break
+      est = { mes: somarMeses(mes, 1), cursor: null }
+      if (est.mes > ANTERIOR_MES_FIM) {
+        await gravar(ctx.db, [{ chave: CT_ANTERIOR, valor: 'concluido' }])
+        out.concluido = true
+        break
+      }
+      await salvar()
+    }
+  } catch (e) {
+    await leitor.salvarAoFalhar(e)
+    if (e instanceof OrcamentoEsgotado) {
+      out.orcamento_esgotado = true
+      return fechar()
+    }
+    throw e
+  }
+  return fechar()
+}
+
 // ── f0. referências ausentes ───────────────────────────────────────────────────────────────────
 const RE_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
 

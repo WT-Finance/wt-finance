@@ -13,6 +13,7 @@ import {
   TETO_PAGINAS_VARREDURA, TETO_PAGINAS_DIA, CT_HISTORICO_CONCLUIDO_EM, CT_DESCOBERTA_DIAS, FILA_FORMATO_CONSECUTIVOS_MAX, RESERVA_RELEITURA_DIA_MS, lerDetalhesDeContas, buscarContasPorNumero,
   REFERENCIAS_MAX, REFERENCIAS_MARGEM_MS, RESERVA_PARA_FILA_MS, SOLTOS_LOTE, HISTORICO_INICIO_MES,
   CT_NOMES_DIA, CT_NOMES_FALHA_EM, PESSOAS_MAX, MOVIMENTOS_SOMBRA_MAX, RESERVA_SOMBRA_MS,
+  executarCargaContasAnterior, CT_ANTERIOR,
   type ResumoCargaContas,
 } from './carga'
 
@@ -1581,5 +1582,110 @@ describe('sombra — ordem dos passos', () => {
     expect(i('monde_sb_nomes_operacao_relatorio')).toBeLessThan(i('monde_sb_pessoas_pendentes'))
     expect(i('monde_sb_pessoas_pendentes')).toBeLessThan(i('monde_sb_movimentos_pendentes'))
     expect(i('monde_sb_movimentos_pendentes')).toBeLessThan(i('monde_ct_podar'))
+  })
+})
+
+describe('carga avulsa anterior a 2024-01 (contas-anterior, D9)', () => {
+  const numerosDo = (...n: string[]): Handler => () => ({ numeros: n, total: n.length })
+  const rodarAnterior = (db: MondeDb, cliente: ClienteMonde, paginas?: number) =>
+    executarCargaContasAnterior({ db, cliente, paginas, agora })
+  const comNome = (id: string) => ({ ...detalheApi(id), person: { id: uid(900), name: 'PESSOA-SECRETA' } })
+
+  it('filtra pelos números (trim), lê só o detalhe dos achados e NUNCA grava lista nem fila', async () => {
+    const t = criarDb({ ...BASE, [CT_ANTERIOR]: '' }, { monde_sb_operacao_numeros: numerosDo(' 2 ') })
+    const c = criarCliente({
+      contas: (f) => (f.dateFrom === '2022-10-01' ? pag([contaApi(1), contaApi(2, { number: ' 2' }), contaApi(3)]) : pag([])),
+      detalheConta: comNome,
+    })
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(c.detalheConta.mock.calls.map((x) => x[0])).toEqual([uid(2)])
+    expect(c.listarContas.mock.calls[0][0]).toEqual({ status: ['settled'], dateField: 'settlement_date', dateFrom: '2022-10-01', dateTo: expect.any(String) })
+    expect((t.de('monde_ct_contas_detalhe_upsert')[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(2)])
+    expect(t.de('monde_ct_contas_lista_upsert')).toHaveLength(0)
+    expect(t.de('monde_ct_fila_enfileirar')).toHaveLength(0)
+    expect(t.de('monde_ct_fila_proximos')).toHaveLength(0)
+    expect(t.de('monde_sb_operacao_numeros')[0].args).toEqual({ p_de: '2022-10-01', p_ate: '2024-01-01' })
+    expect(r).toMatchObject({ achadas: 1, lidas: 1, excluidas: 0, falhas: 0, numeros_total: 1, concluido: true, paginas_lista: 15 })
+  })
+
+  it('nomes gravados (pessoa → Operação) e a resposta/estado nunca levam nome', async () => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: numerosDo('1') })
+    const c = criarCliente({ contas: (f) => (f.dateFrom === '2022-10-01' ? pag([contaApi(1)]) : pag([])), detalheConta: comNome })
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(t.de('monde_sb_nomes_upsert').map((x) => [x.args.p_tipo, x.args.p_itens])).toEqual([['pessoa', [{ id: uid(900), nome: 'PESSOA-SECRETA' }]]])
+    expect(JSON.stringify(r)).not.toContain('SECRET')
+    expect(JSON.stringify(t.de('monde_ct_contas_detalhe_upsert'))).not.toContain('SECRET')
+  })
+
+  it('resume do cursor gravado (mês + cursor da próxima página)', async () => {
+    const t = criarDb({ ...BASE, [CT_ANTERIOR]: JSON.stringify({ mes: '2023-03', cursor: 'c9' }) }, { monde_sb_operacao_numeros: numerosDo('1') })
+    const c = criarCliente({ contas: () => pag([]) })
+    await rodarAnterior(t.db, c.cliente)
+    expect(c.listarContas.mock.calls[0][0]).toMatchObject({ dateFrom: '2023-03-01' })
+    expect(c.listarContas.mock.calls[0][1]).toBe('c9')
+    expect(c.listarContas.mock.calls[1][1]).toBeNull() // mês seguinte recomeça sem cursor
+  })
+
+  it('teto de páginas: para, grava o cursor da próxima página e não marca concluído', async () => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: numerosDo('1') })
+    let n = 0
+    const c = criarCliente({ contas: () => pag([], `c${++n}`) })
+    const r = await rodarAnterior(t.db, c.cliente, 2)
+    expect(c.listarContas).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(t.ctl.get(CT_ANTERIOR) as string)).toEqual({ mes: '2022-10', cursor: 'c2' })
+    expect(r).toMatchObject({ paginas_lista: 2, mes: '2022-10', concluido: false })
+  })
+
+  it('marca `concluido` depois de 2023-12; chamada seguinte não lista nada nem consulta números', async () => {
+    const t = criarDb({ ...BASE, [CT_ANTERIOR]: JSON.stringify({ mes: '2023-12', cursor: null }) }, { monde_sb_operacao_numeros: numerosDo('1') })
+    const c = criarCliente({ contas: () => pag([]) })
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(r.concluido).toBe(true)
+    expect(t.ctl.get(CT_ANTERIOR)).toBe('concluido')
+    const t2 = criarDb(t.ctl.size ? Object.fromEntries(t.ctl) : BASE)
+    const c2 = criarCliente()
+    const r2 = await rodarAnterior(t2.db, c2.cliente)
+    expect(r2).toMatchObject({ concluido: true, paginas_lista: 0 })
+    expect(c2.listarContas).not.toHaveBeenCalled()
+    expect(t2.de('monde_sb_operacao_numeros')).toHaveLength(0)
+  })
+
+  it('orçamento esgotado grava o que já baixou, devolve parcial (sem erro) e não avança o estado', async () => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: numerosDo('1', '2', '3') })
+    let n = 0
+    const c = criarCliente({
+      contas: () => pag([contaApi(1), contaApi(2), contaApi(3)]),
+      detalheConta: (id) => (++n === 3 ? new OrcamentoEsgotado() : comNome(id)),
+    })
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(r.orcamento_esgotado).toBe(true)
+    expect(r.concluido).toBe(false)
+    expect((t.de('monde_ct_contas_detalhe_upsert')[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(1), uid(2)])
+    expect(t.ctl.has(CT_ANTERIOR)).toBe(false)
+  })
+
+  it('404 ⇒ excluída; validação ⇒ fila_falha (mesmo tratamento de lerDetalhesDeContas)', async () => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: numerosDo('1', '2', '3') })
+    const c = criarCliente({
+      contas: (f) => (f.dateFrom === '2022-10-01' ? pag([contaApi(1), contaApi(2), contaApi(3)]) : pag([])),
+      detalheConta: (id) => (id === uid(1) ? null : id === uid(2) ? { ...detalheApi(id), transaction_kind: 'x' } : detalheApi(id)),
+    })
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(r).toMatchObject({ achadas: 3, lidas: 1, excluidas: 1, falhas: 1 })
+  })
+
+  it.each([
+    ['total 0', () => ({ numeros: [], total: 0 })],
+    ['total diverge da lista', () => ({ numeros: ['1', '2'], total: 3 })],
+    ['formato inesperado', () => ({ numeros: 'x' })],
+    ['sem total', () => ({ numeros: ['1'] })],
+  ])('numeros do robô inválidos (%s): erro de conteúdo, não lista, não avança nem conclui', async (_nome, handler) => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: handler })
+    const c = criarCliente()
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(r.erros).toHaveLength(1)
+    expect(r.concluido).toBe(false)
+    expect(c.listarContas).not.toHaveBeenCalled()
+    expect(t.ctl.has(CT_ANTERIOR)).toBe(false)
   })
 })

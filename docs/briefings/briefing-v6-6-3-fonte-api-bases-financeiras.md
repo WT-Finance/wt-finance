@@ -506,3 +506,24 @@ movimento lido (também nos passos que já existem). Nome nunca vai a `raw`, err
 Falha em "nomes do dia" espera 2 h antes de tentar de novo (cada página de lista é uma linha no Histórico do Monde). A
 conferência (`contas-conferencia`) não grava nomes. Conta que dá 404 no passo de pessoas só marca a pendência; quem
 marca a conta como excluída continua sendo a varredura.
+
+### 10.4 M4b — D9: as contas de 10/2022–12/2023 que o robô cita (11/12)
+
+- **Recorte medido:** o robô cita **1.080 números** com liquidação de 24/10/2022 a 31/12/2023 (de 1 a 220 por mês, quase
+  tudo em 2023); **49 já estão no espelho**. O arquivo de Contas a receber começa em 01/01/2024.
+- **Onde gravar — decisão técnica: no próprio espelho, pelo DETALHE** (não pela lista). Mapa dos consumidores
+  (`explorador`, 11/12): gravar pela lista enfileiraria as contas e seguraria o portão de todas as conferências até
+  drenar; pelo detalhe a conta é criada sem fila. Com contas liquidadas antes de 2024: Em aberto e Movimentação não as
+  veem (só abertas / só pelo movimento); Contas a receber não, porque o arquivo começa em 2024 e o histórico da v6.6.2
+  já lista todo crédito com vencimento desde 2024; o passo de referências não segue nada liquidado antes de 2024 (corte
+  da 0317); exclusão e poda não tocam contas liquidadas; nenhum alarme conta linhas do espelho. Muda só o aviso
+  `categorias_fora_do_espelho` da sombra, se alguma conta antiga citar categoria que a lista de hoje não tem. Uma
+  tabela à parte evitaria isso, mas faria a Operação ler duas fontes.
+- **Como:** migration `0321` (aditiva) — `monde_sb_operacao_numeros(p_de, p_ate)` devolve os números do robô no
+  intervalo (só números, D6). Modo novo da rota, `contas-anterior` (avulso, sob o lock `contas`, sem registro em
+  `ingestao.execucao`): lista as liquidadas de cada mês de 10/2022 a 12/2023 (~375 páginas = linhas no Histórico, uma
+  vez), lê o detalhe **só** dos números do robô (~1.030, com os nomes) e guarda o cursor em `ct_anterior`. Roda
+  supervisionado da máquina local, nas janelas entre os crons de produção, com o prazo de cada chamada cabendo na
+  janela.
+- **Ressalva (D12):** se a resposta for "todas as operações", o recorte de 2022–2023 fica restrito ao que o robô cita;
+  trazer o resto do período custa ~15–18 mil detalhes (o mesmo modo, sem o filtro).

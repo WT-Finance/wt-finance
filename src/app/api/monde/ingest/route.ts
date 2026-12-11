@@ -14,6 +14,7 @@
 //   • vendas-produto — um tick da carga da base de Vendas pela API (v6.6.0, ADR-0186).
 //   • vendas-conferencia — um tick da carga + a conferência contra o upload (e o alarme de divergência).
 //   • contas — um tick do espelho de contas do Monde (v6.6.2, ADR-0187); `?historico_paginas=0..500` opcional.
+//   • contas-anterior — carga AVULSA (v6.6.3, D9): contas de 10/2022–12/2023 que a base Operação cita; `?paginas=1..500`, `?segundos=20..230`.
 //   • contas-conferencia — confere o espelho contra Em aberto, Movimentação e Contas a receber (e o alarme de estado).
 //   • reconciliacao (3×/dia, um mês por invocação em ciclo) — varre fundo (janela de 3 meses + margem
 //     de criação), drena, e APURA o mês pela tabela de cabeçalhos para a CURA e o TRIPWIRE.
@@ -55,7 +56,7 @@ import { listarJanelaDaApi, menosDias, MARGEM_CRIACAO_DIAS } from '@/lib/monde/a
 import { abrirExecucao, concluirExecucao } from '@/lib/ingestao/execucao'
 import { executarCargaVendasProduto } from '@/lib/monde/vendas-produto/carga'
 import { executarConferenciaVendas, formatarAmostra } from '@/lib/monde/vendas-produto/conferencia'
-import { executarCargaContas } from '@/lib/monde/contas/carga'
+import { executarCargaContas, executarCargaContasAnterior } from '@/lib/monde/contas/carga'
 import { executarConferenciaContas, statusDaExecucao, type ApiConferencia } from '@/lib/monde/contas/conferencia'
 import { criarApiConferencia } from '@/lib/monde/contas/api-conferencia'
 
@@ -65,7 +66,7 @@ type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unkno
 /** Modos aceitos em `?mode=` (ausente = `incremental`). */
 const MODOS = [
   'incremental', 'reconciliacao', 'auditoria', 'window', 'backfill', 'vendas-produto', 'vendas-conferencia', 'contas',
-  'contas-conferencia',
+  'contas-conferencia', 'contas-anterior',
 ] as const
 
 /**
@@ -484,6 +485,37 @@ async function handle(req: NextRequest): Promise<Response> {
         await concluirExecucao(execIdContas, 'erro', null, e instanceof Error ? e.message : String(e))
         throw e
       }
+    }
+
+    // ── contas-anterior (v6.6.3, D9) ─────────────────────────────────────────────────────────
+    // Carga AVULSA e supervisionada: estende o espelho a 10/2022–12/2023 com SÓ as contas que a base Operação cita.
+    // `?paginas=` (1–500, padrão 20) = páginas de LISTA por chamada; `?segundos=` (20–230) = prazo da API desta chamada.
+    // Resumível (`ct_anterior`). Sem `ingestao.execucao` (a lista de processos é fechada) e sem outro passo do tick.
+    // Resposta SÓ com contagens — nenhum nome, descrição ou documento.
+    if (mode === 'contas-anterior') {
+      const pg = sp.get('paginas')
+      let paginas: number | undefined
+      if (pg !== null) {
+        paginas = pg.trim() === '' ? Number.NaN : Number(pg)
+        if (!Number.isInteger(paginas) || paginas < 1 || paginas > 500) {
+          return NextResponse.json({ error: 'paginas deve ser inteiro de 1 a 500' }, { status: 400 })
+        }
+      }
+      const sg = sp.get('segundos')
+      let segundos: number | undefined
+      if (sg !== null) {
+        segundos = sg.trim() === '' ? Number.NaN : Number(sg)
+        if (!Number.isInteger(segundos) || segundos < 20 || segundos > 230) {
+          return NextResponse.json({ error: 'segundos deve ser inteiro de 20 a 230' }, { status: 400 })
+        }
+      }
+      const saida = await comLock('contas', async () => {
+        const cliente = segundos === undefined ? novoCliente() : criarClienteMonde({ prazo: inicio + segundos * 1000 })
+        const carga = await executarCargaContasAnterior({ db, cliente, paginas, onLog })
+        return { carga, api: { chamadas: cliente.metricas.chamadas, c429: cliente.metricas.c429 } }
+      })
+      if (saida === null) return NextResponse.json({ mode, pulado: 'lock', log })
+      return NextResponse.json({ mode, ...saida, log })
     }
 
     // ── contas-conferencia (v6.6.2, ADR-0187) ──────────────────────────────────────────────
