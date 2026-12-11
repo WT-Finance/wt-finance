@@ -93,7 +93,12 @@ if (!confirmar) {
 if (existentes.length > 0) sair('já existe webhook desta credencial para essa URL — não cadastro outro (alterar/remover é outro ato)')
 
 // 4. Cadastro (idempotente por url + eventos).
-const idem = createHash('sha256').update(`janus-v6.6.2|${alvo.href}|${EVENTOS.join(',')}`).digest('hex')
+// A API exige a Idempotency-Key no formato UUID v4 (400 com hex cru, 11/12/2026). Derivada do hash de (url, eventos), com
+// os bits de versão (4) e variante (10xx) fixados: determinística, então repetir o comando reaproveita a mesma chave.
+const h = createHash('sha256').update(`janus-v6.6.2|${alvo.href}|${EVENTOS.join(',')}`).digest('hex')
+const variante = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16)
+const idem = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${variante}${h.slice(17, 20)}-${h.slice(20, 32)}`
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(idem)) sair('Idempotency-Key fora do formato UUID v4')
 const r = await monde('POST', '/webhooks', { url: alvo.href, description: DESCRICAO, events: EVENTOS, active: true, secret: segredo },
   { 'Idempotency-Key': idem })
 if (r.status !== 201 && r.status !== 200) sair(`POST /webhooks → ${r.status} ${r.texto.slice(0, 300)}`)
