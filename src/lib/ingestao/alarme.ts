@@ -29,6 +29,7 @@ import {
   type AlarmeContasApiDivergencia, type AlarmeSombraApi,
 } from '@/lib/email/template'
 import { ehBaseIngestao, type BaseIngestao } from './bases'
+import { ehBaseComFonte } from './fonte-bases'
 import type { Json } from '@/types/database'
 
 // `database.ts` regenerado (0280 aplicada) tipa as quatro RPCs desta camada — chamadas
@@ -344,6 +345,11 @@ export function comoAlarmeIngestao(tipoEsperado: string, detalhe: unknown): Alar
       }
       if (o.motivo === 'encolheu') {
         return alvoDe(ROTULO_REGENERACAO_SOMBRA) && lista(o.detalhes) ? (o as unknown as AlarmeSombraApi) : null
+      }
+      if (o.motivo === 'promocao_encolheu') {
+        const numOuNulo = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v))
+        return ehBaseComFonte(o.alvo) && numOuNulo(o.linhasAntes) && numOuNulo(o.linhasDepois)
+          ? (o as unknown as AlarmeSombraApi) : null
       }
       return null
     }

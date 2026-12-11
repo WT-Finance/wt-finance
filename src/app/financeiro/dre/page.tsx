@@ -7,6 +7,8 @@ import { parseRpc } from '@/lib/schemas-rpc'
 import { hojeSP } from '@/lib/fmt'
 import { rpcDre } from '@/lib/dre/rpc-dre'
 import { buscarUltimaCargaMovimentacao } from '@/lib/dre/ultima-carga-movimentacao'
+import { carimboDaBase } from '@/lib/ingestao/fonte-bases'
+import { lerFontesBases } from '@/lib/ingestao/fonte-bases-servidor'
 import {
   dreMensalSchema,
   dreCompMensalSchema,
@@ -132,7 +134,7 @@ export default async function DrePage({
   // `resultados[i]`. O `Promise.all` externo é seguro porque essa função é fail-safe por
   // construção (try/catch → `null`): ela nunca rejeita, então não derruba as outras.
   const empty: RpcLike = { data: null, error: null }
-  const [resultados, ultimaCargaMovimentacao] = await Promise.all([
+  const [resultados, ultimaCargaMovimentacao, fontesBases] = await Promise.all([
     Promise.allSettled([
       ...anosDre.map(a => rpcDre(db, 'get_dre_mensal', { p_ano: a })),
       // "Maiores variações" (v5.7.0) — veio do Fluxo de Caixa. Entra no MESMO estágio:
@@ -153,6 +155,8 @@ export default async function DrePage({
       rpcDre(db, 'get_dre_rateio_csc'),
     ]).then(rs => rs.map(r => (r.status === 'fulfilled' ? r.value : empty))),
     buscarUltimaCargaMovimentacao(),
+    // v6.6.3/M6c: fonte vigente das bases (fail-safe: erro ⇒ tudo `upload`, nunca rejeita).
+    lerFontesBases(),
   ])
 
   const dreAnos = new Map(
@@ -224,6 +228,10 @@ export default async function DrePage({
     centroCusto: centroCorrente?.centro_carregado_em ?? null,
     antecipacoes: centroCorrente?.antecipacoes_atualizado_em ?? null,
   }
+  // v6.6.3/M6c: "Caixa" e "Centro de custo" são bases com chave de fonte; em `api` o carimbo vira o do espelho.
+  // Com `upload` o resultado é o instante de sempre, intocado.
+  const carimboCaixa = carimboDaBase(fontesBases['lancamentos-movimentacao'], ultimaCargaMovimentacao)
+  const carimboCentroCusto = carimboDaBase(fontesBases['lancamentos-centro-custo'], carimbosCentro.centroCusto)
 
   // ── JANELA DO YTD ────────────────────────────────────────────────────────────
   // Quantos meses entram no "YTD" de TODOS os anos comparados. Ancorado em HOJE
@@ -448,17 +456,21 @@ export default async function DrePage({
             vigiarAtraso={false}
           />
           <UltimaAtualizacao
-            iso={ultimaCargaMovimentacao}
+            iso={carimboCaixa.iso}
             prefixo="Caixa · Última atualização em"
             iconSize={12}
             vigiarAtraso={false}
+            fonte={carimboCaixa.fonte}
+            rotulo="Caixa"
           />
           {/* v6.5.1 — as duas fontes da DRE por centro de custo (datas vindas de get_dre_caixa_centro). */}
           <UltimaAtualizacao
-            iso={carimbosCentro.centroCusto}
+            iso={carimboCentroCusto.iso}
             prefixo="Centro de custo · Última atualização em"
             iconSize={12}
             vigiarAtraso={false}
+            fonte={carimboCentroCusto.fonte}
+            rotulo="Centro de custo"
           />
           <UltimaAtualizacao
             iso={carimbosCentro.antecipacoes}

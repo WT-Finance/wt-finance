@@ -7,6 +7,7 @@ import { anosPadrao } from '@/lib/marketing/anos'
 import type { LeituraProporcao } from '@/lib/marketing/proporcao'
 import { fornecedoresMarketingSchema, resumoMarketingSchema } from '@/lib/marketing/schemas'
 import { proporcaoReceitaMarketingSchema } from '@/lib/marketing/schemas-proporcao'
+import { lerFontesBases } from '@/lib/ingestao/fonte-bases-servidor'
 import GastosContent from '@/components/marketing/gastos/gastos-content'
 import ProporcaoReceita from '@/components/marketing/gastos/proporcao-receita'
 import type { Carregado, DadosGastosMarketing, LeituraAno } from '@/lib/marketing/tipos'
@@ -92,7 +93,11 @@ export default async function GastosMarketingPage() {
   const anos = anosPadrao(anoCorrente)
   const db = await getServerClient()
 
-  const lidas = await Promise.all(anos.map(a => lerAnoCompleto(db, a)))
+  // v6.6.3/M6c: a Movimentação alimenta o `ultimaCarga` do cabeçalho; a fonte vigente (fail-safe ⇒ `upload`) em paralelo.
+  const [lidas, fontesBases] = await Promise.all([
+    Promise.all(anos.map(a => lerAnoCompleto(db, a))),
+    lerFontesBases(),
+  ])
 
   const dados: DadosGastosMarketing = {
     anos,
@@ -103,5 +108,11 @@ export default async function GastosMarketingPage() {
   // Card "Proporção sobre a Receita Bruta": uma leitura por ano, na mesma ordem de `anos`.
   const leiturasProporcao = lidas.map(l => l.proporcao)
 
-  return <GastosContent dados={dados} proporcao={<ProporcaoReceita anos={anos} leituras={leiturasProporcao} />} />
+  return (
+    <GastosContent
+      dados={dados}
+      proporcao={<ProporcaoReceita anos={anos} leituras={leiturasProporcao} />}
+      fonteMovimentacao={fontesBases['lancamentos-movimentacao']}
+    />
+  )
 }

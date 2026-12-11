@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from 'react'
 import { fatiasDeFornecedores, fatiasDeResumo, ultimaCargaDe } from '@/lib/marketing/fatias'
 import { rotuloPeriodoAnos } from '@/lib/marketing/periodo'
 import type { DadosGastosMarketing } from '@/lib/marketing/tipos'
+import type { FonteBase } from '@/lib/ingestao/fonte-bases'
 import CabecalhoGastos from './cabecalho-gastos'
 import IndicadoresGastos from './indicadores-gastos'
 import RankingFornecedores from './ranking-fornecedores'
@@ -28,9 +29,11 @@ import TabelaCategorias from './tabela-categorias'
 interface Props {
   dados: DadosGastosMarketing
   proporcao?: ReactNode
+  /** Fonte vigente da base de Movimentação (v6.6.3/M6c); ausente = `upload`. Só afeta o carimbo do topo. */
+  fonteMovimentacao?: FonteBase
 }
 
-export default function GastosContent({ dados, proporcao }: Props) {
+export default function GastosContent({ dados, proporcao, fonteMovimentacao }: Props) {
   const { anos, hoje, porAno } = dados
 
   const periodo = useMemo(() => rotuloPeriodoAnos(anos, hoje), [anos, hoje])
@@ -40,7 +43,7 @@ export default function GastosContent({ dados, proporcao }: Props) {
 
   return (
     <div className="space-y-6">
-      <CabecalhoGastos ultimaCarga={ultimaCarga} />
+      <CabecalhoGastos ultimaCarga={ultimaCarga} fonteMovimentacao={fonteMovimentacao} />
 
       <div className="space-y-6">
         <IndicadoresGastos

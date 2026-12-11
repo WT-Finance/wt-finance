@@ -376,6 +376,7 @@ export type Database = {
       estante_remover_livro: { Args: { p_id: number }; Returns: Json }
       excluir_cliente_corp: { Args: { p_id: number }; Returns: Json }
       fatura_emissao_existentes: { Args: { p_refs: string[] }; Returns: Json }
+      fonte_bases: { Args: never; Returns: Json }
       gerencial_desfazer_linha: { Args: { p_diario_id: number }; Returns: Json }
       gerencial_desfazer_lote: { Args: { p_lote: number }; Returns: Json }
       gerencial_historico_lote: { Args: { p_lote: number }; Returns: Json }

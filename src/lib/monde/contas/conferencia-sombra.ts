@@ -2,6 +2,7 @@ import type { MondeDb } from '../ingest'
 import type { DependenciasAlarme } from '../vendas-produto/conferencia'
 import type { AlarmeSombraApi, BaseSombra, TipoRegeneracaoSombra } from '@/lib/email/template'
 import { dataEmSP } from '@/lib/ingestao/grafo'
+import type { BaseIngestao } from '@/lib/ingestao/bases'
 import { abrirIncidente, resolverIncidente, marcarNotificado, comoAlarmeIngestao } from '@/lib/ingestao/alarme'
 import { enviarAlarmeIngestao } from '@/lib/email/alarme-ingestao'
 import {
@@ -190,6 +191,34 @@ export interface SaudeLida {
   regeneracao: Record<TipoRegeneracaoSombra, RegeneracaoLida[]>
   /** Instante (ms) da última conferência da base; `null` = nunca. */
   conferencias: Record<BaseSombra, number | null>
+  /** Última promoção de cada base com chave `api` (0325). Vazio = tudo `upload` OU a chave `promocao` ainda não vem. */
+  promocao: PromocaoLida[]
+}
+
+export type SituacaoPromocao = 'ok' | 'sem_mudanca' | 'encolheu' | 'pulado'
+export interface PromocaoLida {
+  base: BaseIngestao
+  situacao: SituacaoPromocao
+  linhas: number | null
+  linhasAntes: number | null
+}
+
+/** As cinco bases da chave de fonte (`monde.sb_fonte`, 0325). */
+export const BASES_FONTE: readonly BaseIngestao[] = [
+  'lancamentos-movimentacao', 'lancamentos-aberto', 'contas-receber', 'lancamentos-centro-custo', 'lancamentos-operacao',
+]
+
+/** `promocao` é auxiliar: ausente/nula/malformada ⇒ vazio, e item que não se entende é ignorado (nunca derruba a saúde). */
+function lerPromocoes(v: unknown): PromocaoLida[] {
+  if (!Array.isArray(v)) return []
+  const out: PromocaoLida[] = []
+  for (const el of v) {
+    const p = objeto(el)
+    if (!p || typeof p.base !== 'string' || !BASES_FONTE.includes(p.base as BaseIngestao)) continue
+    const situacao: SituacaoPromocao = p.situacao === 'ok' || p.situacao === 'sem_mudanca' || p.situacao === 'encolheu' ? p.situacao : 'pulado'
+    out.push({ base: p.base as BaseIngestao, situacao, linhas: numeroOuNulo(p.linhas) ?? null, linhasAntes: numeroOuNulo(p.linhas_antes) ?? null })
+  }
+  return out
 }
 
 function lerRegeneracoes(v: unknown): RegeneracaoLida[] | null {
@@ -222,7 +251,7 @@ export function lerSaude(data: unknown): SaudeLida | null {
     if (t === null) return null
     conferencias[base] = t
   }
-  return { agora, regeneracao: { principal, operacao }, conferencias }
+  return { agora, regeneracao: { principal, operacao }, conferencias, promocao: lerPromocoes(o.promocao) }
 }
 
 export interface GravacaoSombra {
@@ -308,6 +337,11 @@ export interface AvaliacaoSaude {
   /** Todas as condições de saúde PRESENTES agora; as ausentes resolvem. */
   parada: Partial<Record<TipoRegeneracaoSombra, Extract<AlarmeSombraApi, { motivo: 'parada' }>>>
   encolheu: Partial<Record<TipoRegeneracaoSombra, Extract<AlarmeSombraApi, { motivo: 'encolheu' }>>>
+  /** Promoção que encolheu, por base da chave de fonte (a última promoção da base é `encolheu`). */
+  promocaoEncolheu: Partial<Record<BaseIngestao, Extract<AlarmeSombraApi, { motivo: 'promocao_encolheu' }>>>
+  /** Bases da chave cujo alarme de promoção deve RESOLVER: última promoção `ok`/`sem_mudanca` ou base sem promoção
+   *  (voltou a upload). Base com `pulado` não entra aqui nem em `promocaoEncolheu`: não abre nem resolve. */
+  promocaoResolver: BaseIngestao[]
   /** Bases sem conferência hoje (SP) e com regeneração do seu tipo concluída hoje (SP), que NÃO estão bloqueadas. */
   devidas: BaseSombra[]
   /** Bases cujo tipo de regeneração encolheu: não são conferidas nesta execução. */
@@ -334,6 +368,15 @@ export function avaliarSaude(s: SaudeLida): AvaliacaoSaude {
       if (detalhes.length > 0) encolheu[tipo] = { tipo: TIPO_ALARME_SOMBRA, motivo: 'encolheu', alvo: tipo, detalhes }
     }
   }
+  const promocaoEncolheu: AvaliacaoSaude['promocaoEncolheu'] = {}
+  const promocaoResolver: BaseIngestao[] = []
+  for (const base of BASES_FONTE) {
+    const p = s.promocao.find((x) => x.base === base)
+    if (!p) { promocaoResolver.push(base); continue }
+    if (p.situacao === 'encolheu') {
+      promocaoEncolheu[base] = { tipo: TIPO_ALARME_SOMBRA, motivo: 'promocao_encolheu', alvo: base, linhasAntes: p.linhasAntes, linhasDepois: p.linhas }
+    } else if (p.situacao !== 'pulado') promocaoResolver.push(base)
+  }
   const devidas: BaseSombra[] = []
   const bloqueadas: BaseSombra[] = []
   for (const base of BASES_SOMBRA) {
@@ -347,7 +390,7 @@ export function avaliarSaude(s: SaudeLida): AvaliacaoSaude {
     if (conf === null || diaSP(conf) !== hoje) devidas.push(base)
   }
   const sem = s.regeneracao.operacao[0]?.avisos.linhas_venda_sem_operacao
-  return { parada, encolheu, devidas, bloqueadas, linhasVendaSemOperacao: typeof sem === 'number' ? sem : null }
+  return { parada, encolheu, promocaoEncolheu, promocaoResolver, devidas, bloqueadas, linhasVendaSemOperacao: typeof sem === 'number' ? sem : null }
 }
 
 // ── Classificação estática (pura) ─────────────────────────────────────────────────────────────────────────────────
@@ -458,6 +501,8 @@ export interface ResumoSombra {
   saude: {
     parada: Record<TipoRegeneracaoSombra, boolean>
     encolheu: Record<TipoRegeneracaoSombra, boolean>
+    /** Bases da chave de fonte cuja última promoção encolheu (a cópia anterior segue valendo). */
+    promocaoEncolheu: BaseIngestao[]
     /** Alarmes de saúde: `abertos` = aberturas NOVAS desta execução (incidente já aberto não conta); `resolvidos` = resoluções
      *  chamadas (a RPC é tolerante); `falhas` = os que não puderam ser aplicados (serão refeitos na próxima hora). */
     alarmes: { abertos: number; notificados: number; resolvidos: number; falhas: number }
@@ -626,18 +671,27 @@ export async function executarConferenciaSombra(op: OpcoesConferenciaSombra): Pr
     if (sem.length > 0) op.onLog(`[contas/conferencia-sombra] regeneração ${tipo}: contagem ausente ou não numérica em ${sem.join(', ')} — não avaliada para "encolheu".`)
   }
   const alarmesSaude = { abertos: 0, notificados: 0, resolvidos: 0, falhas: 0 }
+  // Uma condição de saúde = (chave do incidente, alarme presente ou `null` para resolver). Promoção `pulado` nem entra.
+  const condicoes: { chave: string; alarme: AlarmeSombraApi | null }[] = []
   for (const tipo of ['principal', 'operacao'] as const) {
     for (const [motivo, alarme] of [['parada', av.parada[tipo]], ['encolheu', av.encolheu[tipo]]] as const) {
-      const chave = chaveAlarmeSombra(motivo, tipo)
-      try {
-        const r = alarme ? await abrir(chave, alarme) : await resolver(chave)
-        if (r.falha !== null) { alarmesSaude.falhas++; op.onLog(`[contas/conferencia-sombra] alarme ${chave}: ${r.falha} — será refeito na próxima execução.`) }
-        else if (alarme) { if (r.novo) alarmesSaude.abertos++; if (r.notificado) alarmesSaude.notificados++ }
-        else alarmesSaude.resolvidos++
-      } catch (e) {
-        alarmesSaude.falhas++
-        op.onLog(`[contas/conferencia-sombra] alarme ${chave}: erro — ${e instanceof Error ? e.message : String(e)}`)
-      }
+      condicoes.push({ chave: chaveAlarmeSombra(motivo, tipo), alarme: alarme ?? null })
+    }
+  }
+  for (const base of BASES_FONTE) {
+    const aberto = av.promocaoEncolheu[base]
+    if (aberto) condicoes.push({ chave: chaveAlarmeSombra('promocao_encolheu', base), alarme: aberto })
+    else if (av.promocaoResolver.includes(base)) condicoes.push({ chave: chaveAlarmeSombra('promocao_encolheu', base), alarme: null })
+  }
+  for (const { chave, alarme } of condicoes) {
+    try {
+      const r = alarme ? await abrir(chave, alarme) : await resolver(chave)
+      if (r.falha !== null) { alarmesSaude.falhas++; op.onLog(`[contas/conferencia-sombra] alarme ${chave}: ${r.falha} — será refeito na próxima execução.`) }
+      else if (alarme) { if (r.novo) alarmesSaude.abertos++; if (r.notificado) alarmesSaude.notificados++ }
+      else alarmesSaude.resolvidos++
+    } catch (e) {
+      alarmesSaude.falhas++
+      op.onLog(`[contas/conferencia-sombra] alarme ${chave}: erro — ${e instanceof Error ? e.message : String(e)}`)
     }
   }
 
@@ -956,6 +1010,7 @@ export async function executarConferenciaSombra(op: OpcoesConferenciaSombra): Pr
     saude: {
       parada: { principal: !!av.parada.principal, operacao: !!av.parada.operacao },
       encolheu: { principal: !!av.encolheu.principal, operacao: !!av.encolheu.operacao },
+      promocaoEncolheu: BASES_FONTE.filter((b) => !!av.promocaoEncolheu[b]),
       alarmes: alarmesSaude,
       linhasVendaSemOperacao: av.linhasVendaSemOperacao,
     },

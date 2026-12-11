@@ -683,6 +683,18 @@ export type AlarmeSombraApi =
       /** Uma linha por tabela que encolheu: 'rótulo: antes → depois'. */
       detalhes: string[]
     }
+  | {
+      tipo:  'sombra_api'
+      motivo: 'promocao_encolheu'
+      /** Base da chave de fonte (a que está em `api`) cuja última promoção encolheu. */
+      alvo:  BaseIngestao
+      /** Linhas da cópia que segue valendo para a tela; `null` = não informado. */
+      linhasAntes: number | null
+      /** Linhas da sombra recusada; `null` = não informado. */
+      linhasDepois: number | null
+    }
+
+const linhasPromocao = (n: number | null): string => (n === null ? '—' : numPt(n))
 
 /** Um alarme de ingestão JÁ DECIDIDO — `enviarAlarmeIngestao`/este template não decidem se
  *  há alarme, só formatam e enviam o que outro módulo decidiu (anexo v6.0.0/M6 §5). */
@@ -887,6 +899,15 @@ function montarCorpoAlarme(a: AlarmeIngestao): CorpoAlarme {
             ],
             lista: { rotulo: 'Tabelas (antes → depois)', itens: listaTruncadaAlarme(a.detalhes) },
           }
+        case 'promocao_encolheu':
+          return {
+            titulo: `Promoção da base não aconteceu (sombra encolheu) — ${ROTULO_BASE[a.alvo]}`,
+            linhas: [
+              ['Base', ROTULO_BASE[a.alvo]],
+              ['Linhas (cópia anterior → sombra)', `${linhasPromocao(a.linhasAntes)} → ${linhasPromocao(a.linhasDepois)}`],
+              ['Efeito nas telas', 'a cópia anterior segue valendo — a tela não recebeu a sombra menor'],
+            ],
+          }
       }
   }
 }
@@ -929,6 +950,8 @@ function primeiraLinhaAlarme(a: AlarmeIngestao): string {
             : `A SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" NUNCA foi regenerada. Nenhuma tela mudou: a sombra roda em paralelo ao upload.`
         case 'encolheu':
           return `A última regeneração da SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" ficou MENOR que a anterior em ${numPt(a.detalhes.length)} tabela(s) — a conferência dessa sombra foi suspensa até a próxima regeneração. Nenhuma tela mudou: a sombra roda em paralelo ao upload.`
+        case 'promocao_encolheu':
+          return `A promoção da base "${ROTULO_BASE[a.alvo]}" foi RECUSADA: a sombra regenerada veio menor que a última cópia promovida (${linhasPromocao(a.linhasAntes)} → ${linhasPromocao(a.linhasDepois)} linhas). A cópia anterior segue valendo para a tela. O alarme fica aberto até uma promoção voltar ao normal.`
       }
   }
 }
@@ -951,6 +974,7 @@ function assuntoBaseAlarme(a: AlarmeIngestao): string {
         case 'divergencia': return `${numPt(a.reais)} item(ns) da sombra divergem do upload — ${ROTULO_BASE_SOMBRA[a.alvo]}`
         case 'parada':      return `Regeneração da sombra parada — ${ROTULO_REGENERACAO_SOMBRA[a.alvo]}`
         case 'encolheu':    return `Sombra encolheu — ${ROTULO_REGENERACAO_SOMBRA[a.alvo]}`
+        case 'promocao_encolheu': return `Promoção recusada (sombra encolheu) — ${ROTULO_BASE[a.alvo]}`
       }
   }
 }

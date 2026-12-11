@@ -13,7 +13,7 @@ import { templateAlarmeIngestao, type AlarmeSombraApi, type BaseSombra } from '@
 import { rotuloAlarme } from '@/components/admin/ingestao/tipos'
 import type { ApiConferencia } from './conferencia'
 import {
-  avaliarSaude, classificarEstatico, decidirAlarmeSombra, executarConferenciaSombra, lerConferirSombra,
+  avaliarSaude, BASES_FONTE, classificarEstatico, decidirAlarmeSombra, executarConferenciaSombra, lerConferirSombra,
   lerGravacaoSombra, lerProvas, lerSaude, linhaAmostraSombra, statusDaSombra, tabelasQueEncolheram,
   TIPO_ALARME_SOMBRA, type ItemSombra, type ResumoSombra, type SaidaBaseSombra,
 } from './conferencia-sombra'
@@ -37,9 +37,12 @@ const reg = (concluida: string, contagens: Record<string, unknown>, avisos: Reco
 
 interface SaudeOver {
   principal?: unknown[]; operacao?: unknown[]; conf?: Partial<Record<BaseSombra, string | null>>; agora?: string
+  /** 0325: ausente = a chave `promocao` NÃO vem (RPC antes da migration). */
+  promocao?: unknown
 }
 function saude(o: SaudeOver = {}) {
   return {
+    ...(o.promocao === undefined ? {} : { promocao: o.promocao }),
     agora: o.agora ?? AGORA,
     regeneracao: { ultimas: o.principal ?? [reg(REG_NOVA, CONT_P), reg(REG_ANT, CONT_P)] },
     operacao: { ultimas: o.operacao ?? [reg(REG_NOVA, CONT_O, { linhas_venda_sem_operacao: 100 }), reg(REG_ANT, CONT_O, { linhas_venda_sem_operacao: 100 })] },
@@ -296,8 +299,57 @@ describe('executarConferenciaSombra — saúde (toda execução)', () => {
     for (const chave of ['parada:principal', 'parada:operacao', 'encolheu:principal', 'encolheu:operacao']) {
       expect(c.alarme.resolverIncidente).toHaveBeenCalledWith(TIPO_ALARME_SOMBRA, chave)
     }
+    // promoção: sem base com chave api ⇒ as cinco bases resolvem (voltou a upload)
+    for (const b of BASES_FONTE) expect(c.alarme.resolverIncidente).toHaveBeenCalledWith(TIPO_ALARME_SOMBRA, `promocao_encolheu:${b}`)
     expect(c.alarme.abrirIncidente).not.toHaveBeenCalled()
-    expect(r.saude.alarmes).toMatchObject({ abertos: 0, resolvidos: 4, falhas: 0 })
+    expect(r.saude.alarmes).toMatchObject({ abertos: 0, resolvidos: 9, falhas: 0 })
+    expect(r.saude.promocaoEncolheu).toEqual([])
+  })
+
+  it('promoção encolheu: abre por base (alvo = base da chave) e notifica; ok/sem_mudanca resolvem; pulado não mexe', async () => {
+    const c = criar({
+      saude: saude({
+        conf: { fluxo: CONF_NOVA, centro: CONF_NOVA, 'contas-receber': CONF_NOVA, operacao: CONF_NOVA },
+        promocao: [
+          { base: 'lancamentos-aberto', situacao: 'encolheu', linhas: 100, linhas_antes: 5000, promovida_em: REG_NOVA },
+          { base: 'contas-receber', situacao: 'ok', linhas: 20000, linhas_antes: 19000, promovida_em: REG_NOVA },
+          { base: 'lancamentos-movimentacao', situacao: 'sem_mudanca', linhas: 100000, linhas_antes: 100000, promovida_em: REG_NOVA },
+          { base: 'lancamentos-operacao', situacao: 'pulado', linhas: null, linhas_antes: null, promovida_em: REG_NOVA },
+        ],
+      }),
+    })
+    const r = await c.run()
+    expect(c.alarme.abrirIncidente).toHaveBeenCalledWith(TIPO_ALARME_SOMBRA, 'promocao_encolheu:lancamentos-aberto',
+      { tipo: 'sombra_api', motivo: 'promocao_encolheu', alvo: 'lancamentos-aberto', linhasAntes: 5000, linhasDepois: 100 })
+    expect(c.alarme.enviarAlarmeIngestao).toHaveBeenCalledTimes(1)
+    const resolvidos = c.alarme.resolverIncidente.mock.calls.map((x) => x[1] as string)
+    expect(resolvidos).toContain('promocao_encolheu:contas-receber')
+    expect(resolvidos).toContain('promocao_encolheu:lancamentos-movimentacao')
+    expect(resolvidos).toContain('promocao_encolheu:lancamentos-centro-custo')   // sem promoção = voltou a upload
+    expect(resolvidos).not.toContain('promocao_encolheu:lancamentos-operacao')   // pulado
+    expect(resolvidos).not.toContain('promocao_encolheu:lancamentos-aberto')
+    expect(r.saude.promocaoEncolheu).toEqual(['lancamentos-aberto'])
+  })
+
+  it('promoção: chave ausente = vazio (nunca ilegível); malformada/desconhecida é ignorada sem derrubar a saúde', () => {
+    expect(lerSaude(saude())!.promocao).toEqual([])
+    expect(lerSaude(saude({ promocao: null }))!.promocao).toEqual([])
+    expect(lerSaude(saude({ promocao: 'x' }))!.promocao).toEqual([])
+    const s = lerSaude(saude({ promocao: [
+      { base: 'base-inexistente', situacao: 'ok' }, 'lixo',
+      { base: 'contas-receber', situacao: 'nova-situacao', linhas: 1, linhas_antes: 2 },
+    ] }))!
+    expect(s.promocao).toEqual([{ base: 'contas-receber', situacao: 'pulado', linhas: 1, linhasAntes: 2 }])
+  })
+
+  it('promoção (puro): encolheu abre; ok/sem_mudanca/ausente resolvem; pulado não abre nem resolve', () => {
+    const a = avaliarSaude(lerSaude(saude({ promocao: [
+      { base: 'lancamentos-aberto', situacao: 'encolheu', linhas: 0, linhas_antes: 10 },
+      { base: 'contas-receber', situacao: 'ok', linhas: 5, linhas_antes: 5 },
+      { base: 'lancamentos-operacao', situacao: 'pulado', linhas: null, linhas_antes: null },
+    ] }))!)
+    expect(Object.keys(a.promocaoEncolheu)).toEqual(['lancamentos-aberto'])
+    expect(a.promocaoResolver).toEqual(['lancamentos-movimentacao', 'contas-receber', 'lancamentos-centro-custo'])
   })
 
   it('parada: abre o alarme do tipo (notifica na abertura); a outra regeneração resolve', async () => {
@@ -1001,6 +1053,7 @@ describe('alarme sombra_api — e-mail, reenvio e rótulo', () => {
   const parada: AlarmeSombraApi = { tipo: 'sombra_api', motivo: 'parada', alvo: 'operacao', horasSemRegenerar: 52, ultimaRegeneracaoEm: '09/12/2026 às 00:00' }
   const nunca: AlarmeSombraApi = { tipo: 'sombra_api', motivo: 'parada', alvo: 'principal', horasSemRegenerar: null, ultimaRegeneracaoEm: null }
   const encolheu: AlarmeSombraApi = { tipo: 'sombra_api', motivo: 'encolheu', alvo: 'principal', detalhes: ['Em aberto: 5.000 → 100'] }
+  const promo: AlarmeSombraApi = { tipo: 'sombra_api', motivo: 'promocao_encolheu', alvo: 'lancamentos-aberto', linhasAntes: 5000, linhasDepois: 100 }
   const volta = (a: AlarmeSombraApi) => comoAlarmeIngestao(TIPO_ALARME_SOMBRA, JSON.parse(JSON.stringify(a)))
 
   it('divergência: o e-mail EXIGE os dados no corpo e diz que é a SOMBRA', () => {
@@ -1026,8 +1079,19 @@ describe('alarme sombra_api — e-mail, reenvio e rótulo', () => {
     expect(t.assunto).toContain('Sombra encolheu')
     for (const trecho of ['Em aberto: 5.000 → 100', 'suspensa']) expect(t.text).toContain(trecho)
   })
+  it('promoção encolheu: o e-mail diz a base, antes → depois e que a cópia anterior segue valendo', () => {
+    const t = templateAlarmeIngestao(promo, { teste: false, link: null })
+    expect(t.assunto).toContain('Promoção recusada')
+    for (const trecho of ['Lançamentos por Vencimento (em aberto)', '5.000 → 100', 'cópia anterior segue valendo']) {
+      expect(t.text).toContain(trecho)
+      expect(t.html).toContain(trecho)
+    }
+    expect(templateAlarmeIngestao({ ...promo, linhasAntes: null } as AlarmeSombraApi, { teste: false, link: null }).text).toContain('— → 100')
+  })
   it('o detalhe gravado é reidratado pelo vigia (JSON ida e volta) — sem o ramo o reenvio sumiria em silêncio', () => {
-    for (const a of [diverg, parada, nunca, encolheu]) expect(volta(a)).toEqual(a)
+    for (const a of [diverg, parada, nunca, encolheu, promo, { ...promo, linhasAntes: null } as AlarmeSombraApi]) expect(volta(a)).toEqual(a)
+    expect(volta({ ...promo, alvo: 'fluxo' } as never)).toBeNull()
+    expect(volta({ ...promo, linhasDepois: 'x' } as never)).toBeNull()
     expect(volta({ ...diverg, alvo: 'base-inexistente' } as never)).toBeNull()
     expect(volta({ ...diverg, alvo: 'principal' } as never)).toBeNull()       // alvo de outro motivo
     expect(volta({ ...parada, alvo: 'fluxo' } as never)).toBeNull()

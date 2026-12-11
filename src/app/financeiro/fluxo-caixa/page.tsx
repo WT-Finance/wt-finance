@@ -19,6 +19,8 @@ import GatilhoAjuda from '@/components/ui/gatilho-ajuda'
 import TempoVidaCaixa from '@/components/financeiro/tempo-vida-caixa'
 import UltimaAtualizacao from '@/components/metas/ultima-atualizacao'
 import { buscarUltimaCargaDaBase } from '@/lib/ingestao/ultima-carga-da-base'
+import { carimboDaBase } from '@/lib/ingestao/fonte-bases'
+import { lerFontesBases } from '@/lib/ingestao/fonte-bases-servidor'
 import {
   repasseMensalSchema, horizonteSchema, runwaySemanalSchema, saldoCaixaSchema,
   coberturaSchema, previstoDiarioSchema, saldoRepasseSchema,
@@ -155,6 +157,7 @@ export default async function FluxoCaixaPage({
     ultimaCargaMovimentacao,
     ultimaCargaAberto,
     antecipacoesRes,
+    fontesBases,
   ] = await Promise.all([
     Promise.allSettled([
       rpc('get_fluxo_caixa_mensal_v3'),
@@ -172,7 +175,12 @@ export default async function FluxoCaixaPage({
     buscarUltimaCargaDaBase('lancamentos-movimentacao'),
     buscarUltimaCargaDaBase('lancamentos-aberto'),
     antecipacoesPromise,
+    // v6.6.3/M6c: fonte vigente das bases (fail-safe: erro ⇒ tudo `upload`, nunca rejeita).
+    lerFontesBases(),
   ])
+
+  const carimboMovimentacao = carimboDaBase(fontesBases['lancamentos-movimentacao'], ultimaCargaMovimentacao)
+  const carimboAberto = carimboDaBase(fontesBases['lancamentos-aberto'], ultimaCargaAberto)
 
   const fluxoMensalRows    = unwrapRpc<FluxoMensalV3Row[]>(fluxoMensalRes, 'get_fluxo_caixa_mensal_v3') ?? []
 
@@ -236,16 +244,20 @@ export default async function FluxoCaixaPage({
       <div className="flex justify-end mb-2">
         <div className="flex flex-col items-end gap-y-0.5 text-2xs">
           <UltimaAtualizacao
-            iso={ultimaCargaMovimentacao}
+            iso={carimboMovimentacao.iso}
             prefixo="Movimentação · Última atualização em"
             iconSize={12}
             vigiarAtraso={false}
+            fonte={carimboMovimentacao.fonte}
+            rotulo="Movimentação"
           />
           <UltimaAtualizacao
-            iso={ultimaCargaAberto}
+            iso={carimboAberto.iso}
             prefixo="Em aberto · Última atualização em"
             iconSize={12}
             vigiarAtraso={false}
+            fonte={carimboAberto.fonte}
+            rotulo="Em aberto"
           />
         </div>
       </div>

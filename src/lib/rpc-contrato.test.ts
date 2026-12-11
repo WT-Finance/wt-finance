@@ -49,6 +49,8 @@ import { montarAnoCentro } from './dre-centro/montar'
 import { LINHA_RES } from './dre-centro/visoes'
 import { rateioCscSchema } from './dre-centro/rateio'
 import { tokenMaquina, credencialConfigurada } from './auth/credencial-maquina'
+import { BASES_COM_FONTE } from './ingestao/fonte-bases'
+import { fonteBasesSchema } from './ingestao/fonte-bases-rpc'
 
 // CONTRATO das RPCs críticas (números que a diretoria vê). Bate via REST com a
 // credencial de VERIFICAÇÃO (`verificador`, v6.0.0 — antes era a service role) e valida SHAPE + INVARIANTES de
@@ -3940,6 +3942,23 @@ describe.skipIf(!ON || !DB_URL)('contrato RBAC — DRE de caixa por centro: usu�
       }
     } finally {
       await c.end()
+    }
+  })
+})
+
+// v6.6.3/M6c (0325) — `fonte_bases()` decide o carimbo D3 ("Atualizado às HH:MM · API Monde") das 5 bases com chave de
+// fonte. O schema do app tem de validar o retorno REAL, e a ordem/o conjunto das bases tem de ser o que o front conhece
+// (`BASES_COM_FONTE`): base nova no banco sem par no front some do carimbo em silêncio (o parser a ignora).
+describe.skipIf(!ON)('contrato RPC — fonte_bases (carimbo D3, 0325)', () => {
+  it('fonteBasesSchema valida o retorno real: as 5 bases, em ordem, fonte upload|api, sem data quando upload', async () => {
+    const itens = fonteBasesSchema.parse(await rpc('fonte_bases', {}))
+    expect(itens.map(i => i.base)).toEqual([...BASES_COM_FONTE])
+    for (const i of itens) {
+      expect(['upload', 'api']).toContain(i.fonte)
+      if (i.fonte === 'upload') {
+        expect(i.espelho_ate ?? null).toBeNull()
+        expect(i.promovida_em ?? null).toBeNull()
+      }
     }
   })
 })

@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-11 (v6.6.3: **M5 concluída — 0319–0323 APLICADAS**; carga D9 concluída; próximo M6; PR #323 draft. Antes: pós-merge da v6.6.2 — PR #322 mergeado às 08:40; crons de contas ligados às 08:55).
+Última atualização: 2026-12-11 (v6.6.3: **M6a concluída — 0324 APLICADA**; M6b/M6c commitadas com a **0325 PRONTA e NÃO aplicada** em `supabase/patches/`; PR #323 draft. Antes: pós-merge da v6.6.2 — PR #322 mergeado às 08:40; crons de contas ligados às 08:55).
 
 ---
 
@@ -55,7 +55,8 @@ das cinco bases + chave por base, **todas desligadas**; nenhuma tela muda; ligar
 **2 semanas** de conferência sem real nova + fato-sombra igual ao centavo nos meses fechados (D2 — muda o protocolo da
 série de ~4 para 2 semanas; os 12 permanentes da Movimentação numa lista nominal que não conta). `origin/main` mesclado na
 branch em 11/12. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. **0319 a 0323
-APLICADAS em 11/12** (todas aditivas). Migration livre **0324**, ADR livre **0188**.
+APLICADAS em 11/12** (todas aditivas) e **0324 APLICADA em 11/12** (M6a). Banco na **0324**; a **0325** está pronta em
+`supabase/patches/` (NÃO aplicada). ADR livre **0188**.
 
 - **Validação briefing × repo e M2 feitas em 11/12** (briefing §8): Movimentação com a regra da 0318 fecha jan–set/2026 ao
   centavo por categoria; o robô de Operação reparte por lançamento × venda (sem desempate); releitura das vendas antigas
@@ -83,8 +84,8 @@ APLICADAS em 11/12** (todas aditivas). Migration livre **0324**, ADR livre **018
   conta no espelho (1.080/1.080). `next dev` parado; nenhum processo local de pé.
 - **M5 concluída (11/12, commit `47a25433`, briefing §11–§11.2) — 0323 APLICADA 17:28 UTC:**
   - **Regenerações:** 2 jobs `pg_cron` direto no banco, `monde-sb-regenerar` às 13 e `-operacao` às 19 (horas 3,4,5
-    UTC), com guarda "já regenerou hoje (SP)". **1ª execução agendada às 00:13/00:19 SP de 12/12, antes do merge:**
-    escreve só nas tabelas-sombra.
+    UTC), com guarda "já regenerou hoje (SP)". **Substituídos pela M6a:** ficaram INATIVOS; quem regenera é o ciclo
+    horário da 0324 (escreve só nas tabelas-sombra).
   - **Conferência:** passo novo do modo `contas-conferencia` (`conferencia-sombra.ts`). Confere as 4 bases, classifica e
     prova pelo banco e pela Fase B. Abre alarmes de estado `sombra_api`. **Só roda depois do merge.**
   - **Regra de valor do robô na Operação** (medida): conta avulsa/fatura pelo valor original, conta de venda pelo
@@ -92,11 +93,40 @@ APLICADAS em 11/12** (todas aditivas). Migration livre **0324**, ADR livre **018
   - **Gates:** `revisor-db` e `revisor` em 2 rodadas, ALTOs corrigidos; ensaio revertido 48/48; tsc/lint ok;
     `npm test` 3.252/3.252 asserções; os 6 arquivos de oráculo falham por fixture xlsx ausente (pré-existente, ambiente);
     build ok.
-- **Próximo (M6):**
-  - chave de fonte por base, toda DESLIGADA;
-  - carimbo da D3;
-  - custo por tick;
-  - guarda "encolheu" na promoção.
+- **M6a concluída (11/12, commit `06189fee`) — 0324 APLICADA:** projeção estreita `monde.sb_conta`/`sb_venda` + ciclo
+  `monde_sb_ciclo` em **pg_cron horário `14 * * * *`** (D4: o quente mediu 46–54 s contra teto de 30 s ⇒ horário, registrar
+  ao Yan); os 2 jobs diários da 0323 ficaram **inativos**; conferência da sombra passou a critério diário (SP). 1º ciclo
+  horário em produção: 20:14 UTC de 11/12 (conferir em `monde.sb_ciclo`).
+- **M6b + M6c commitadas (11/12) com a 0325 NÃO APLICADA** (a máquina precisou desligar antes da janela de aplicar):
+  - `supabase/patches/0325_monde_fonte_chave_promocao.sql` (sha256 `7e29e3a5…2ce53`): chave de fonte por base (toda em
+    `upload`), cópias `monde.api_*`, promoção com guarda "encolheu", `monde_sb_pode_ligar`, `monde_sb_fonte_definir`,
+    `fonte_bases()`. `revisor-db` 2 rodadas: C1 (pg_safeupdate: `DELETE ... WHERE true`), A1 (lock 4017001 na dimensão de
+    Weddings), A2 (`LOCK ... NOWAIT` das cruas antes do 4017050) e os MÉDIOs corrigidos; re-revisão APROVADA COM RESSALVAS.
+    DOWN em `supabase/patches/0325-rollback-corpos-vivos.sql` (catálogo vivo de 11/12, 7 funções).
+  - Ensaio revertido v1: 61/69 (as falhas eram do próprio ensaio + DRE por centro em api medida em transação inchada);
+    v2 (com A1/M1/M2/ANALYZE/dimensão hoje×hoje): ver `~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0325-v2.log`.
+  - TS: alarme `promocao_encolheu:<base>` (conferencia-sombra/template/alarme), script `scripts/monde/fonte-base.mjs`,
+    carimbo D3 (`fonte-bases*.ts`, `UltimaAtualizacao` modo api, 5 bases nas telas). `revisor` APROVADO (só BAIXOs,
+    corrigidos). Unit 528/528, tsc/lint ok. **Até a 0325 ser aplicada:** o caso `fonte_bases` do `rpc-contrato` reprova
+    e as telas logam `[RPC fonte_bases]` e caem em upload (render idêntico) — **aplicar a 0325 ANTES do merge**.
+- **RETOMADA (próxima sessão), nesta ordem:**
+  1. Ler `ensaio-0325-v2.log` (sonda) — tudo OK? A DRE por centro em api × upload nas mesmas condições.
+  2. Conferir numeração (`ls supabase/migrations/ ../*/supabase/migrations/ | tail`) e `git mv` a 0325 de
+     `supabase/patches/` para `supabase/migrations/` (sha256 igual ao acima).
+  3. `node ~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0325-mini.mjs supabase/migrations/0325_…sql` (fora do :14).
+  4. `npm run db:migrate -- --aditiva` logo depois de um tick de contas (:10/:25/:40/:55) e longe do :14.
+  5. `npm run db:baseline`; gerar tipos e conferir `fonte_bases: { Args: never; Returns: Json }` em `database.ts`; REST
+     service_role: `fonte_bases`, `monde_sb_promover` (= `sem_api`), `monde_sb_pode_ligar`, `monde_sb_saude`;
+     `rpc-contrato` (caso `fonte_bases`); `derivar-allowlist.mjs` confere o GRANT do verificador.
+  6. Commit "0325 APLICADA" + push; `verificador-visual` do carimbo (com tudo em upload = idêntico); fechar M6 e ir à **M7**.
+- **Registros da M6 para o out-briefing/Yan:** cadência horária (D4) e custo com as 5 em api (ciclo ~290 s e ~290 MB de
+  WAL quando tudo muda — medido em transação revertida); upload de Movimentação/Em aberto/Operação pode cair em 55P03 se
+  cair na janela da promoção horária (só com base em api) — refazer; `sb_promocao` sem poda; alarme de `contas_novas` e de
+  `pulado` persistente pendentes (hoje só no log); M2 tira a saída de emergência de CR/Centro com crua vazia;
+  `sb_upload_linhas` lê a crua com espera; fotos de CR podem ficar fora de sincronia com promoção `encolheu`/`pulado`;
+  `pode_ligar('lancamentos-aberto')` também exige a sombra `fluxo` (mais estrito que o §12.4; revisor-db M7).
+  **Produto (Yan):** régua de atraso no modo api; formatos mistos de carimbo; "Caixa" da Geral = espelho mais antigo de
+  Movimentação e Em aberto (o §12.2 dizia "segue a Movimentação"); o carimbo mostra `espelho_ate`; `anos_com_centro` em api.
 
   Depois vem a **M7**: medição real, revisores e `/fechamento-versao`.
 - 🔴 **D12 — Yan:** quais operações a base deve conter? O robô copia só 229 desde 2024; a API mostra ~190 a mais
