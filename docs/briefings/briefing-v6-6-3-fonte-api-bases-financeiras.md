@@ -182,7 +182,8 @@ de Operação). Voltar a `upload` é a mesma chave, sem migration.
 - **D8 — Welcome: manter igual** — nenhuma das cinco bases ganha filtro.
 - **D9 — Operação antes de 2024: decidir pelo CUSTO medido na M2.** Barato → estender o histórico do espelho até 10/2022
   só para contas com operação; caro → congelar as linhas antigas do último upload. **Checkpoint: o número vai ao Yan antes
-  de implementar** essa parte.
+  de implementar** essa parte. ✅ **Respondida em 11/12: ESTENDER** (custo medido no §8, item 7: ~375 linhas no Histórico,
+  uma vez, + ~1.100 detalhes de conta filtrados pelos números que o robô cita antes de 2024).
 - **D10 (nova) — Desempate das 69 contas com itens de operações diferentes: reproduzir o que o arquivo do ROBÔ faz**
   (medir na M2, conta a conta, contra a última carga do robô). Sem regra clara → **volta ao Yan** (checkpoint).
   *Medido em 11/12 (§8, itens 3 e 6): não há desempate — o robô reparte por venda; as comissões não têm regra pela API.*
@@ -273,4 +274,18 @@ banco em modo só leitura; nenhum nome de pessoa impresso):
    robô (ou ~15–18 mil detalhes, ~6 h, para não depender dele) + 33 vendas. **Congelar:** nenhuma chamada — as 3.078
    linhas do último upload vão para uma tabela permanente.
 
-**Checkpoint (11/12):** D9 (estender × congelar) e o tratamento das comissões vão ao Yan antes da M3.
+**Checkpoint (11/12):** D9 (estender × congelar) e o tratamento das comissões vão ao Yan antes da M3. **D9 respondida:
+estender.** Comissões: o Yan perguntou "como a RPA fazia?" — item 8.
+
+8. **Como o robô tratava as comissões** (11/12, `GET /bills/{id}` de contas de comissão — detalhe não gera linha no
+   Histórico): o robô não calculava nada; copiava a tela "Análise de Operações" do Monde. A conta de comissão traz no
+   detalhe uma lista `commissions` (descrição, valor, retido, saldo, pessoa) — **uma comissão por venda**, às vezes mais de
+   uma — e a tela mostra, em cada operação, a soma das comissões das vendas daquela operação. Vendas sem operação não
+   aparecem (por isso Σ robô < valor da conta em parte das contas). O espelho da v6.6.2 **não guarda** essa lista (o raw é
+   por lista de campos permitidos).
+   Medido nas **274 contas de comissão** que o robô cita desde 2024 (10.014 comissões, 274 detalhes, 0 erro): a descrição
+   é o texto da regra (regra, base de cálculo, percentual, valor) e **nunca traz o número da venda**; a comissão da venda
+   também não cita a conta. Casar pela venda só é possível onde a venda traz a lista de comissões (formato novo: 496 de
+   3.686 pares): por pessoa + descrição, a soma bate com o robô em **377 de 496 (76%)**; respeitando repetições, 345; e em
+   **27 casos a mesma descrição aparece em vendas de operações diferentes** (ambíguo por construção). ⇒ **A API não expõe
+   a ligação comissão → venda que a tela usa; a reprodução seria só aproximada.** Scripts `m2s`–`m2v`.
