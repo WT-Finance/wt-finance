@@ -59,6 +59,7 @@ import { executarConferenciaVendas, formatarAmostra } from '@/lib/monde/vendas-p
 import { executarCargaContas, executarCargaContasAnterior } from '@/lib/monde/contas/carga'
 import { executarConferenciaContas, statusDaExecucao, type ApiConferencia } from '@/lib/monde/contas/conferencia'
 import { criarApiConferencia } from '@/lib/monde/contas/api-conferencia'
+import { executarConferenciaSombra, statusDaSombra, type ResumoSombra } from '@/lib/monde/contas/conferencia-sombra'
 
 // v5.10.0/D4-011: `unknown` em vez de `any` — o retorno já é estreitado por cast/validação.
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>
@@ -86,10 +87,23 @@ const PASSO_ESPERA_LOCK_MS = 5_000
 /**
  * API da conferência de contas por execução (releitura de detalhe, `/logs`, busca por número), contada do INÍCIO da
  * invocação (a espera do lock consome este orçamento).
- * Curta de propósito: roda no minuto 5 e não pode segurar o lock até o `monde-vendas-produto` do minuto 7. O que não
- * couber sai "não classificada" e é retomado na hora seguinte.
+ * Curta de propósito: roda no minuto 5 e não deveria segurar o lock até o `monde-vendas-produto` do minuto 7. O que não
+ * couber sai "não classificada" e é retomado na hora seguinte. (A conferência da SOMBRA, abaixo, pode estender o lock
+ * além do minuto 7 UMA vez por dia, no tick de ~04:05 UTC; o do minuto 7 espera ou pula e o tick seguinte o recupera.)
  */
 const PRAZO_API_CONFERENCIA_CONTAS_MS = 100_000
+
+/**
+ * API da conferência da SOMBRA das bases financeiras (v6.6.3, M5) — passo SEGUINTE ao da conferência de contas na mesma
+ * invocação. Prazo PRÓPRIO, contado da AQUISIÇÃO do lock (o prazo absoluto desde `inicio` da v6.6.2 já estaria gasto):
+ * `min(agora + 70 s, inicio + 260 s)`. E, se ao ter o lock sobrarem menos de 90 s até o `maxDuration` (300 s), a Fase B
+ * NÃO começa: o passo recebe "sem lock" e as bases com candidatos saem `pulado` (não gravam, seguem devidas; a próxima
+ * hora tem orçamento cheio). A sombra só chega à Fase B quando há regeneração nova (1×/dia, ~04:05 UTC); nos outros ticks
+ * o passo é só a saúde (banco).
+ */
+const PRAZO_API_CONFERENCIA_SOMBRA_MS = 70_000
+const PRAZO_TETO_CONFERENCIA_SOMBRA_MS = 260_000
+const FOLGA_MINIMA_FASE_B_SOMBRA_MS = 90_000
 
 /** Uma venda já lida só é RE-lida (revisita) depois deste intervalo. */
 const REVISITA_HORAS = 12
@@ -539,10 +553,44 @@ async function handle(req: NextRequest): Promise<Response> {
           }, ESPERA_LOCK_CONFERENCIA_MS)
         }
         const bases = await executarConferenciaContas({ db, comApi, onLog })
-        const status = statusDaExecucao(bases)
-        const corpo = { bases, api }
+        let status = statusDaExecucao(bases)
+        const msgs = bases.filter((b) => b.situacao === 'erro').map((b) => `${b.base}: ${b.motivo ?? 'erro'}`)
+
+        // v6.6.3 (M5): conferência diária da SOMBRA das bases financeiras — passo ISOLADO: exceção dele vai para os
+        // erros desta execução, sem desfazer a conferência do espelho acima. Só contagens no resultado (D6).
+        let apiSombra: { paginas_lista: number; chamadas: number; c429: number } | null = null
+        async function comApiSombra<T>(fn: (a: ApiConferencia) => Promise<T>): Promise<T | null> {
+          return comLock('contas-conferencia', async () => {
+            // Prazo contado da aquisição do lock (a espera e a conferência de contas já gastaram o prazo desde `inicio`).
+            const agora = Date.now()
+            if (inicio + maxDuration * 1000 - agora < FOLGA_MINIMA_FASE_B_SOMBRA_MS) return null   // sem tempo: igual a "sem lock"
+            const cliente = criarClienteMonde({ prazo: Math.min(agora + PRAZO_API_CONFERENCIA_SOMBRA_MS, inicio + PRAZO_TETO_CONFERENCIA_SOMBRA_MS) })
+            try {
+              return await fn(criarApiConferencia({ db, cliente, onLog }))
+            } finally {
+              apiSombra = { paginas_lista: cliente.paginasLista, chamadas: cliente.metricas.chamadas, c429: cliente.metricas.c429 }
+            }
+          }, ESPERA_LOCK_CONFERENCIA_MS)
+        }
+        let sombra: (ResumoSombra & { api: { paginas_lista: number; chamadas: number; c429: number } | null }) | { erro: string }
+        try {
+          const resumo = await executarConferenciaSombra({ db, comApi: comApiSombra, onLog })
+          sombra = { ...resumo, api: apiSombra }
+          if (statusDaSombra(resumo) === 'erro') {
+            status = 'erro'
+            for (const b of resumo.bases.filter((x) => x.situacao === 'erro')) msgs.push(`sombra ${b.base}: ${b.motivo ?? 'erro'}`)
+          }
+        } catch (e) {
+          const m = e instanceof Error ? e.message : String(e)
+          onLog(`[contas/conferencia-sombra] passo da sombra falhou: ${m}`)
+          sombra = { erro: m.slice(0, 300) }
+          status = 'erro'
+          msgs.push(`sombra: ${m}`)
+        }
+
+        const corpo = { bases, api, sombra }
         if (status === 'erro') {
-          const msg = bases.filter((b) => b.situacao === 'erro').map((b) => `${b.base}: ${b.motivo ?? 'erro'}`).join(' | ')
+          const msg = msgs.join(' | ')
           await concluirExecucao(execIdConf, 'erro', corpo, msg.slice(0, 500))
         } else {
           await concluirExecucao(execIdConf, status, corpo)

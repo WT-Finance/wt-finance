@@ -522,6 +522,7 @@ export type TipoAlarmeIngestao =
   | 'operacoes_removidas'
   | 'vendas_api_divergencia'
   | 'contas_api_divergencia'
+  | 'sombra_api'
 
 /** Carga rejeitada por checksum (ou outra rejeição de conteúdo) — chave do incidente = `cargaId`. */
 export interface AlarmeChecksumFalho {
@@ -633,6 +634,56 @@ export interface AlarmeContasApiDivergencia {
   amostra:      string[]
 }
 
+/** Bases conferidas na SOMBRA das bases financeiras (v6.6.3) — não são `BaseIngestao`: a sombra não é uma base de upload. */
+export const ROTULO_BASE_SOMBRA = {
+  fluxo:            'Fluxo de caixa (Movimentação)',
+  centro:           'Centro de custo',
+  'contas-receber': 'Contas a receber',
+  operacao:         'Operação',
+} as const
+export type BaseSombra = keyof typeof ROTULO_BASE_SOMBRA
+
+/** Tipos de regeneração da sombra: a principal (Movimentação, Em aberto, Contas a receber, rateio de centro de
+ *  custo e fato de fluxo) e a da Operação — cada uma tem o seu job no banco. */
+export const ROTULO_REGENERACAO_SOMBRA = {
+  principal: 'Sombra principal (Movimentação, Em aberto, Contas a receber, Centro de custo)',
+  operacao:  'Sombra da Operação',
+} as const
+export type TipoRegeneracaoSombra = keyof typeof ROTULO_REGENERACAO_SOMBRA
+
+/** Conferência diária da SOMBRA das bases financeiras (v6.6.3) — a leitura pela API do Monde que roda em paralelo ao
+ *  upload; NENHUMA tela usa a sombra ainda. Alarme de ESTADO, um incidente por (motivo, alvo): `divergencia` por base
+ *  conferida; `parada` e `encolheu` por tipo de regeneração. A amostra já vem aparada (número · mês · valores — nada de
+ *  nome/descrição) e curta. */
+export type AlarmeSombraApi =
+  | {
+      tipo:  'sombra_api'
+      motivo: 'divergencia'
+      alvo:  BaseSombra
+      reais: number
+      /** Divergentes por alteração posterior ao upload — registradas, não alarmadas. */
+      emTransito: number
+      /** Dos `reais`, quantos o banco promoveu a real (3ª execução) sem prova local desta execução. */
+      semProva: number
+      amostra: string[]
+    }
+  | {
+      tipo:  'sombra_api'
+      motivo: 'parada'
+      alvo:  TipoRegeneracaoSombra
+      /** Horas desde a última regeneração concluída — `null` = nunca houve. */
+      horasSemRegenerar: number | null
+      /** 'DD/MM/AAAA às HH:MM' (fuso SP) da última regeneração concluída — `null` = nunca houve. */
+      ultimaRegeneracaoEm: string | null
+    }
+  | {
+      tipo:  'sombra_api'
+      motivo: 'encolheu'
+      alvo:  TipoRegeneracaoSombra
+      /** Uma linha por tabela que encolheu: 'rótulo: antes → depois'. */
+      detalhes: string[]
+    }
+
 /** Um alarme de ingestão JÁ DECIDIDO — `enviarAlarmeIngestao`/este template não decidem se
  *  há alarme, só formatam e enviam o que outro módulo decidiu (anexo v6.0.0/M6 §5). */
 export type AlarmeIngestao =
@@ -645,6 +696,7 @@ export type AlarmeIngestao =
   | AlarmeOperacoesRemovidas
   | AlarmeVendasApiDivergencia
   | AlarmeContasApiDivergencia
+  | AlarmeSombraApi
 
 /** 'AAAA-MM-DD' → 'DD/MM/AAAA' sem passar por `Date` (nenhum deslocamento de fuso possível). */
 function dataIsoParaBR(iso: string): string {
@@ -796,6 +848,46 @@ function montarCorpoAlarme(a: AlarmeIngestao): CorpoAlarme {
         ],
         lista: { rotulo: 'Amostra (número · data · upload × API)', itens: listaTruncadaAlarme(a.amostra) },
       }
+    case 'sombra_api':
+      switch (a.motivo) {
+        case 'divergencia':
+          return {
+            titulo: `${numPt(a.reais)} item(ns) da SOMBRA divergem do upload — ${ROTULO_BASE_SOMBRA[a.alvo]}`,
+            linhas: [
+              ['Base', ROTULO_BASE_SOMBRA[a.alvo]],
+              ['Itens divergentes', numPt(a.reais)],
+              ['Em trânsito (alterados após o upload)', numPt(a.emTransito)],
+              ...(a.semProva > 0
+                ? [['Sem prova de alteração após 3 conferências seguidas', numPt(a.semProva)] as [string, string]]
+                : []),
+              ['Efeito nas telas', 'nenhum — a sombra ainda não alimenta tela alguma'],
+            ],
+            lista: { rotulo: 'Amostra (número · mês · upload × sombra)', itens: listaTruncadaAlarme(a.amostra) },
+          }
+        case 'parada':
+          return {
+            titulo: `Regeneração da sombra parada — ${ROTULO_REGENERACAO_SOMBRA[a.alvo]}`,
+            linhas: [
+              ['Sombra', ROTULO_REGENERACAO_SOMBRA[a.alvo]],
+              a.horasSemRegenerar !== null
+                ? ['Sem regenerar há', duracaoPt(a.horasSemRegenerar * 60)]
+                : ['Sem regenerar há', 'nunca regenerou'],
+              ['Última regeneração', a.ultimaRegeneracaoEm ?? 'nunca registrada'],
+              ['Efeito nas telas', 'nenhum — a sombra ainda não alimenta tela alguma'],
+            ],
+          }
+        case 'encolheu':
+          return {
+            titulo: `Sombra encolheu — ${ROTULO_REGENERACAO_SOMBRA[a.alvo]}`,
+            linhas: [
+              ['Sombra', ROTULO_REGENERACAO_SOMBRA[a.alvo]],
+              ['Tabelas que encolheram', numPt(a.detalhes.length)],
+              ['Conferência', 'suspensa até a próxima regeneração'],
+              ['Efeito nas telas', 'nenhum — a sombra ainda não alimenta tela alguma'],
+            ],
+            lista: { rotulo: 'Tabelas (antes → depois)', itens: listaTruncadaAlarme(a.detalhes) },
+          }
+      }
   }
 }
 
@@ -827,6 +919,17 @@ function primeiraLinhaAlarme(a: AlarmeIngestao): string {
       return `A conferência diária entre o upload de Vendas e a base lida da API do Monde achou ${numPt(a.reais)} venda(s) com valor diferente (ou presente só de um lado) que NÃO foram editadas depois da exportação. O alarme fica aberto até a divergência acabar.`
     case 'contas_api_divergencia':
       return `A conferência entre o upload "${ROTULO_BASE[a.base]}" e o espelho de contas lido da API do Monde achou ${numPt(a.reais)} título(s) com valor diferente (ou presente só de um lado) que NÃO foram alterados depois da exportação${a.semProva > 0 ? `, sendo ${numPt(a.semProva)} sem prova de alteração posterior à exportação por 3 conferências seguidas (por exemplo, a API não respondeu, o título não tem número ou a conta não pôde ser relida — podem não ser divergência de fato)` : ''}. O alarme fica aberto até a divergência acabar.`
+    case 'sombra_api':
+      switch (a.motivo) {
+        case 'divergencia':
+          return `A conferência diária entre o upload "${ROTULO_BASE_SOMBRA[a.alvo]}" e a SOMBRA dessa base (a leitura pela API do Monde que roda em paralelo, sem alimentar nenhuma tela) achou ${numPt(a.reais)} item(ns) com valor diferente (ou presente só de um lado) que NÃO foram alterados depois da exportação${a.semProva > 0 ? `, sendo ${numPt(a.semProva)} sem prova de alteração posterior à exportação por 3 conferências seguidas (por exemplo, a API não respondeu ou a conta não pôde ser relida — podem não ser divergência de fato)` : ''}. Nenhuma tela mudou. O alarme fica aberto até a divergência acabar.`
+        case 'parada':
+          return a.horasSemRegenerar !== null
+            ? `A regeneração da SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" está PARADA há ${duracaoPt(a.horasSemRegenerar * 60)} (o esperado é uma por dia). Nenhuma tela mudou: a sombra roda em paralelo ao upload.`
+            : `A SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" NUNCA foi regenerada. Nenhuma tela mudou: a sombra roda em paralelo ao upload.`
+        case 'encolheu':
+          return `A última regeneração da SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" ficou MENOR que a anterior em ${numPt(a.detalhes.length)} tabela(s) — a conferência dessa sombra foi suspensa até a próxima regeneração. Nenhuma tela mudou: a sombra roda em paralelo ao upload.`
+      }
   }
 }
 
@@ -843,6 +946,12 @@ function assuntoBaseAlarme(a: AlarmeIngestao): string {
     case 'operacoes_removidas':       return `${numPt(a.operacoes.length)} operação(ões) removida(s) — ${ROTULO_BASE['lancamentos-operacao']}`
     case 'vendas_api_divergencia':    return `${numPt(a.reais)} venda(s) da API divergem do upload — Vendas`
     case 'contas_api_divergencia':    return `${numPt(a.reais)} título(s) da API divergem do upload — ${ROTULO_BASE[a.base]}`
+    case 'sombra_api':
+      switch (a.motivo) {
+        case 'divergencia': return `${numPt(a.reais)} item(ns) da sombra divergem do upload — ${ROTULO_BASE_SOMBRA[a.alvo]}`
+        case 'parada':      return `Regeneração da sombra parada — ${ROTULO_REGENERACAO_SOMBRA[a.alvo]}`
+        case 'encolheu':    return `Sombra encolheu — ${ROTULO_REGENERACAO_SOMBRA[a.alvo]}`
+      }
   }
 }
 

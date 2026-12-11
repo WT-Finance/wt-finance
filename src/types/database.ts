@@ -1026,6 +1026,7 @@ export type Database = {
         Returns: Json
       }
       monde_sb_conferir: { Args: { p_base: string }; Returns: Json }
+      monde_sb_conferir_operacao: { Args: never; Returns: Json }
       monde_sb_movimentos_pendentes: {
         Args: { p_limite: number }
         Returns: Json
@@ -1044,8 +1045,13 @@ export type Database = {
         Returns: number
       }
       monde_sb_pessoas_pendentes: { Args: { p_limite: number }; Returns: Json }
+      monde_sb_prova: {
+        Args: { p_base: string; p_numeros: string[] }
+        Returns: Json
+      }
       monde_sb_regenerar: { Args: never; Returns: Json }
       monde_sb_regenerar_operacao: { Args: never; Returns: Json }
+      monde_sb_saude: { Args: never; Returns: Json }
       monde_sb_vendas_ausentes_pendentes: {
         Args: { p_limite: number }
         Returns: Json

@@ -63,6 +63,20 @@
       "schedule": "35 6 * * *",
       "username": "postgres"
     },
+    "monde-sb-regenerar": {
+      "active": true,
+      "database": "postgres",
+      "hash_comando": "af8fa39901dd046d343a5da3b738aec6a483b903e5817e73318a7cfc7e3767ae",
+      "schedule": "13 3,4,5 * * *",
+      "username": "postgres"
+    },
+    "monde-sb-regenerar-operacao": {
+      "active": true,
+      "database": "postgres",
+      "hash_comando": "34bb98279e9d3f23ff663a1f779c443902a692d430a762fca47acb6b71235c58",
+      "schedule": "19 3,4,5 * * *",
+      "username": "postgres"
+    },
     "monde-vendas-conferencia": {
       "active": true,
       "database": "postgres",
@@ -673,6 +687,22 @@
         "search_path=\"\""
       ],
       "retorno": "void",
+      "security_definer": false,
+      "volatilidade": "STABLE"
+    },
+    "monde.sb_t_upload(text)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "d0bdaf7443dd5b3bb3b6cd0a8c561bb69273722ff1818c0d17e57682b160359f",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "timestamp with time zone",
       "security_definer": false,
       "volatilidade": "STABLE"
     },
@@ -6644,7 +6674,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "8ff87623503bda107a48818ab0fca5f279c9f2732c82baa03376a983114e53a9",
+      "hash_corpo": "a39762bf09ee30829fed20c9a012db2b906a507fdf57915feedff697df0b489d",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -6664,6 +6694,25 @@
       },
       "dono": "postgres",
       "hash_corpo": "e0d49f580a6e3fba290dab4f59e29495f9d3b15169a994f6ff40b45c1b3e9f06",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_sb_conferir_operacao()": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "3f51563a1cceac98f2746a9b953d0951ae31e15d4bed9a6608602cc9bc58ff10",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -6786,6 +6835,25 @@
       "security_definer": true,
       "volatilidade": "VOLATILE"
     },
+    "public.monde_sb_prova(text, text[])": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "2e8aac425e31036b41eecb2f5c45b7ad97064343937dfff968c8e0870d08415b",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
     "public.monde_sb_regenerar()": {
       "acl": {
         "postgres": {
@@ -6815,7 +6883,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "fa596732ecf6ee11fef119591a6be2717b4d721afce683ab9ce4ae8f46aa4196",
+      "hash_corpo": "c5c9f4f90be770df45ae33ed0560c6064533e49b98b7df7e9d4fefd0964b98e1",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -6823,6 +6891,25 @@
       "retorno": "jsonb",
       "security_definer": true,
       "volatilidade": "VOLATILE"
+    },
+    "public.monde_sb_saude()": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "4beab27df8c93742dea518914f96ad6cb97fa96f2628a9a772eb1ec98fd09094",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
     },
     "public.monde_sb_vendas_ausentes_pendentes(integer)": {
       "acl": {
@@ -17213,6 +17300,13 @@
           "not_null": true,
           "tipo": "integer"
         },
+        "execucoes_sem_prova": {
+          "default": "0",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
         "grao": {
           "default": null,
           "generated": null,
@@ -21980,7 +22074,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0322",
+  "ultima_migration": "0323",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {

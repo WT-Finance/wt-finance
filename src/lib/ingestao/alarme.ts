@@ -20,11 +20,13 @@ import 'server-only'
 
 import { getAdminClient } from '@/lib/supabase/admin'
 import { enviarAlarmeIngestao } from '@/lib/email/alarme-ingestao'
-import type {
-  AlarmeIngestao, TipoAlarmeIngestao,
-  AlarmeChecksumFalho, AlarmeAnoFechadoAlterado, AlarmeParNovoBandeja,
-  AlarmeProcessoSemResultado, AlarmeCargaEsperadaNaoChegou,
-  AlarmeOperacoesPuladas, AlarmeOperacoesRemovidas, AlarmeVendasApiDivergencia, AlarmeContasApiDivergencia,
+import {
+  ROTULO_BASE_SOMBRA, ROTULO_REGENERACAO_SOMBRA,
+  type AlarmeIngestao, type TipoAlarmeIngestao,
+  type AlarmeChecksumFalho, type AlarmeAnoFechadoAlterado, type AlarmeParNovoBandeja,
+  type AlarmeProcessoSemResultado, type AlarmeCargaEsperadaNaoChegou,
+  type AlarmeOperacoesPuladas, type AlarmeOperacoesRemovidas, type AlarmeVendasApiDivergencia,
+  type AlarmeContasApiDivergencia, type AlarmeSombraApi,
 } from '@/lib/email/template'
 import { ehBaseIngestao, type BaseIngestao } from './bases'
 import type { Json } from '@/types/database'
@@ -324,6 +326,27 @@ export function comoAlarmeIngestao(tipoEsperado: string, detalhe: unknown): Alar
         && typeof o.titulosUpload === 'number' && typeof o.titulosApi === 'number'
         && Array.isArray(o.amostra) && o.amostra.every((s) => typeof s === 'string')
         ? (o as unknown as AlarmeContasApiDivergencia) : null
+    // v6.6.3 — idem: sem ramo, o e-mail da conferência da SOMBRA que falhou nunca seria reenviado. O `alvo` é validado
+    // contra os mapas de rótulo (as bases da sombra NÃO são `BaseIngestao`) e cada motivo tem o seu formato.
+    case 'sombra_api': {
+      const lista = (v: unknown) => Array.isArray(v) && v.every((s) => typeof s === 'string')
+      const alvoDe = (mapa: object) => typeof o.alvo === 'string' && Object.hasOwn(mapa, o.alvo)
+      if (o.motivo === 'divergencia') {
+        return alvoDe(ROTULO_BASE_SOMBRA) && typeof o.reais === 'number' && typeof o.emTransito === 'number'
+          && typeof o.semProva === 'number' && lista(o.amostra)
+          ? (o as unknown as AlarmeSombraApi) : null
+      }
+      if (o.motivo === 'parada') {
+        return alvoDe(ROTULO_REGENERACAO_SOMBRA)
+          && (o.horasSemRegenerar === null || typeof o.horasSemRegenerar === 'number')
+          && (o.ultimaRegeneracaoEm === null || typeof o.ultimaRegeneracaoEm === 'string')
+          ? (o as unknown as AlarmeSombraApi) : null
+      }
+      if (o.motivo === 'encolheu') {
+        return alvoDe(ROTULO_REGENERACAO_SOMBRA) && lista(o.detalhes) ? (o as unknown as AlarmeSombraApi) : null
+      }
+      return null
+    }
     default:
       return null
   }

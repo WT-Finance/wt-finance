@@ -528,6 +528,11 @@ marca a conta como excluída continua sendo a varredura.
 - **Ressalva (D12):** se a resposta for "todas as operações", o recorte de 2022–2023 fica restrito ao que o robô cita;
   trazer o resto do período custa ~15–18 mil detalhes (o mesmo modo, sem o filtro).
 
+- **Carga D9 CONCLUÍDA (11/12, 16:46 UTC)** pela rota local, nas janelas sem cron: 0 falhas, 0 erros, 0×429. Cobertura:
+  os **1.080 números que o robô cita antes de 2024 têm conta no espelho (1.080/1.080)**, todas com liquidação antes de
+  2024 e nenhuma excluída — 1.719 contas pré-2024 no espelho (há números com mais de uma conta). O estado `ct_anterior`
+  ficou `concluido`; o modo `contas-anterior` não tem mais o que fazer.
+
 ### 10.5 M4c — sombra de Operação (11/12)
 
 - **Migration `0322` (aditiva):** `monde.sb_operacao` (formato de `raw.lancamentos_operacao` + rastreio conta/venda/regra),
@@ -570,3 +575,126 @@ marca a conta como excluída continua sendo a varredura.
   R$ 142,0 mi (itens 35.809; Direto no Fornecedor 4.336 / R$ 51,3 mi; Sem operação 757 / R$ 3,13 mi, das quais 733
   comissões / R$ 3,0 mi); fila de vendas ausentes **854**, lida em 1,2 s; recusas 22023 do upsert, da fila e da
   `pendencia_falha`. A fila drena pelo tick (20 vendas por tick, ~43 ticks) — que só roda o código novo depois do merge.
+
+## 11. M5 — desenho (11/12/2026)
+
+Mapa da v6.6.2 levantado em 11/12 (só leitura). Três restrições mandam no desenho: (1) processo novo no vigia exige
+ampliar dois CHECKs e a lista de `ingestao_execucao_abrir` — **destrutiva**, ato do Yan; (2) a prova "mudou depois do
+upload" (`monde.ct_prova`) não é executável por `service_role`; (3) nenhum cron atual chama função SQL direto. Tempo
+medido das conferências hoje (REST): fluxo 13,6 s, centro 7,1 s, Contas a receber 2,5 s.
+
+**Decisões técnicas**
+- **Regenerações por `pg_cron` direto no banco** (sem rota, sem gateway): `monde_sb_regenerar()` às **03:13 UTC** e
+  `monde_sb_regenerar_operacao()` às **03:19 UTC** (00:13/00:19 em SP; minutos livres no mapa do ADR-0187 e distintos —
+  mesmo lock 4017090), com nova tentativa às 04h e 05h **só se a do dia (SP) ainda não saiu `ok`**, e
+  `statement_timeout` explícito no comando. Nascem LIGADAS: escrevem só nas tabelas-sombra.
+- **Conferência diária = passo do modo `contas-conferencia`** (cron :05 de hora em hora, já vigiado — sem processo novo e
+  sem destrutiva). O passo roda quando há regeneração mais nova que a última conferência da sombra (na prática às 04:05
+  UTC); erro do passo vai ao resultado da execução. As quatro bases: `fluxo`, `centro`, `contas-receber` (RPC da 0319) e
+  `operacao` (RPC nova).
+- **Classificação** (a da v6.6.2, reaproveitada — `conferencia.ts`/`api-conferencia.ts`): lista nominal → `lista_nominal`
+  (não conta — D2); conta bancária ainda não lida → `provisoria`; item de grão agregado (DRE por centro, operação × tipo ×
+  mês) → `agregado`; comissão na Operação → `sem_operacao` (D7/D11, sem alarme); alteração conhecida depois do upload
+  (prova no banco por RPC nova que embrulha `ct_prova`) → `em_transito`; o resto passa pela releitura do detalhe e
+  `/logs` sob o lock, com teto diário — mudou depois do upload ⇒ `em_transito` (e a alteração é registrada); prova
+  negativa completa ⇒ `real`; sem prova ⇒ `nao_classificada`, que vira `real` na 3ª execução (regra do ADR-0187 item 4).
+- **Alarmes de estado (só notificam ao abrir):** divergência `real` numa base (chave por base); regeneração parada
+  (mais velha que 26 h); sombra que **encolheu** (contagem de uma tabela-sombra < 90% da regeneração anterior, ou zero;
+  na Operação também `linhas_venda_sem_operacao` > 120% — requisito do `revisor-db`, §10.5). "Sem operação" contada,
+  sem alarme (D7).
+- **Conferência de Operação** (`monde_sb_conferir_operacao`): só operações que o robô conhece (D12 em aberto); meses
+  fechados em relação ao upload do robô; grão número × mês (valor com sinal pelo tipo) + agregado operação × tipo × mês
+  (critério "ao centavo" do D2); pagamentos Direto no Fornecedor por venda × mês; "Sem operação" e o que está fora do
+  robô só contados.
+- **Retenção (B-5):** `sb_regeneracao*` e `sb_conferencia` crescem poucas linhas por dia — sem poda. 🔴 **`sb_cr_foto`
+  (~12 mil linhas/dia) depende da decisão de retenção da foto de Contas a receber, que é do Yan** (a mesma pendente desde
+  a v6.5.0, inv. 8) — registrada, sem poda nesta versão (poda por `DELETE` é destrutiva).
+
+**Migration `0323` (aditiva):** os dois jobs; `monde_sb_conferir_operacao()`; `monde_sb_prova(p_base, p_numeros)`
+(`SECURITY DEFINER`, só números e ids — D6); `monde_sb_saude()` (últimas regenerações e conferências); `CREATE OR
+REPLACE monde_sb_conferencia_gravar` a partir do catálogo vivo (base `operacao`, classes `agregado`/`sem_operacao`,
+promoção da 3ª execução, contagem por classe no retorno).
+**Código:** `src/lib/monde/contas/conferencia-sombra.ts` (+ testes), o passo no modo `contas-conferencia` da rota e o tipo
+de alarme novo (união do e-mail, ramo em `comoAlarmeIngestao`, template).
+
+
+### 11.1 Ensaio da 0323, revisão e o que mudou no desenho (11/12)
+
+**Ensaio revertido contra produção (`ensaio-0323.mjs`, 42/42):** aditiva; ACL; t_upload das 4 bases; jobs ativos com o
+`statement_timeout` no comando; guarda "já regenerou hoje (SP)" pula em 26–34 ms; sem regeneração no dia o comando
+regenera a Operação (48 s); `monde_sb_conferir_operacao` em **2,3 s**; prova de 964 números em 2,1 s; promoção da 3ª
+execução, zera com outra classe, resolução respeita truncado e não-ok; D6 (nenhum nome de operação no resultado).
+
+**`statement_timeout` no comando do cron (ALTO do `revisor-db`) — provado:** PG 17.6, `cron.use_background_workers =
+off` (o pg_cron manda o comando por libpq, mensagem simples com vários statements). Com a sessão em 1 s,
+`SET statement_timeout='10s'; SELECT pg_sleep(3)` terminou em 3,1 s; com `SET '2s'; pg_sleep(4)` caiu em 2,07 s (57014).
+O default do banco é 120 s — sem o `SET` a regeneração (75–110 s) ficaria no limite (`m5c-timeout-multi.mjs`).
+
+**O que a 1ª conferência real da Operação mostrou (janela 2022-10..2026-10, `m5d`–`m5i`):**
+- Casar operação por **nome** é frágil: o robô tem 238 ids = 238 nomes, mas 1 operação renomeada (18 linhas,
+  R$ 385 mil) cairia em "fora do robô". **Passa a casar por id.** Os R$ 26,6 mi "fora do robô" são 164 operações que o
+  robô não tem — é a D12, não erro de chave.
+- Grão número × mês: 93,7% das células iguais. Das 1.113 divergentes fora comissão, **819 (R$ 8,9 mi de R$ 9,4 mi)
+  são números cuja conta cita venda ainda não lida** (fila `sb_venda_ausente`, 873 vendas; só o tick depois do merge a
+  esvazia). A sombra sabe que está incompleta ali ⇒ **`provisoria`**, sem alarme. Comissão (356 células) ⇒
+  `sem_operacao` (D11).
+- Resíduo: ~255 células com um número, uma venda, uma conta. Em 241 o robô usa `valor` e a sombra `valor_final` — mas
+  em TODO o upload, onde os dois diferem, o robô usa `valor_final` em 22.004 contas e `valor` em só 292, e a liquidação
+  é a mesma nos dois lados. **Não é trânsito, é regra:** a amostra de `/logs` (12 contas, 12 chamadas GET, sem linha no
+  Histórico) não mostrou nenhuma alteração depois do upload, e o **tipo da conta** separa os dois grupos — onde valor ≠
+  valor final, `vendor_standalone` 150/0, `vendor_invoice` 104/1, `customer_invoice` 36/0 usam `valor`; `sale_payment`
+  2/21.994 usa `valor_final` (`m5j`, `m5k`). A Análise de Operações mostra conta avulsa/fatura pelo valor ORIGINAL e
+  conta de venda pelo valor final. **Regra levada à sombra (0323 §4-bis, `valor_robo`):** simulação revertida
+  (`m5m`) — somem 240 divergências número × mês e 95 do agregado, **nenhuma nasce**; não provisórias 651 → 411
+  (R$ 1,28 mi → R$ 0,97 mi). Dos 410 números que sobram: 356 comissão (`sem_operacao`, D11), 3 sem conta, 6 alterados
+  depois do upload (trânsito) e **45 para a Fase B** — cabe no orçamento diário.
+- O agregado operação × tipo × mês fica em 60% de igualdade porque herda tudo acima; classe `agregado`, sem alarme.
+
+**Correções que a revisão e o ensaio pediram (feitas):**
+- **0323:** casar por id; `provisoria` por número com venda pendente; teto POR GRÃO (o agregado ocupava 1.036 das
+  2.000 vagas e deixava a lista truncada para sempre, o que desliga a resolução); contador zera na resolução e quando
+  a chave volta; **só a tentativa conta para a 3ª execução** (`prova_tentada`) — o orçamento diário da Fase B (~54
+  chamadas em 70 s) não alcança centenas de itens, e "não deu tempo" não é "sem prova"; `nao_classificada` não rebaixa
+  um `real`; `reais_sem_prova` no retorno; DOWN na ordem certa.
+- **TS:** reprova que falha não vira `real` (ALTO do `revisor`); `t_upload` mudou no meio ⇒ base `pulado`; prazo da
+  Fase B limitado ao `maxDuration` (pula a Fase B, base segue devida, se faltar tempo); falha por base; o aviso
+  `linhas_venda_sem_operacao` sai do "encolheu" (varia com a fila de vendas pendentes — não é encolhimento); "parada"
+  em 28 h.
+
+### 11.2 Aplicação da 0323 e o que fica registrado (11/12)
+
+- **Revisão, 2ª rodada (contexto limpo):** `revisor-db` aprovou com ressalvas, sem CRÍTICO ou ALTO. Os dois MÉDIOs
+  foram fechados:
+  - `valor` nulo cai em `valor_final` (`COALESCE`; 0 contas com `valor` nulo hoje);
+  - linha do upload sem `operacao_id` sai da comparação e é só contada (`upload_sem_operacao_id`; 0 de 43.867 hoje).
+
+  O `revisor` aprovou o TS com ressalvas, e todos os itens foram fechados:
+  - o ALTO: `prova_tentada` só com resposta LEGÍVEL. Busca, releitura ou `/logs` que falhou não conta para a 3ª
+    execução; senão viraria `real` falso e mudo;
+  - os MÉDIOs:
+    - exceção ao aplicar o alarme depois do `gravar` vai ao pendente;
+    - o `t_upload` do conferir da Operação é amarrado ao da prova;
+    - pendente `abrir` com mais de 26 h é descartado.
+- **Ensaio revertido final: 48/48.** Gates: tsc 0, lint 0, 472 testes da área.
+- **0323 APLICADA (11/12, 17:28 UTC)**, `db:migrate --aditiva`, backup-gate VERDE
+  (`~/wt-finance-backups/2026-12-11-pre-migration-172830`). Verificação REST com `service_role`:
+  - `monde_sb_saude` 200;
+  - `monde_sb_conferir_operacao` 200 em 6,6 s, ainda sobre a sombra de 09/12 com a regra antiga;
+  - `monde_sb_prova` 200, e 400/22023 com base inválida.
+
+  Os 2 jobs estão ativos (`13 3,4,5`, `19 3,4,5` UTC). Baseline e `database.ts` foram regenerados. A 1ª regeneração
+  agendada roda às 00:13/00:19 (horário de São Paulo) de 12/12, antes do merge, e só escreve nas tabelas-sombra.
+- **Para o out-briefing (MÉDIO/BAIXO registrados, sem correção nesta missão):**
+  - `promovidas` conta repetição de chave num mesmo lote (só contagem; o TS manda chave única por base);
+  - a foto de Contas a receber das 00:13 SP não é refeita no mesmo dia pelo cron (a guarda é por dia SP);
+  - nas bases da 0319, o `monde_sb_conferir` não devolve `t_upload`. Um upload novo entre o conferir e a 1ª prova só
+    é pego na reprova;
+  - item sem número nunca é promovido (divergência real sem número fica em `nao_classificada`, sem alarme);
+  - retentativa da regeneração às 05:13 depois de uma conferência às 04:05 torna a base devida de novo no mesmo dia (2
+    execuções no dia);
+  - espelho lido antes do upload com `/logs` limpo conta como tentativa (mesma regra da v6.6.2, ADR-0187);
+  - `monde_sb_conferir_operacao` leva 7–11 s frio, porque `monde.conta`/`conta_item` não têm índice em `venda_id`
+    (CTE `pv` ~3 s). Cabe no `maxDuration`; índice fica como melhoria;
+  - o ensaio consumiu ids de `sb_conferencia` (sequência não volta no ROLLBACK; tabela interna);
+  - fixtures xlsx ausentes na worktree derrubam 6 arquivos de oráculo no `npm test` (pré-existente, ambiente).
+
