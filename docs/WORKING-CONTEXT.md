@@ -31,14 +31,14 @@ Banco na **0318**, livre **0319**. ADR livre **0188**.
 - **Decisões do Yan (11/12):** alarme da Movimentação **fica como está** — abre na 1ª conferência completa com os 12
   permanentes, manda um e-mail e fica aberto (divergência nova na Movimentação só aparece no registro/painel, sem e-mail);
   regra da 3ª execução **mantida**; lacuna D **fecha com o webhook**; execução órfã de 09/12 **fechada como erro** (11/12).
-- O deploy do merge (`95ae734c`) NÃO liga nada: os crons nascem inativos e o webhook fica dormente sem
-  `MONDE_WEBHOOK_SECRET`. Até ligar, o espelho para no estado de 11/12 (a conferência real foi contra ele).
-- 🔴 **Yan, nesta ordem:** (1) credencial PRÓPRIA só-leitura do Monde (com Webhooks) na Vercel + redeploy — a atual tem
-  outro consumidor (identificar); (2) ligar os crons (`SELECT public.monde_ct_cron_definir(true);`) — o 1º tick relê o
-  que mudou desde 11/12 pela descoberta e pela varredura de abertas do dia; (3) depois do 1º tick `ok`, a expectativa de
-  `monde-contas`; a de `monde-contas-conferencia` depois da 1ª conferência `ok`; (4) `MONDE_WEBHOOK_SECRET` na Vercel +
-  redeploy e o cadastro (`node scripts/monde/cadastrar-webhook.mjs --url https://<domínio>/api/monde/webhook`, primeiro
-  sem `--confirmar`). **Esperado:** o alarme da Movimentação abre na 1ª conferência completa (12 permanentes, decisão de 11/12).
+- **Crons de contas LIGADOS em 11/12 às 08:55 BRT** (`monde_ct_cron_definir(true)` pela REST, relido ATIVO; baseline
+  regenerado). Decisão do Yan: seguir com a credencial ATUAL (a mesma de outro consumidor) — credencial própria fica para
+  depois. **Esperado:** o alarme da Movimentação abre na 1ª conferência completa (12 permanentes, decisão de 11/12).
+- Expectativas (tolerâncias da 0314: 60 min / 3 h): `monde-contas` depois do 1º tick `ok`; `monde-contas-conferencia`
+  depois da 1ª conferência `ok` (`SELECT public.ingestao_expectativa_definir('<processo>', true);`).
+- 🔴 **Yan — webhook:** `MONDE_WEBHOOK_SECRET` (já gerado no `.env.local`) na Vercel (Production) + redeploy; depois o
+  cadastro `node scripts/monde/cadastrar-webhook.mjs --url https://wt-janus.vercel.app/api/monde/webhook --confirmar`
+  (sem `--confirmar` só confere). O webhook fica preso à credencial que cadastra: ao trocar de credencial, recadastrar.
 - 🔴 **Yan:** depois do merge deste PR de pós-merge, na raiz: `git pull --ff-only`, remover a worktree
   `feat-v6-6-2-fonte-api-contas` e as branches `feat/v6-6-2-fonte-api-contas` e `docs/pos-merge-v6-6-2` (fixtures da
   worktree conferidas por hash na cópia de `~/projects/arquivo-worktrees-janus/fixtures-ingestao/`).

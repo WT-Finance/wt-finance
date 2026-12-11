@@ -22,14 +22,14 @@
       "username": "postgres"
     },
     "monde-contas": {
-      "active": false,
+      "active": true,
       "database": "postgres",
       "hash_comando": "5b86c9371615d2df15ce129282a103613610c13ce8f88d55fce95c4b72ecfef3",
       "schedule": "10,25,40,55 * * * *",
       "username": "postgres"
     },
     "monde-contas-conferencia": {
-      "active": false,
+      "active": true,
       "database": "postgres",
       "hash_comando": "5988fd8768d34b4ada05efb7b28f5e11d5be0ea3fd86de4cfa10a4ba4714903b",
       "schedule": "5 * * * *",
