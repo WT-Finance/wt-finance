@@ -3,7 +3,8 @@
 **PATCH** da série "Fonte API" · **PR #322** (draft) · Branch `feat/v6-6-2-fonte-api-contas` · Base
 `367b0735` (merge do #321) · Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · Migrations **0312**
 (aditiva, APLICADA 04/12), **0313** (aditiva, APLICADA 04/12) e **0314** (destrutiva; nasceu em `supabase/patches/`,
-**APLICADA pelo Yan em TTY em 04/12**) · ADR-**0187** · Banco na **0314**, livre **0315**; ADR livre **0188**.
+**APLICADA pelo Yan em TTY em 04/12**) · **0315**, **0316**, **0317** e **0318** (aditivas, APLICADAS 11/12 — achados da
+conferência real) · ADR-**0187** · Banco na **0318**, livre **0319**; ADR livre **0188**.
 
 ## 1. Origem
 
@@ -27,7 +28,11 @@ regra de parada 1 do plano disparou (cada página de LISTA vira uma linha no His
 | Revisão 1 | `c220c5a5` | Achados do `revisor` (1 ALTO + MÉDIOs, §6) |
 | 0314 | `e91f3a9e` | 0314 aplicada pelo Yan; `git mv`; baseline; paridade de processos (8); contrato do painel (13 expectativas) |
 | Revisão 2 | `01f7f3b7` | Achados MÉDIOs da 2ª revisão (§6): pendente com 3 tentativas, fatia que só cresce com folga, régua da releitura por 404, `erroRpcDe` único, disjuntor de FORMATO |
-| M7 | (fechamento) | Carga inicial e conferência real (§5); docs |
+| M7 | `b39c6885`, `9fbb5fa9` | Carga inicial e conferência de Contas a receber (§5); docs |
+| Conferência real | `6b46f1b8` | **0315** (o espelho busca o que referencia; passo `referências`) + **0316** (Em aberto sem o título 0,00 sem categoria) |
+| Conferência real | `f291362c` | **0317** (referências só de quem cita dentro da janela do histórico) + teste de paridade com `HISTORICO_INICIO_MES` |
+| Conferência real | `ec4d5037` | **0318** (Movimentação: fatura multi-movimento na data de liquidação; item que aponta para fatura sai; 0,00 × ausente) |
+| M7 | (fechamento) | Conferência real das três bases (§5); docs |
 
 **Como funciona, em uma linha por peça** (o detalhe é o ADR-0187):
 - **Carga** (cron `monde-contas`, minutos 10/25/40/55, ≤ 230 s, mesmo lock do espelho): categorias 1×/dia; descoberta
@@ -55,6 +60,20 @@ regra de parada 1 do plano disparou (cada página de LISTA vira uma linha no His
   TTY em 04/12**; conferência pós-aplicação só leitura (`verifica-0314.mjs`): 0 falhas (schema_migrations, os 2 CHECKs,
   a função, as 2 expectativas inativas, a exceção do vigia, ACL só service_role, REST devolvendo as expectativas novas).
   Baseline: diff = exatamente os 4 objetos da 0314 + `ultima_migration`.
+- **0315** (aditiva, aplicada 11/12 03:05 UTC; gate verde): tabela `monde.conta_referencia_ausente` (memória de tentativa,
+  RLS + REVOKE) + `monde_ct_referencias_pendentes(p_limite)` (sincroniza e ESCOLHE, não marca) +
+  `monde_ct_referencias_tentadas(p_ids)` (marca só o consultado). Ensaio revertido 23/23 (`ensaio-0315.mjs`); REST ok;
+  `database.ts` com as 2 entradas novas.
+- **0316** (aditiva, mesma aplicação): `monde_ct_conferir` com o corpo da 0313 (conferido idêntico ao vivo) + 1 predicado no
+  Em aberto (`valor_final IS DISTINCT FROM 0 OR com categoria`).
+- **0317** (aditiva, 11/12 03:58 UTC): `monde_ct_referencias_pendentes` com o corpo da 0315 + 3 predicados de janela
+  (`v_desde = 2024-01-01`). Ensaio revertido 15/15; REST ok (84 contas / 381 movimentos; anon 401).
+- **0318** (aditiva, 11/12 05:20 UTC): `monde_ct_conferir` com o corpo da 0316 (conferido idêntico ao vivo,
+  `m7-conferir-drift-0316.mjs`) + 3 mudanças no ramo da Movimentação (§5). Ensaio revertido 10/10 (`ensaio-0318.mjs`); REST
+  (`verifica-0318-rest.mjs`): Movimentação 106, Em aberto 171, Contas a receber 77, anon 401.
+- A cada uma: baseline regenerado (diff = só os objetos da migration + `ultima_migration`), `rpc-contrato` + drift
+  266/266. Na 0318, a 1ª rodada do `rpc-contrato` teve 12 falhas por `57014` (statement timeout) em
+  `get_marketing_gastos_resumo` — sem relação com a 0318; o bloco passou 29/29 logo depois e o conjunto inteiro, 266/266.
 - Nenhuma migration destrutiva pendente em `supabase/migrations/`.
 
 ## 4. Sondagem real (M2, só GET) — o que mandou no desenho
@@ -105,6 +124,10 @@ incremental ou do vendas-produto. O modo `contas` não abre alarme (só grava ex
 - **Números finais (04/12 20:22 → 10/12 21:34 UTC, 480 ticks):** **83.844 chamadas à API, 0×429**; **76.709 detalhes de
   conta** lidos, 673 contas excluídas (404); 65.785 movimentos; tick médio de 229 s. Espelho final: **76.379 contas,
   76.265 com detalhe** (a diferença são as excluídas), listas do histórico concluídas em 09/12 03:52 UTC.
+- **Depois da carga, até a conferência (10/12 21:37 → 11/12 04:25 UTC): 79 ticks a mais, todos 200** — 56 até o portão
+  (varredura nova das abertas pedida por `ct_pedido_abertas`, porque o RPA subiu Em aberto e Movimentação 33 min depois da
+  varredura diária; 3.259 movimentos soltos drenados), 14 da 1ª drenagem de referências (0315, parada pelo fecho transitivo) e
+  9 da 2ª (0317). 5.303 chamadas, 469 páginas de lista (a varredura das abertas e a releitura de 8 dias), **0×429**.
 - **Erros: 2 ticks em 480, ambos de rede, passageiros e sem perda** — 09/12 05:11 (`[monde:bill] falha de rede` depois das
   retentativas do cliente) e 09/12 14:25 (`RPC monde_ct_contas_detalhe_upsert falhou` sem SQLSTATE nem identificador =
   `fetch` do supabase-js falhou ou resposta não-JSON do gateway). No segundo, o 1º lote de 20 foi gravado, o 2º falhou e a
@@ -135,12 +158,49 @@ local engole a notificação de produção). A classificação replica a regra d
 
 | Base | Upload (T_upload) | Títulos upload × API | Iguais | Divergentes | Em trânsito | Real |
 |---|---|---|---|---|---|---|
-| **Contas a receber** | 08/12 14:07 BRT (card manual) | 37.180 × 37.208 | 37.162 (99,95%) | 57 (39 só API, 11 só upload, 7 valor) | **57** (46 por `/logs`, 11 pela prova do espelho) | **0** |
-| Em aberto | 10/12 09:49 BRT (RPA) | _portão_ | | | | |
-| Movimentação | 10/12 09:49 BRT (RPA) | _portão_ | | | | |
+| **Contas a receber** | 08/12 14:07 BRT (card manual) | 37.180 × 37.214 | 37.150 (99,92%) | 77 (47 só API, 13 só upload, 17 valor) | **77** (52 por `/logs`, 25 pela prova do espelho) | **0** |
+| **Em aberto** | 10/12 09:49 BRT (RPA) | 11.202 × 11.132 | 11.071 | 171 (40 só API, 110 só upload, 21 valor) | **170** (por `/logs`) | 1 resíduo declarado (231115) |
+| **Movimentação** | 10/12 09:49 BRT (RPA) | 60.158 × 60.244 | 60.148 | 106 (87 só API, 10 só upload, 9 valor) | **87** (86 por `/logs`, 1 criada depois do corte) | 1 atrasada + 6 lacuna D + **12 permanentes** (abaixo) |
 
-Contas a receber: 46 consultas a `/logs`, nenhuma busca por número (0 linha no Histórico). O portão estava verde (varredura
-das abertas de 10/12 12:16 UTC, depois do upload de 08/12; fila vazia; histórico concluído).
+Leitura final de 11/12 05:22 UTC, **depois da 0318**, com o portão verde nas três (fila vazia, 0 movimento solto, varredura
+das abertas iniciada depois do T_upload, histórico concluído); classificação de 05:36 (359 chamadas, das quais 8 buscas por
+número = 8 linhas no Histórico). Contas a receber já tinha saído 57/57 em trânsito na 1ª leitura (10/12 21:35); a diferença
+para 77 é só o tempo passado desde o upload de 08/12.
+
+**Como a Movimentação chegou a 106** — cada passo é uma correção da própria versão (§3, ADR-0187, adendo):
+- **11/12 01:54 — 685 divergentes** (portão verde pela 1ª vez): 557 "reais" e 128 não classificadas na classificação offline.
+  Causas: o resíduo de fatura multi-movimento (407 linhas) e três lacunas do espelho — **A** compras citadas por item de
+  fatura de 2024 mas liquidadas antes de 2024 (97 contas); **B** conta criada depois com data retroativa, citada por movimento
+  (4); **C** vínculo conta → movimento ausente de `monde.movimentacao` (749).
+- **0315 + 0316 (03:05) e 0317 (03:58)** — o espelho busca o que referencia, só a partir de quem cita dentro da janela.
+  Drenagem pelo laço local `--ate-referencias`: 9 ticks, 0 erro, 0×429, de 84 contas / 381 movimentos ausentes até 0 entregáveis
+  ("FIM — referências sem entrega" às 04:25). **04:26 — 523 divergentes**: as lacunas A/B/C fecharam; sobravam o resíduo (407)
+  e 29 casos explicados um a um.
+- **0318 (05:20)** — a fatura multi-movimento passa a sair como o arquivo a mostra (compras na data de liquidação), o item que
+  aponta para outra fatura sai, e 0,00 × ausente não é divergência. **106 divergentes**, nenhuma nova.
+
+**Os 19 que não são em trânsito, conta a conta** (só leitura; o detalhe e o `/logs` não geram linha no Histórico):
+- **1 atrasada — 78200** (04/12, −4.628,89 no upload): o detalhe do espelho é de 07/12 (2.628,89); a API **hoje** tem 4.628,89 e
+  um movimento novo — a conta mudou entre 07/12 e a exportação. Em produção a conferência relê o detalhe da divergente antes de
+  classificar e ela sai **atrasada** (sem alarme). É exatamente a métrica de frescor do espelho; o webhook a fecharia na hora.
+- **6 da lacuna D** — 231045 e 231046 (23/10), 230976 (02/12), 230960, 230972 e 230969 (0,04 a 0,40): existem na API e o espelho
+  não as tem — contas criadas depois com data retroativa além da folga da descoberta. Em produção a busca por número (teto 20 por
+  execução) as traz; por um ciclo podem sair atrasadas ou reais. Resíduo declarado (ADR-0187, adendo, c).
+- **12 permanentes** — a conta existe, não há alteração depois do corte e a divergência não muda com o tempo:
+  - **9 de centavos** em compras de cartão de 2024–2025 (135813 ×3, 149597, 149716, 160096, 162313, 176530-2 ×2):
+    Σ|Δ| = **R$ 0,13** (8 de R$ 0,01 e uma de R$ 0,05). O cartão cobra o valor exato do item e o arquivo, que sai em linhas por
+    categoria, arredonda cada pedaço.
+  - **230034** (2 linhas): o arquivo põe o pagamento em 27/11 (a liquidação) e a API o movimento em 30/11 (mesmo valor, −6.714,69).
+    É o único caso em 141 contas de um movimento com data do movimento ≠ liquidação em que o arquivo usa a liquidação (130 usam
+    a data do movimento).
+  - **158111** (28/10/2024, −247,86): compra paga por uma fatura (158112) que por sua vez foi paga dentro de outra fatura
+    (150205); o movimento é de cartão e sai da Movimentação, e o arquivo mostra a compra no dia da liquidação.
+  Com os crons ligados, **esses 12 abrem o alarme da Movimentação na 1ª conferência e ele não resolve**. Tolerância de
+  centavos e aceite de resíduo eram decisão de produto: **o Yan decidiu em 11/12 deixar como está, ciente** de que o alarme
+  aberto não volta a mandar e-mail para divergência nova (§9, item 10).
+
+**Em aberto — 231115** (30/11, −4.620,00, só no upload): o número não existe mais na API — excluído depois da exportação; o log
+de exclusão não traz o número, então não há prova de hora. Sai "real" até o próximo upload, que já não o traz. Resíduo declarado.
 
 **Em aberto e Movimentação — portão vermelho na 1ª leitura (10/12 21:35 UTC), por desenho:** o RPA subiu as duas bases em
 10/12 às 09:49 BRT, **33 min depois** do início da varredura diária das abertas (09:16 BRT) — o Em aberto exige varredura
@@ -149,6 +209,12 @@ folga de orçamento, e a carga inicial nunca teve folga (fila cheia em todo tick
 varredura que a própria rota grava (`ct_pedido_abertas`, chave `ct_*` do controle do espelho, via RPC) e o laço local
 seguindo até o portão fechar (60 soltos por tick ≈ 7 h). Prévia com o portão vermelho, só para ordem de grandeza: Em aberto
 11.202 × 11.171, 11.133 iguais, 102 divergentes; Movimentação 60.158 × 59.620, 59.538 iguais, 691 divergentes.
+
+### Gates de fechamento (11/12, depois da 0318)
+`rm -rf .next` + `npm run build` ok · `npx tsc --noEmit` limpo · `npm run lint` limpo · `npm test`: **3.171 verdes**; o único
+arquivo vermelho é `oraculo-demonstrativo` (fixture perdida, §10). Em 2 de 4 rodadas do dia o bloco de Marketing do
+`rpc-contrato` caiu inteiro por `57014` (statement timeout) em `get_marketing_gastos_resumo` — RPC que só lê
+`financeiro.fato_fluxo` e `raw.lancamentos_movimentacao` (nada do espelho); nas outras 2 passou 29/29 (§10).
 
 ### Gates (04/12, depois das correções da 2ª revisão)
 `npm run build` ok (com `rm -rf .next` antes, porque o `next dev` da carga rodou na worktree) · `npx tsc --noEmit` limpo ·
@@ -195,6 +261,18 @@ Os 7 itens fecham o achado de origem. Resíduos e tratamento:
   não usa o retorno de `resolverIncidente`; reavalia todo dia (atraso ≤ 1 dia). O boolean novo permite o mesmo conserto
   num patch.
 
+### Correções da conferência real (0315–0318)
+- **`revisor-db` 0315/0316** (2 rodadas): 0315 APROVADA; 0316 aprovada depois de trocar `<> 0` por `IS DISTINCT FROM 0`
+  (valor nulo não pode sair da comparação).
+- **`revisor` 0315** (2 rodadas): ALTO — o passo `referências` podia consumir o orçamento reservado da fila → não consome
+  `RESERVA_PARA_FILA_MS`; MÉDIOs corrigidos (lote não gravado não conta tentativa; 4xx persistente é do item). Corrigido por
+  mim depois da 2ª rodada, com testes: erro 4xx persistente não trava os itens de trás (poison pill).
+- **`revisor-db` 0317**: APROVADA COM RESSALVAS — MÉDIO: a data da janela no SQL e `HISTORICO_INICIO_MES` no TS andam
+  juntas → teste de paridade em `carga.test.ts`; MÉDIO: `ausentes` muda de significado → só alimenta resumo e log.
+- **`revisor-db` 0318** (2 rodadas): APROVADA COM RESSALVAS, depois APROVADA. BAIXOS aplicados: soma NULL do lado presente
+  não conta como zero (sem o `COALESCE` a linha sumiria das duas contagens); limite da soma líquida declarado; comentário
+  da unificação de datas; a regra "item → fatura" se apoia na medição de 11/12 (registrada no ADR).
+
 ### `verificador-visual`
 N/A — a versão não toca tela (o rótulo novo em `/admin/ingestao` vem de `ROTULO_PROCESSO`/`ROTULO_ALARME`, coberto pelo
 teste de paridade do painel).
@@ -229,21 +307,33 @@ Custo: pendência do Yan (`/usage` é comando humano e não separa por agente).
    a atual tem outro consumidor (§4). O webhook pertence à credencial que o cadastra.
 2. **Merge** do PR (nunca pelo agente). Deploy automático.
 3. **OK para ligar** os crons (`SELECT public.monde_ct_cron_definir(true);`) e, depois do 1º tick ok, as expectativas
-   (`ingestao_expectativa_definir('monde-contas', true)`; a da conferência depois da 1ª conferência `ok`). Se o laço local
-   da carga inicial ainda estiver rodando, ele sai antes (`touch ~/projects/relatorios-janus/sonda-v6-6-2/m7-PARAR`).
+   (`ingestao_expectativa_definir('monde-contas', true)`; a da conferência depois da 1ª conferência `ok`). O laço local da
+   carga inicial já está parado. **Esperado:** o alarme da Movimentação abre na 1ª conferência completa (decisão 10 abaixo).
 4. **Cadastrar o webhook** depois do deploy, com `MONDE_WEBHOOK_SECRET` na Vercel + redeploy:
    `node scripts/monde/cadastrar-webhook.mjs --url https://<domínio>/api/monde/webhook` (só confere) e, com tudo ok,
    `--confirmar`.
-5. **Decidir** a regra "não classificada vira real na 3ª execução sem prova" (inclusive por falha de API) — hoje vale e o
-   e-mail separa os "sem prova".
+5. ✅ **Decidido (11/12): manter** a regra "não classificada vira real na 3ª execução sem prova", inclusive quando a causa é
+   falha de API — o e-mail separa os "sem prova"; API falhando em 3 uploads seguidos já é problema a investigar.
 6. **Identificar o outro consumidor** da credencial atual (§4).
 7. ✅ **Conferência de Vendas — alerta LIGADO em 07/12 ~09:07 BRT** (pedido do Yan em 04/12, condicionado à 1ª `ok`):
    as conferências de 05/12 e 06/12 às 13:20 saíram `ok` sem colidir com a trava (0 reais, 30.871 iguais, 16 em trânsito);
    `ligar-conferencia.mjs --ligar` pela RPC `ingestao_expectativa_definir`, expectativa relida ativa (tolerância 30 h).
 8. Ciência das linhas no Histórico do Monde (cadência A + histórico uma vez); 28 alertas do Dependabot abertos no repo.
-9. **Execução órfã de 09/12 06:30:37 UTC** (`monde-contas`, `em_curso` sem fim — o PC reiniciou no meio do tick, §5). Não
-   alarma; aparece "em curso" no painel. Fechar é escrita em registro de produção: se quiser, pela RPC
-   `ingestao_execucao_concluir` com status `erro` e o motivo "máquina reiniciada no meio do tick".
+9. ✅ **Execução órfã de 09/12 06:30:37 UTC — FECHADA em 11/12 11:33 UTC** por decisão do Yan: `ingestao_execucao_concluir`
+   pela REST (service_role), status `erro`, motivo "máquina reiniciada no meio do tick (carga inicial local da v6.6.2)"
+   (`fechar-orfa-0912.mjs`, que recusava se não achasse exatamente uma). Única escrita em registro de produção; a duração
+   dela fica ~53 h no painel.
+10. ✅ **Decidido (11/12): deixar o alarme da Movimentação como está, ciente da consequência.** Os 12 permanentes (§5) abrem o
+   alarme `contas_api_divergencia` (chave `lancamentos-movimentacao`) na 1ª conferência completa depois de ligar os crons:
+   **um** e-mail com a lista e o incidente fica aberto — o e-mail só sai quando o incidente ABRE (`conferencia.ts`,
+   `aplicarAlarme`: `!aberto.novo` não notifica). Enquanto ficar aberto, **divergência real NOVA na Movimentação não gera
+   e-mail**: aparece só no registro da conferência (`monde.contas_conferencia`/divergências) e no painel. Em aberto e
+   Contas a receber não são afetados. Alternativas consideradas e não escolhidas: tolerância de R$ 0,05 só na Movimentação +
+   lista curta de resíduos aceitos (fecharia hoje com 0 real); só a tolerância; alarmar só datas recentes. Reabrir a
+   decisão é um patch pequeno (SQL da conferência + teste).
+11. ✅ **Decidido (11/12): lacuna D fecha com o webhook** (conta criada com data retroativa além da folga da descoberta — 6
+   casos hoje). Até o cadastro, a busca por número da conferência as traz um ciclo depois. Releitura diária de 30 dias por
+   liquidação (~120 linhas/dia no Histórico) descartada.
 
 ## 10. Fora desta versão (registrado)
 
@@ -259,6 +349,9 @@ Custo: pendência do Yan (`/usage` é comando humano e não separa por agente).
 - **BAIXO — erro de RPC sem SQLSTATE derruba a etapa da fila inteira** (§5, 09/12 14:25): `gravarLote` só trata
   orçamento/erro do Monde; uma falha de rede no upsert para o tick com orçamento sobrando. Uma retentativa curta só para erro
   sem código pouparia ~150 detalhes por ocorrência. Não corrigido: fora do escopo, sem perda (a fila não remove antes de gravar).
+- **`rpc-contrato` de Marketing intermitente** (11/12): `get_marketing_gastos_resumo` estourou o statement timeout (`57014`)
+  em 2 de 4 rodadas, derrubando os 12 testes do bloco (o `beforeAll` carrega as 3 RPCs). Pré-existente e sem relação com o
+  espelho; vale medir o tempo da RPC no front (memória: o 500 só pelo front costuma ser o timeout do role).
 - **Movimentos soltos depois da carga inicial:** o passo g só roda com folga de orçamento e a carga inicial nunca tem folga —
   com os crons ligados, os ~3,3 mil soltos do histórico drenariam a 60 por tick (≈ 14 h a 4 ticks/h) e o portão da
   Movimentação ficaria vermelho até lá. Aqui foram drenados pelo laço local antes do deploy; registrar para a próxima carga
@@ -267,7 +360,8 @@ Custo: pendência do Yan (`/usage` é comando humano e não separa por agente).
 ## 11. Arquivos
 
 Banco: `supabase/migrations/0312_monde_vendas_conferencia_horario.sql`, `0313_monde_contas.sql`,
-`0314_ingestao_processos_contas.sql`; `supabase/baseline/schema-v6.json`; `src/types/database.ts`.
+`0314_ingestao_processos_contas.sql`, `0315_monde_contas_referencias.sql`, `0316_monde_contas_conferir_sem_categoria.sql`,
+`0317_monde_contas_referencias_janela.sql`, `0318_monde_contas_conferir_fatura_liquidacao.sql`; `supabase/baseline/schema-v6.json`; `src/types/database.ts`.
 Código: `src/lib/monde/client.ts`, `src/lib/monde/contas/{schemas,transform,carga,conferencia,api-conferencia}.ts`,
 `src/app/api/monde/ingest/route.ts`, `src/app/api/monde/webhook/route.ts`, `src/proxy.ts`, `src/lib/email/template.ts`,
 `src/lib/ingestao/{alarme,vigia,processos}.ts`, `src/components/admin/ingestao/tipos.ts`, `scripts/monde/cadastrar-webhook.mjs`.

@@ -15,22 +15,26 @@ import {
 //
 // ── Custo ─────────────────────────────────────────────────────────────────────────────────────
 // Cada PÁGINA de LISTA (`/bills`, `/account_movements`) vira 1 linha no Histórico de exportações do Monde (o recurso
-// escasso). Detalhe, `/categories` e `/logs` não geram — só custam tempo. Por isso os passos b–e (que listam) têm
-// TETO por tick e a FILA DE DETALHES (grátis) fica com o resto do orçamento: aviso de webhook (prioridade 0) não
-// espera mais que um tick.
+// escasso). Detalhe, `/categories` e `/logs` não geram — só custam tempo. O passo de REFERÊNCIAS só faz GET de
+// DETALHE de movimento (não gera linha no Histórico do Monde). Por isso os passos b–e (que listam) têm TETO por tick
+// e a FILA DE DETALHES (grátis) fica com o resto do orçamento: aviso de webhook (prioridade 0) não espera mais que
+// um tick. O passo de referências nunca consome a reserva da fila (`RESERVA_PARA_FILA_MS`).
 //
 // ── Ordem do tick (cada passo é idempotente e se cura no tick seguinte se a função morrer no meio) ──
 //   a. categorias (≤ 1×/dia)            e. histórico desde 2024-01 (uma vez, em fatias de `historicoPaginas`)
-//   b. descoberta (liquidadas/emitidas) f. fila de detalhes (prioridade 0 antes da 1)
+//   b. descoberta (liquidadas/emitidas) e'. referências ausentes (contas citadas → fila prio 1; movimentos citados → GET)
 //   c. movimentos de hoje (≤ 1×/h) + pedido de releitura de dias
-//   d. varredura das ABERTAS (retomável, ≤ 60 páginas/tick)   g. movimentos soltos (só se sobrar orçamento)
+//   d. varredura das ABERTAS (retomável, ≤ 60 páginas/tick)   f. fila de detalhes (prioridade 0 antes da 1)
+//   g. movimentos soltos (só se sobrar orçamento)
 //   h. poda (≤ 1×/dia)
 //
 // ── Contratos que NÃO podem ser quebrados ──────────────────────────────────────────────────────
 //   • `p_dias_completos` MARCA COMO EXCLUÍDO todo movimento do dia ausente de `p_itens`: só vai com TODAS as páginas
 //     do dia juntas, numa chamada, com a data de cada item conferida contra o dia pedido (`lerDia`).
-//   • Erro de CONTEÚDO num passo vai para `erros` e o tick SEGUE (a fila nunca fica sem tick). Falha de API
-//     (`ErroMonde`/`ErroTransitorio`) e `OrcamentoEsgotado` param o tick; esgotar o orçamento NÃO é erro.
+//   • Erro de CONTEÚDO num passo vai para `erros` e o tick SEGUE (a fila nunca fica sem tick). Param o tick só
+//     `OrcamentoEsgotado`, `ErroTransitorio` (5xx/429/rede depois das retentativas) e `ErroMonde` 401/403; outro
+//     `ErroMonde` (4xx persistente) vira erro DAQUELE passo (`passo()`) — ou daquele item, na fila e nas referências.
+//     Esgotar o orçamento NÃO é erro.
 //   • Nenhuma mensagem de erro leva conteúdo de campo (nome, descrição, documento): só passo, posição e código.
 
 // ── Chaves de controle (`monde.ingest_control`, prefixo `ct_` — a RPC de gravação recusa outro) ──
@@ -77,6 +81,10 @@ export const FILA_MAX_FALHAS = 5
 export const FILA_TRAVADAS_POR_TICK = 10
 export const SOLTOS_MAX = 60
 export const SOLTOS_LOTE = 20
+/** Referências ausentes (contas + movimentos) pedidas à RPC por tick: cada movimento custa 1 GET de 1,3 s (≤ ~78 s no pior caso). */
+export const REFERENCIAS_MAX = 60
+/** Folga acima de `RESERVA_PARA_FILA_MS` para o passo de referências ENTRAR (a RPC de escolha + o 1º GET também custam). */
+export const REFERENCIAS_MARGEM_MS = 10_000
 /** Dias relidos por inteiro por tick por causa de movimento solto que deu 404 (cada página do dia é 1 linha no Histórico). */
 export const SOLTOS_DIAS_RELIDOS_MAX = 2
 /** Sobra mínima de orçamento para gravar o que já foi baixado. */
@@ -118,6 +126,11 @@ export interface ResumoCargaContas {
   movimentos_soltos: number
   /** Movimento solto cujo detalhe devolveu 404 (a RPC atual não tem "excluir movimento por id"). */
   movimentos_404: number
+  /** Referências do próprio espelho que ele não tem: contas enfileiradas, movimentos gravados, 404, e o total ausente vivo (null = não medido). */
+  referencias: {
+    contas: number; movimentos: number; movimentos_404: number
+    ausentes_contas: number | null; ausentes_movimentos: number | null
+  }
   descoberta: { completa: boolean; de: string | null; ate: string | null }
   varredura: { ativa: boolean; paginas: number; concluida: boolean; sumidas: number | null }
   historico: { paginas: number; dias: number; concluido: boolean }
@@ -714,6 +727,7 @@ function ctxAvulso(op: { db: MondeDb; cliente: ClienteMonde; onLog?: (m: string)
   const resumo: ResumoCargaContas = {
     paginas_lista: 0, categorias: 0, contas: 0, detalhes: 0, excluidas: 0, movimentos: 0, dias_movimentos: 0,
     movimentos_soltos: 0, movimentos_404: 0,
+    referencias: { contas: 0, movimentos: 0, movimentos_404: 0, ausentes_contas: null, ausentes_movimentos: null },
     descoberta: { completa: false, de: null, ate: null },
     varredura: { ativa: false, paginas: 0, concluida: false, sumidas: null },
     historico: { paginas: 0, dias: 0, concluido: false },
@@ -767,6 +781,106 @@ export async function buscarContasPorNumero(
   if (ids.length > 0) await lerDetalhesDeContas({ db: op.db, cliente: op.cliente, ids, onLog: op.onLog, agora: op.agora })
   op.onLog?.(`número buscado: ${ids.length} conta(s) achada(s)`)
   return ids
+}
+
+// ── f0. referências ausentes ───────────────────────────────────────────────────────────────────
+const RE_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
+
+function listaDeIds(v: unknown): string[] | null {
+  if (!Array.isArray(v)) return null
+  return v.every((x) => typeof x === 'string' && RE_UUID.test(x)) ? (v as string[]) : null
+}
+
+/**
+ * Busca o que o PRÓPRIO espelho referencia e não tem (contas citadas por fatura/movimento; movimentos citados por conta).
+ * Roda ANTES da fila: as contas enfileiradas aqui são lidas no mesmo tick. NUNCA consome a reserva da fila: só entra com
+ * `restaMs()` acima de `RESERVA_PARA_FILA_MS + REFERENCIAS_MARGEM_MS` e o laço de movimentos para (sem marcar
+ * `orcamento_esgotado`: a fila ainda tem orçamento) ao chegar em `RESERVA_PARA_FILA_MS`.
+ *
+ * Memória de tentativa (404 persistente não volta a cada tick): `monde_ct_referencias_pendentes` só ESCOLHE; a tentativa é
+ * marcada aqui por `monde_ct_referencias_tentadas` e SÓ do que foi consultado — conta enfileirada com sucesso; movimento
+ * cujo GET foi feito (lido, 404 ou erro de conteúdo daquele item). O que não chegou a ser consultado (parada por orçamento,
+ * erro de infra) mantém a elegibilidade. O 404 aqui só é contado.
+ */
+async function passoReferencias(ctx: Ctx): Promise<void> {
+  const { cliente } = ctx
+  if (ctx.resumo.orcamento_esgotado || cliente.restaMs() <= RESERVA_PARA_FILA_MS + REFERENCIAS_MARGEM_MS) return
+  const r = objeto(await rpc(ctx.db, 'monde_ct_referencias_pendentes', { p_limite: REFERENCIAS_MAX }))
+  const contas = listaDeIds(r?.contas)
+  const movimentos = listaDeIds(r?.movimentos)
+  const aus = objeto(r?.ausentes)
+  if (!r || contas === null || movimentos === null || !aus || typeof aus.contas !== 'number' || typeof aus.movimentos !== 'number') {
+    erro(ctx, 'referências: monde_ct_referencias_pendentes devolveu formato inesperado')
+    return
+  }
+  ctx.resumo.referencias.ausentes_contas = aus.contas
+  ctx.resumo.referencias.ausentes_movimentos = aus.movimentos
+
+  const marcar = async (ids: string[]) => {
+    if (ids.length > 0) await rpc(ctx.db, 'monde_ct_referencias_tentadas', { p_ids: ids })
+  }
+
+  // Prioridade 1: referência é majoritariamente histórica e não passa à frente de aviso de webhook (prioridade 0).
+  if (contas.length > 0) {
+    await rpc(ctx.db, 'monde_ct_fila_enfileirar', { p_ids: contas, p_motivo: 'movimento', p_prioridade: 1 })
+    ctx.resumo.referencias.contas += contas.length
+    await marcar(contas)
+  }
+
+  let lote: ReturnType<typeof transformarMovimentacaoDetalhe>[] = []
+  let loteIds: string[] = []
+  const consultados: string[] = []
+  const descarregar = async () => {
+    if (lote.length === 0) return
+    const l = lote
+    lote = []
+    loteIds = []
+    await rpc(ctx.db, 'monde_ct_movimentacoes_upsert', { p_itens: l })
+    ctx.resumo.referencias.movimentos += l.length
+    ctx.resumo.movimentos += l.length
+  }
+  try {
+    for (const id of movimentos) {
+      // O que sobra é da fila de detalhes: parar aqui NÃO é orçamento esgotado.
+      if (cliente.restaMs() <= RESERVA_PARA_FILA_MS) break
+      let corpo: unknown
+      try {
+        corpo = await cliente.detalheMovimentacao(id)
+      } catch (e) {
+        // Mesma regra da fila de contas: corpo fora da forma ou HTTP persistente (≠ 401/403) é DESTE movimento — conta
+        // como tentativa e segue. Sem isto ele voltava primeiro a cada tick e travava as referências de trás.
+        // Infra/autenticação/orçamento não são culpa do item: sobem.
+        if (e instanceof ErroFormato || (e instanceof ErroMonde && !(e instanceof ErroTransitorio) && e.status !== 401 && e.status !== 403)) {
+          consultados.push(id)
+          erro(ctx, `referências: detalhe de movimento recusado (${e instanceof ErroMonde ? `HTTP ${e.status}` : 'FORMATO'})`)
+          continue
+        }
+        throw e
+      }
+      consultados.push(id) // o GET foi feito: lido, 404 ou erro de conteúdo contam como tentativa
+      if (corpo === null) { ctx.resumo.referencias.movimentos_404++; continue }
+      try {
+        lote.push(transformarMovimentacaoDetalhe(corpo))
+        loteIds.push(id)
+      } catch (e) {
+        if (!(e instanceof ErroContas)) throw e
+        erro(ctx, `referências: ${e.codigo}`)
+        continue
+      }
+      if (lote.length >= SOLTOS_LOTE) await descarregar()
+    }
+    await descarregar()
+  } catch (e) {
+    if (e instanceof OrcamentoEsgotado || e instanceof ErroMonde) {
+      // O lote que não chegou a ser gravado NÃO conta como tentativa (volta no próximo tick, sem esperar 1 h).
+      const naoGravados = new Set(loteIds)
+      try { await descarregar(); naoGravados.clear() } catch (e2) { erro(ctx, `referências: ${textoErro(e2)}`) }
+      // Só os consultados; o erro original segue (falha ao marcar vira erro e NÃO o engole).
+      try { await marcar(consultados.filter((x) => !naoGravados.has(x))) } catch (e3) { erro(ctx, `referências: tentativas não marcadas (${textoErro(e3)})`) }
+    }
+    throw e
+  }
+  await marcar(consultados)
 }
 
 // ── g. movimentos soltos ───────────────────────────────────────────────────────────────────────
@@ -847,6 +961,7 @@ export async function executarCargaContas(op: OpcoesCargaContas): Promise<Resumo
   const resumo: ResumoCargaContas = {
     paginas_lista: 0, categorias: 0, contas: 0, detalhes: 0, excluidas: 0, movimentos: 0, dias_movimentos: 0,
     movimentos_soltos: 0, movimentos_404: 0,
+    referencias: { contas: 0, movimentos: 0, movimentos_404: 0, ausentes_contas: null, ausentes_movimentos: null },
     descoberta: { completa: false, de: null, ate: null },
     varredura: { ativa: false, paginas: 0, concluida: false, sumidas: null },
     historico: { paginas: 0, dias: 0, concluido: false },
@@ -863,6 +978,7 @@ export async function executarCargaContas(op: OpcoesCargaContas): Promise<Resumo
     await passo(ctx, 'pedido de movimentos', () => passoPedidoMovimentos(ctx))
     await passo(ctx, 'varredura', () => passoVarredura(ctx))
     await passo(ctx, 'histórico', () => passoHistorico(ctx))
+    await passo(ctx, 'referências', () => passoReferencias(ctx))
     await passo(ctx, 'fila', () => passoFila(ctx))
     await passo(ctx, 'movimentos soltos', () => passoSoltos(ctx))
   } catch (e) {
@@ -874,7 +990,10 @@ export async function executarCargaContas(op: OpcoesCargaContas): Promise<Resumo
   await passo(ctx, 'poda', () => passoPoda(ctx)).catch((e) => erro(ctx, `poda: ${textoErro(e)}`))
   op.onLog?.(
     `contas: ${resumo.paginas_lista} pág. de lista, ${resumo.contas} conta(s) listadas, ${resumo.detalhes} detalhe(s), ` +
-    `${resumo.excluidas} excluída(s), ${resumo.movimentos} movimento(s), ${resumo.erros.length} erro(s)` +
+    `${resumo.excluidas} excluída(s), ${resumo.movimentos} movimento(s), ` +
+    `referências: ${resumo.referencias.contas} conta(s), ${resumo.referencias.movimentos} movimento(s), ` +
+    `${resumo.referencias.movimentos_404} 404, ausentes ${resumo.referencias.ausentes_contas ?? '?'}/${resumo.referencias.ausentes_movimentos ?? '?'}, ` +
+    `${resumo.erros.length} erro(s)` +
     (resumo.orcamento_esgotado ? ' — orçamento esgotado (o resto fica para o próximo tick)' : ''),
   )
   return resumo

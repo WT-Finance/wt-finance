@@ -12,8 +12,9 @@ PATCH (série "Fonte API") · **Fonte API — etapa 2: espelho de contas do Mond
 Lançamentos em aberto, Lançamentos por movimentação e Contas a receber. Briefing
 `docs/briefings/briefing-v6-6-2-fonte-api-contas.md`; out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md`. Migrations **0312** (aditiva, horário da
-conferência de Vendas), **0313** (aditiva, espelho) e **0314** (destrutiva, só o vigia — APLICADA pelo Yan em TTY em
-04/12). ADR-0187. Nenhuma tela troca de fonte.
+conferência de Vendas), **0313** (aditiva, espelho), **0314** (destrutiva, só o vigia — APLICADA pelo Yan em TTY em
+04/12), **0315** (aditiva, referências ausentes), **0316** (aditiva, regra do Em aberto), **0317** (aditiva, janela das
+referências) e **0318** (aditiva, fatura de cartão na Movimentação) — as quatro últimas nascidas da conferência real de 11/12. ADR-0187. Nenhuma tela troca de fonte.
 
 ### Adicionado
 
@@ -43,7 +44,29 @@ conferência de Vendas), **0313** (aditiva, espelho) e **0314** (destrutiva, só
 - **Vigia** (0314): `monde-contas` e `monde-contas-conferencia` nos CHECKs e em `ingestao_execucao_abrir` (8
   processos); expectativas novas inativas; para as duas CONFERÊNCIAS, `pulado` deixa de contar como sinal de vida.
 - `resolverIncidente` devolve se resolveu; `comoAlarmeIngestao` valida a base do alarme novo.
-- `bases-paridade` lê a 0314; `rpc-contrato` espera 13 expectativas no painel. Baseline regenerado (0314).
+- `bases-paridade` lê a 0314; `rpc-contrato` espera 13 expectativas no painel. Baseline regenerado (0318).
+
+### Corrigido (achados da conferência real, 11/12)
+
+- **O espelho passa a buscar o que ele mesmo referencia** (0315): contas citadas por item de fatura de cartão ou por
+  movimento e ausentes (compras liquidadas antes de 2024 parceladas em faturas de 2024; conta criada depois com data
+  retroativa) e movimentos citados por conta e ausentes (o dia foi listado antes de o pagamento ser lançado). Passo
+  `referências` antes da fila: contas vão para a fila (prioridade 1); movimentos têm o detalhe lido (grátis no Histórico),
+  sem consumir a reserva da fila. Memória de tentativa (`monde.conta_referencia_ausente`): só conta o que foi consultado;
+  404 persistente volta só a cada 7 dias; erro 4xx persistente é do item e não trava os de trás.
+  **Só segue referência citada por registro dentro da janela do histórico** (0317 — fatura ou conta aberta ou liquidada
+  desde 01/2024, movimento desde 01/2024): sem isso o passo descia de fatura em compra em movimento em fatura por todo o
+  cartão anterior a 2024 (a memória cresceu de 101/749 para ~950/~740 em 12 ticks). O que já foi trazido de antes da
+  janela fica no espelho e não puxa mais nada. Teste de paridade entre a data do SQL e `HISTORICO_INICIO_MES`.
+- **Em aberto não compara mais título de valor 0,00 sem categoria** (0316): o arquivo sai em linhas título × categoria e
+  um título sem categoria não gera linha — virava divergência "real" permanente (1 caso). Conta sem categoria com valor
+  (ou valor nulo) continua comparada.
+- **Movimentação mostra a fatura de cartão como o arquivo mostra** (0318): fatura paga com mais de um movimento e
+  liquidada na janela passa a ser expandida nas compras na data de LIQUIDAÇÃO (379/380 linhas ao centavo) — era o
+  "resíduo declarado" do ADR, 407 das 523 divergências, que a conferência de produção classificaria como reais (alarme
+  aberto no 1º dia, sem resolver). Item de fatura que aponta para outra fatura (saldo transportado) sai — o arquivo nunca
+  traz número de fatura (0 de 895). Linha de soma 0,00 de um lado contra ausência do outro não é divergência.
+  Movimentação 523 → 106 divergências; Em aberto e Contas a receber inalterados.
 
 ---
 

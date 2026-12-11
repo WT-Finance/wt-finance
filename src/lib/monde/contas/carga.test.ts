@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 // carga.ts importa `client` (server-only) — mock vazio, como em client.test.ts.
 vi.mock('server-only', () => ({}))
@@ -9,6 +11,7 @@ import {
   executarCargaContas, CT_CATEGORIAS_DIA, CT_DESCOBERTA_FECHADA, CT_MOV_HOJE_EM, CT_PEDIDO_MOVIMENTOS,
   CT_PEDIDO_MOVIMENTOS_PROX, CT_PEDIDO_ABERTAS, CT_VARREDURA_INICIO, CT_VARREDURA_ABERTA, CT_HISTORICO, CT_PODA_DIA,
   TETO_PAGINAS_VARREDURA, TETO_PAGINAS_DIA, CT_HISTORICO_CONCLUIDO_EM, CT_DESCOBERTA_DIAS, FILA_FORMATO_CONSECUTIVOS_MAX, RESERVA_RELEITURA_DIA_MS, lerDetalhesDeContas, buscarContasPorNumero,
+  REFERENCIAS_MAX, REFERENCIAS_MARGEM_MS, RESERVA_PARA_FILA_MS, SOLTOS_LOTE, HISTORICO_INICIO_MES,
   type ResumoCargaContas,
 } from './carga'
 
@@ -85,6 +88,9 @@ function criarDb(inicial: Record<string, string> = BASE, handlers: Record<string
           return { data: { atualizadas: 0, excluidas: 0 }, error: null }
         }
         case 'monde_ct_movimentos_sem_detalhe': return { data: [], error: null }
+        case 'monde_ct_referencias_pendentes': return { data: { contas: [], movimentos: [], ausentes: { contas: 0, movimentos: 0 } }, error: null }
+        case 'monde_ct_referencias_tentadas': return { data: (args.p_ids as unknown[]).length, error: null }
+        case 'monde_ct_fila_enfileirar': return { data: (args.p_ids as unknown[]).length, error: null }
         case 'monde_ct_podar': return { data: {}, error: null }
         default: return { data: null, error: { message: `rpc inesperada ${fn}` } }
       }
@@ -859,6 +865,222 @@ describe('correções do revisor (v6.6.2)', () => {
   })
 })
 
+describe('referências ausentes do próprio espelho', () => {
+  const pendentes = (contas: number[], movimentos: number[], ausentes = { contas: contas.length, movimentos: movimentos.length }) =>
+    () => ({ contas: contas.map(uid), movimentos: movimentos.map(uid), ausentes })
+
+  /** Detalhe de movimento válido (as 4 chaves de relação presentes). */
+  const detMov = (n: number) => ({ ...movApi(n), account: { id: uid(90) }, bill: { id: uid(91) }, credit_card_invoice: null, counterpart_account: null })
+  const tentadas = (t: ReturnType<typeof criarDb>) => t.de('monde_ct_referencias_tentadas').flatMap((x) => x.args.p_ids as string[])
+
+  it('enfileira as contas devolvidas (motivo movimento, prioridade 1) ANTES da fila ler e as marca como tentadas', async () => {
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([1, 2], [], { contas: 5, movimentos: 3 }) }, fila([1]))
+    const c = criarCliente({ detalheConta: (id) => detalheApi(id) })
+    const r = await rodar(t.db, c.cliente)
+    const enf = t.de('monde_ct_fila_enfileirar')
+    expect(enf).toHaveLength(1)
+    expect(enf[0].args).toEqual({ p_ids: [uid(1), uid(2)], p_motivo: 'movimento', p_prioridade: 1 })
+    expect(t.de('monde_ct_referencias_pendentes')[0].args).toEqual({ p_limite: REFERENCIAS_MAX })
+    expect(REFERENCIAS_MAX).toBe(60)
+    const ordem = t.chamadas.map((x) => x.fn)
+    expect(ordem.indexOf('monde_ct_fila_enfileirar')).toBeLessThan(ordem.indexOf('monde_ct_fila_proximos'))
+    expect(ordem.indexOf('monde_ct_fila_enfileirar')).toBeLessThan(ordem.indexOf('monde_ct_referencias_tentadas'))
+    expect(tentadas(t)).toEqual([uid(1), uid(2)])
+    expect(r.referencias).toMatchObject({ contas: 2, movimentos: 0, ausentes_contas: 5, ausentes_movimentos: 3 })
+  })
+
+  it('lê e grava os movimentos devolvidos; 404 só conta, sem lançar; os dois (lido e 404) são marcados como tentados', async () => {
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([], [10, 11]) })
+    const c = criarCliente({
+      detalheMov: (id) => (id === uid(10)
+        ? { ...movApi(10), account: { id: uid(90) }, bill: { id: uid(91) }, credit_card_invoice: null, counterpart_account: null }
+        : null),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(c.detalheMovimentacao).toHaveBeenCalledTimes(2)
+    const up = t.de('monde_ct_movimentacoes_upsert')
+    expect(up).toHaveLength(1)
+    expect(up[0].args.p_dias_completos).toBeUndefined()
+    expect((up[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(10)])
+    expect(r.referencias).toMatchObject({ movimentos: 1, movimentos_404: 1 })
+    expect(r.movimentos).toBe(1)
+    expect(r.erros).toEqual([])
+    expect(t.de('monde_ct_fila_enfileirar')).toHaveLength(0)
+    expect(tentadas(t)).toEqual([uid(10), uid(11)])
+  })
+
+  it('pula sem folga de orçamento (nem chama a RPC)', async () => {
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([1], [10]) })
+    const c = criarCliente({ resta: () => 10_000 })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_ct_referencias_pendentes')).toHaveLength(0)
+    expect(c.detalheMovimentacao).not.toHaveBeenCalled()
+    expect(r.referencias.ausentes_contas).toBeNull()
+  })
+
+  it('(k) o gate de entrada usa a reserva da fila: resta entre RESERVA_SOLTOS_MS e a nova margem pula SÓ este passo', async () => {
+    const limite = RESERVA_PARA_FILA_MS + REFERENCIAS_MARGEM_MS
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([1], [10]) })
+    const c = criarCliente({ resta: () => limite })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_ct_referencias_pendentes')).toHaveLength(0)
+    expect(t.de('monde_ct_referencias_tentadas')).toHaveLength(0)
+    expect(c.detalheMovimentacao).not.toHaveBeenCalled()
+    expect(t.de('monde_ct_movimentos_sem_detalhe')).toHaveLength(1) // o passo dos soltos (limite 20 s) ainda roda
+    expect(r.orcamento_esgotado).toBe(false)
+
+    // um milissegundo acima da margem, o passo entra
+    const t2 = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([], []) })
+    await rodar(t2.db, criarCliente({ resta: () => limite + 1 }).cliente)
+    expect(t2.de('monde_ct_referencias_pendentes')).toHaveLength(1)
+  })
+
+  it('(f) o laço de movimentos para ao atingir a reserva da fila: SEM orcamento_esgotado, só os consultados são tentados e a fila roda no mesmo tick', async () => {
+    let gets = 0
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([], [10, 11, 12, 13]) }, fila([1]))
+    const c = criarCliente({
+      detalheMov: (id) => { gets++; return detMov(Number.parseInt(id.slice(-12), 16)) },
+      detalheConta: (id) => detalheApi(id),
+      resta: () => (gets >= 2 ? RESERVA_PARA_FILA_MS : 200_000),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(c.detalheMovimentacao).toHaveBeenCalledTimes(2)
+    expect(tentadas(t)).toEqual([uid(10), uid(11)]) // 12 e 13 não foram consultados: não perdem tentativa
+    expect((t.de('monde_ct_movimentacoes_upsert')[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(10), uid(11)])
+    expect(r.orcamento_esgotado).toBe(false)
+    expect(r.erros).toEqual([])
+    expect(c.detalheConta).toHaveBeenCalledTimes(1) // a fila ainda tinha orçamento
+    expect(r.detalhes).toBe(1)
+  })
+
+  it('(g) ErroTransitorio no meio: o lote parcial é descarregado, só os consultados são tentados e o erro é relançado', async () => {
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([], [10, 11, 12, 13]) }, fila([1]))
+    let n = 0
+    const c = criarCliente({
+      detalheMov: (id) => (++n === 3 ? new ErroTransitorio(503, 'account_movement') : detMov(Number.parseInt(id.slice(-12), 16))),
+      detalheConta: (id) => detalheApi(id),
+    })
+    const r = await rodar(t.db, c.cliente)
+    const ups = t.de('monde_ct_movimentacoes_upsert')
+    expect(ups).toHaveLength(1)
+    expect((ups[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(10), uid(11)])
+    expect(tentadas(t)).toEqual([uid(10), uid(11)]) // o 3º GET falhou e o 4º nem foi pedido
+    expect(r.erros).toHaveLength(1)
+    expect(r.erros[0]).toContain('API') // relançado: o passo o deixou subir e o tick parou
+    expect(c.detalheConta).not.toHaveBeenCalled()
+  })
+
+  it('(l) 4xx persistente (ErroMonde não transitório) em UM movimento é do item: erro registrado, tentado, o laço segue', async () => {
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([], [10, 11, 12]) }, fila([1]))
+    const c = criarCliente({
+      detalheMov: (id) => (id === uid(11) ? new ErroMonde(400, 'account_movement') : detMov(Number.parseInt(id.slice(-12), 16))),
+      detalheConta: (id) => detalheApi(id),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(c.detalheMovimentacao).toHaveBeenCalledTimes(3)
+    expect((t.de('monde_ct_movimentacoes_upsert')[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(10), uid(12)])
+    expect(tentadas(t)).toEqual([uid(10), uid(11), uid(12)]) // o 11 não volta no próximo tick na frente dos outros
+    expect(r.erros).toEqual(['referências: detalhe de movimento recusado (HTTP 400)'])
+    expect(c.detalheConta).toHaveBeenCalledTimes(1) // a fila roda
+  })
+
+  it('(l) 401/403 no detalhe do movimento NÃO é do item: sobe e para o tick', async () => {
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([], [10, 11]) }, fila([1]))
+    const c = criarCliente({
+      detalheMov: (id) => (id === uid(11) ? new ErroMonde(403, 'account_movement') : detMov(10)),
+      detalheConta: (id) => detalheApi(id),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(tentadas(t)).toEqual([uid(10)])
+    expect(c.detalheConta).not.toHaveBeenCalled()
+    expect(r.erros).toHaveLength(1)
+  })
+
+  it('(m) lote que NÃO chegou a ser gravado no caminho de erro não conta como tentativa', async () => {
+    const t = criarDb(BASE, {
+      monde_ct_referencias_pendentes: pendentes([], [10, 11, 12]),
+      monde_ct_movimentacoes_upsert: () => erroBanco('boom', '57014'),
+    })
+    let n = 0
+    const c = criarCliente({
+      detalheMov: (id) => (++n === 3 ? new ErroTransitorio(503, 'account_movement') : detMov(Number.parseInt(id.slice(-12), 16))),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_ct_movimentacoes_upsert')).toHaveLength(1) // tentou gravar 10 e 11 e falhou
+    expect(tentadas(t)).toEqual([]) // 10 e 11 consultados, mas não gravados: voltam no próximo tick sem esperar 1 h
+    expect(r.erros.some((e) => e.startsWith('referências'))).toBe(true)
+  })
+
+  it('(g) falha ao MARCAR no caminho de erro vira erro registrado e NÃO engole o erro original', async () => {
+    const t = criarDb(BASE, {
+      monde_ct_referencias_pendentes: pendentes([], [10, 11]),
+      monde_ct_referencias_tentadas: () => erroBanco('boom', '57014'),
+    })
+    let n = 0
+    const c = criarCliente({
+      detalheMov: (id) => (++n === 2 ? new ErroTransitorio(503, 'account_movement') : detMov(Number.parseInt(id.slice(-12), 16))),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.erros.some((e) => e.includes('tentativas não marcadas'))).toBe(true)
+    expect(r.erros.some((e) => e.startsWith('API'))).toBe(true)
+  })
+
+  it('(h) ErroContas em UM movimento: erro registrado (só o código), o tick segue e o item é tentado', async () => {
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([], [10, 11]) }, fila([1]))
+    const c = criarCliente({
+      detalheMov: (id) => (id === uid(10) ? { ...movApi(10), description: 'MOV-SECRETO', amount: null } : detMov(11)),
+      detalheConta: (id) => detalheApi(id),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.erros).toHaveLength(1)
+    expect(r.erros[0]).toMatch(/^referências: (VALOR_INVALIDO|FORMATO_INVALIDO)$/) // só o código, nunca o conteúdo
+    expect(JSON.stringify(r)).not.toContain('SECRETO')
+    expect((t.de('monde_ct_movimentacoes_upsert')[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(11)])
+    expect(tentadas(t)).toEqual([uid(10), uid(11)])
+    expect(r.detalhes).toBe(1) // a fila rodou
+  })
+
+  it('(i) ErroRpc da própria monde_ct_referencias_pendentes (ex.: migration não aplicada): erro registrado e a fila ainda roda', async () => {
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: () => erroBanco('function does not exist', '42883') }, fila([1]))
+    const c = criarCliente({ detalheConta: (id) => detalheApi(id) })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.erros).toHaveLength(1)
+    expect(r.erros[0]).toContain('monde_ct_referencias_pendentes')
+    expect(r.erros[0]).toContain('42883')
+    expect(t.de('monde_ct_referencias_tentadas')).toHaveLength(0)
+    expect(r.detalhes).toBe(1)
+  })
+
+  it('(j) o lote de movimentos é descarregado ao atingir SOLTOS_LOTE (e o resto no fim)', async () => {
+    const ns = Array.from({ length: SOLTOS_LOTE + 1 }, (_, i) => 100 + i)
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([], ns) })
+    const c = criarCliente({ detalheMov: (id) => detMov(Number.parseInt(id.slice(-12), 16)) })
+    const r = await rodar(t.db, c.cliente)
+    const ups = t.de('monde_ct_movimentacoes_upsert')
+    expect(ups.map((u) => (u.args.p_itens as unknown[]).length)).toEqual([SOLTOS_LOTE, 1])
+    expect(r.referencias.movimentos).toBe(SOLTOS_LOTE + 1)
+    expect(tentadas(t)).toHaveLength(SOLTOS_LOTE + 1)
+  })
+
+  it('retorno malformado da RPC: erro registrado e o tick segue (a fila ainda roda)', async () => {
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: () => ({ contas: 'x', movimentos: [], ausentes: {} }) }, fila([1]))
+    const c = criarCliente({ detalheConta: (id) => detalheApi(id) })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.erros.join(' ')).toContain('referências')
+    expect(t.de('monde_ct_fila_enfileirar')).toHaveLength(0)
+    expect(c.detalheConta).toHaveBeenCalledTimes(1)
+  })
+
+  it('lista vazia: não enfileira nem lê detalhe de movimento', async () => {
+    const t = criarDb(BASE, { monde_ct_referencias_pendentes: pendentes([], [], { contas: 0, movimentos: 0 }) })
+    const c = criarCliente()
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_ct_fila_enfileirar')).toHaveLength(0)
+    expect(c.detalheMovimentacao).not.toHaveBeenCalled()
+    expect(r.referencias).toEqual({ contas: 0, movimentos: 0, movimentos_404: 0, ausentes_contas: 0, ausentes_movimentos: 0 })
+  })
+})
+
 describe('resumo', () => {
   it('só contagens e rótulos: nenhum conteúdo de campo no resumo nem nos erros', async () => {
     const t = criarDb(sem(CT_MOV_HOJE_EM), {}, fila([1]))
@@ -872,5 +1094,16 @@ describe('resumo', () => {
     const texto = JSON.stringify(r)
     for (const s of ['SECRETO', 'SECRETA']) expect(texto).not.toContain(s)
     expect(t.de('monde_ct_fila_falha').map((x) => String(x.args.p_erro)).join()).not.toContain('SECRET')
+  })
+})
+
+describe('janela das referências (0317) × início do histórico', () => {
+  it('a data da janela no SQL é o 1º dia de HISTORICO_INICIO_MES — mudar um exige mudar o outro', () => {
+    const sql = readFileSync(
+      join(__dirname, '..', '..', '..', '..', 'supabase/migrations/0317_monde_contas_referencias_janela.sql'),
+      'utf8',
+    )
+    const m = sql.match(/v_desde\s+CONSTANT\s+date\s*:=\s*DATE\s+'(\d{4}-\d{2}-\d{2})'/)
+    expect(m?.[1]).toBe(`${HISTORICO_INICIO_MES}-01`)
   })
 })
