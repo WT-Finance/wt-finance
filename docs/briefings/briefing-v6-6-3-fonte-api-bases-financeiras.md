@@ -323,6 +323,12 @@ estender.** Comissões: o Yan perguntou "como a RPA fazia?" — item 8.
     não copia** (Weddings, Lazer, Corporativo misturados — não é filtro de setor). ⇒ **D12 (pergunta ao Yan).**
   ⇒ **Decisão técnica:** a sombra de Operação vai numa **migration própria**, depois de fixar a regra (M4). As outras
   quatro bases seguem na 0319. É a ordem do roteiro (§3: Operação é a última a trocar).
+  - **Refinamento (11/12, `m3n`–`m3p`):** dos 33.592 pares do robô, **28.796 têm par na sombra por número × venda**. Nesses,
+    o **tipo** fica fixado: conta com itens → **sinal da soma dos itens daquela venda** (≥ 0 = Entrada); sem itens →
+    natureza da conta ⇒ **28.668 de 28.796 (99,6%)**. A hipótese "venda pelo produto da venda" caiu (0 casos). Os 4.796
+    sem par: **3.674 comissões** (D11); **454 pares de 109 vendas que não estão no espelho de vendas** (nem no índice de
+    cabeçalhos; R$ 1,7 mi) — a M4 lê o detalhe delas (109 chamadas, sem linha no Histórico); **53 faturas cujos itens
+    não trazem a venda** (R$ 0,6 mi); o resto, número fora do recorte (conta excluída, cancelada ou fora do espelho).
 
 ### 9.2 D12 (nova, pergunta ao Yan — não bloqueia a M3)
 
