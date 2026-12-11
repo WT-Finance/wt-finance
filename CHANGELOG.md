@@ -6,6 +6,70 @@ A partir de v4.4.0 este projeto adota [Versionamento Semântico](https://semver.
 
 ---
 
+## [6.6.2] — 2026-12-04
+
+PATCH (série "Fonte API") · **Fonte API — etapa 2: espelho de contas do Monde**, em paralelo às bases de upload
+Lançamentos em aberto, Lançamentos por movimentação e Contas a receber. Briefing
+`docs/briefings/briefing-v6-6-2-fonte-api-contas.md`; out-briefing
+`docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md`. Migrations **0312** (aditiva, horário da
+conferência de Vendas), **0313** (aditiva, espelho), **0314** (destrutiva, só o vigia — APLICADA pelo Yan em TTY em
+04/12), **0315** (aditiva, referências ausentes), **0316** (aditiva, regra do Em aberto), **0317** (aditiva, janela das
+referências) e **0318** (aditiva, fatura de cartão na Movimentação) — as quatro últimas nascidas da conferência real de 11/12. ADR-0187. Nenhuma tela troca de fonte.
+
+### Adicionado
+
+- **Espelho de contas** no schema `monde` (`conta` e filhos — categorias, rateio por centro e por empresa, itens,
+  itens de fatura de cartão, movimentos —, `movimentacao`, `categoria`, fila com prioridade e último sinal,
+  alterações, varreduras, conferência e divergências), sem FK para o upload, `raw` por allowlist (o banco recusa
+  documento, observações, boleto, cheque, cartão e anexos). 20 RPCs `monde_ct_*` (service_role), 2 pg_cron
+  **inativos** (`monde-contas` 10/25/40/55, `monde-contas-conferencia` :05).
+- **Carga** (modo `contas` na rota do espelho, mesmo lock, ≤ 230 s): categorias 1×/dia; descoberta das liquidadas e
+  emitidas do dia (fatia adaptativa); movimentos do dia 1×/h; varredura retomável das abertas 1×/dia e após carga do
+  Em aberto; releitura de dias pedida pela conferência; histórico desde 01/2024 em fatias; fila de detalhe
+  (prioridade 0 = vivo, 1 = histórico; 404 = excluída; erro de formato = falha só daquela conta).
+- **Conferência por carga aplicada** (modo `contas-conferencia`): portão por base; releitura do detalhe das
+  divergentes; classificação atrasada / em trânsito (webhook, lista ou `/logs` com limite inferior) / real / não
+  classificada (vira real na 3ª execução sem prova); alarme de ESTADO `contas_api_divergencia` por base, que só
+  resolve com comparação completa, com decisão pendente reaplicada se o alarme falhar.
+- **Receptor de webhook** `POST /api/monde/webhook` (`bills.changed`/`bills.deleted`): HMAC em tempo constante,
+  dedup por entrega, 503 sem segredo (fail-closed), grava só sinal. Dormente até o cadastro (ato do Yan,
+  `scripts/monde/cadastrar-webhook.mjs`, com modo conferência que não escreve no Monde).
+- Cliente v3: `listarContas`, `detalheConta`, `listarMovimentacoes`, `detalheMovimentacao`, `listarCategorias`,
+  `logsDoRegistro`; `ErroFormato` para resposta fora do schema.
+
+### Alterado
+
+- **Conferência de Vendas** passa a rodar às 16:20 UTC (0312; às 16:30 colidia com o incremental e saía `pulado`)
+  e, como a de contas, **espera o lock** até 60 s em vez de pular.
+- **Vigia** (0314): `monde-contas` e `monde-contas-conferencia` nos CHECKs e em `ingestao_execucao_abrir` (8
+  processos); expectativas novas inativas; para as duas CONFERÊNCIAS, `pulado` deixa de contar como sinal de vida.
+- `resolverIncidente` devolve se resolveu; `comoAlarmeIngestao` valida a base do alarme novo.
+- `bases-paridade` lê a 0314; `rpc-contrato` espera 13 expectativas no painel. Baseline regenerado (0318).
+
+### Corrigido (achados da conferência real, 11/12)
+
+- **O espelho passa a buscar o que ele mesmo referencia** (0315): contas citadas por item de fatura de cartão ou por
+  movimento e ausentes (compras liquidadas antes de 2024 parceladas em faturas de 2024; conta criada depois com data
+  retroativa) e movimentos citados por conta e ausentes (o dia foi listado antes de o pagamento ser lançado). Passo
+  `referências` antes da fila: contas vão para a fila (prioridade 1); movimentos têm o detalhe lido (grátis no Histórico),
+  sem consumir a reserva da fila. Memória de tentativa (`monde.conta_referencia_ausente`): só conta o que foi consultado;
+  404 persistente volta só a cada 7 dias; erro 4xx persistente é do item e não trava os de trás.
+  **Só segue referência citada por registro dentro da janela do histórico** (0317 — fatura ou conta aberta ou liquidada
+  desde 01/2024, movimento desde 01/2024): sem isso o passo descia de fatura em compra em movimento em fatura por todo o
+  cartão anterior a 2024 (a memória cresceu de 101/749 para ~950/~740 em 12 ticks). O que já foi trazido de antes da
+  janela fica no espelho e não puxa mais nada. Teste de paridade entre a data do SQL e `HISTORICO_INICIO_MES`.
+- **Em aberto não compara mais título de valor 0,00 sem categoria** (0316): o arquivo sai em linhas título × categoria e
+  um título sem categoria não gera linha — virava divergência "real" permanente (1 caso). Conta sem categoria com valor
+  (ou valor nulo) continua comparada.
+- **Movimentação mostra a fatura de cartão como o arquivo mostra** (0318): fatura paga com mais de um movimento e
+  liquidada na janela passa a ser expandida nas compras na data de LIQUIDAÇÃO (379/380 linhas ao centavo) — era o
+  "resíduo declarado" do ADR, 407 das 523 divergências, que a conferência de produção classificaria como reais (alarme
+  aberto no 1º dia, sem resolver). Item de fatura que aponta para outra fatura (saldo transportado) sai — o arquivo nunca
+  traz número de fatura (0 de 895). Linha de soma 0,00 de um lado contra ausência do outro não é divergência.
+  Movimentação 523 → 106 divergências; Em aberto e Contas a receber inalterados.
+
+---
+
 ## [6.6.1] — 2026-12-03
 
 PATCH · **Log de Ingestão volta a abrir.** Out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-1_Painel_Ingestao.md`.

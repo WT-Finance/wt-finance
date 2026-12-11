@@ -1,0 +1,78 @@
+{
+  "id": "00000000-0000-4000-8000-0000000000a1",
+  "number": " 900001-2 ",
+  "transaction_kind": "debit",
+  "kind": "normal",
+  "currency": "BRL",
+  "amount": 1500.5,
+  "final_amount": 1500.5,
+  "issue_date": "2026-11-20",
+  "due_date": "2026-12-05",
+  "settlement_date": "2026-12-04",
+  "created_at": "2026-11-20T09:15:30",
+  "canceled": false,
+  "checked": true,
+  "invoice_closed": false,
+  "system_generated": false,
+  "description": "DESCRICAO-SINTETICA-NAO-PODE-VAZAR",
+  "document": "DOCUMENTO-SINTETICO",
+  "observations": "OBSERVACAO-SINTETICA",
+  "billet": { "barcode": "00000000000000000000000000000000000000000000000" },
+  "check": { "number": "000" },
+  "card": { "last_digits": "0000" },
+  "attachments": [{ "id": "00000000-0000-4000-8000-0000000000f1", "name": "ANEXO-SINTETICO.pdf" }],
+  "recurrence_status": null,
+  "sale": { "id": "00000000-0000-4000-8000-0000000000b1", "name": "VENDA-SINTETICA" },
+  "person": { "id": "00000000-0000-4000-8000-0000000000b2", "name": "PESSOA-SINTETICA" },
+  "company": { "id": "00000000-0000-4000-8000-0000000000b3", "name": "EMPRESA-SINTETICA" },
+  "account": { "id": "00000000-0000-4000-8000-0000000000b4", "name": "CONTA-SINTETICA" },
+  "payment_method": { "id": "00000000-0000-4000-8000-0000000000b5", "name": "FORMA-SINTETICA" },
+  "operation": { "id": "00000000-0000-4000-8000-0000000000b6", "name": "OPERACAO-SINTETICA" },
+  "invoice_rule": null,
+  "movements": [
+    { "id": "00000000-0000-4000-8000-0000000000c1" },
+    { "id": "00000000-0000-4000-8000-0000000000c2" }
+  ],
+  "apportionments": {
+    "per_company": [
+      { "percentage": 100, "amount": 1500.5, "company": { "id": "00000000-0000-4000-8000-0000000000b3", "name": "EMPRESA-SINTETICA" } }
+    ],
+    "per_cost_center": [
+      { "percentage": 60, "amount": 900.3, "cost_center": { "id": "00000000-0000-4000-8000-0000000000d1", "name": "CENTRO-SINTETICO-1" } },
+      { "percentage": 40, "amount": 600.2, "cost_center": { "id": "00000000-0000-4000-8000-0000000000d2", "name": "CENTRO-SINTETICO-2" } }
+    ]
+  },
+  "custom_fields": [
+    { "id": 25, "value": "Sim" },
+    { "id": 28, "value": "NOME-SINTETICO-DE-COLABORADOR" }
+  ],
+  "categories": [
+    { "amount": 1000, "category": { "id": "00000000-0000-4000-8000-0000000000e1", "description": "CATEGORIA-SINTETICA-1" } },
+    { "amount": 500.5, "category": { "id": "00000000-0000-4000-8000-0000000000e2", "description": "CATEGORIA-SINTETICA-2" } }
+  ],
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-0000000000f2",
+      "description": "ITEM-SINTETICO",
+      "cost_center": null,
+      "checked": false,
+      "amount": 1500.5,
+      "side": "supplier",
+      "kind": "invoice",
+      "document": "DOC-ITEM-SINTETICO",
+      "issue_date": null,
+      "person": { "id": "00000000-0000-4000-8000-0000000000b2" },
+      "sale": { "id": "00000000-0000-4000-8000-0000000000b1" },
+      "sale_product": { "id": "00000000-0000-4000-8000-0000000000b7" },
+      "cvc_statement": null
+    }
+  ],
+  "credit_card_items": [
+    {
+      "date": "2026-12-01",
+      "amount": -120.35,
+      "movement": { "id": "00000000-0000-4000-8000-0000000000c3" },
+      "bill": { "id": "00000000-0000-4000-8000-0000000000a2" }
+    }
+  ]
+}

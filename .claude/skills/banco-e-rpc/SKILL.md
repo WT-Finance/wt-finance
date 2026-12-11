@@ -1100,6 +1100,21 @@ E o agendamento **só entra depois do deploy da rota**: `cron.schedule` apontand
 inexistente responde 200, e o job aparece **VERDE** em `cron.job_run_details` sem ter feito nada
 (v5.4.4).
 
+### Minuto de cron sob o lock do espelho Monde (v6.6.2)
+
+Todo processo que chama a API do Monde disputa o MESMO lock (`monde_ingest_claim`, TTL 900 s) — ele
+protege o ritmo da credencial (1 chamada / 1,3 s). O mapa de minutos vigente está no ADR-0187 item 7
+(incremental 0/15/30/45 com p95 de 231 s; vendas-produto 7/22/37/52; contas 10/25/40/55; contas-conferência
+:05; vendas-conferência 16:20 UTC; reconciliação 06:05/06:20/06:35 UTC). Três regras:
+- **Cron novo escolhe minuto LIVRE no mapa e cabe antes do próximo.** Minuto diário múltiplo de 15
+  (13:30 BRT, por exemplo) dispara no mesmo segundo que o `*/15` do incremental: a 1ª conferência de Vendas
+  saiu `pulado` assim (0312 a moveu). Meça o p95 dos vizinhos em `ingestao.execucao` antes de fixar.
+- **Processo que não pode pular (conferência) espera o lock com teto** (60 s, nova tentativa a cada 5 s) e,
+  no vigia, `pulado` não é sinal de vida para ele (0314) — senão um conflito diário vira alarme mudo.
+- **Carga local supervisionada contra produção** (rota do `next dev` da worktree): disparar só em janela
+  sem cron de produção e com o lock LIDO livre (`monde.ingest_control`, chave `ingest_em_curso`) — senão o
+  tick do incremental de produção sai `pulado`. Molde: `~/projects/relatorios-janus/sonda-v6-6-2/m7-carga.mjs`.
+
 ---
 
 ## Ver também

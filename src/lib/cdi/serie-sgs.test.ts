@@ -134,4 +134,8 @@ describe('isenção do proxy para o cron do CDI', () => {
     expect(API_AUTH_PROPRIA.has('/api/cdi/ingest')).toBe(true)
     expect(API_AUTH_PROPRIA.has('/api/monde/ingest')).toBe(true)
   })
+
+  it('/api/monde/webhook autentica no próprio handler (HMAC; o Monde entrega sem cookie)', () => {
+    expect(API_AUTH_PROPRIA.has('/api/monde/webhook')).toBe(true)
+  })
 })

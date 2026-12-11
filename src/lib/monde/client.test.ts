@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('server-only', () => ({}))
 
 import {
+  queryListaContas, queryMovimentacoes, queryCategorias, queryLogsRecurso,
   criarClienteMonde, queryListaVendas, queryAlteradasDesde, queryRelatorioVendasPorProduto, OrcamentoEsgotado, ErroMonde, ErroTransitorio, STATUS_LISTA, INTERVALO_MS, BASE_URL_V3,
 } from './client'
 
@@ -122,6 +123,101 @@ describe('criarClienteMonde', () => {
   it('sem MONDE_V3_API_KEY falha cedo, com mensagem de configuração', () => {
     delete process.env.MONDE_V3_API_KEY
     expect(() => criarClienteMonde()).toThrow(/MONDE_V3_API_KEY ausente/)
+  })
+})
+
+// ── v6.6.2: contas, movimentações, categorias, logs ────────────────────────────────────────────
+const UUID = '3f6c1a2b-4d5e-4f60-8a7b-9c0d1e2f3a4b'
+
+describe('builders da v6.6.2', () => {
+  it('queryListaContas: filtros na ordem, vírgula literal nos status, cursor codificado', () => {
+    expect(queryListaContas({ status: ['settled'], dateField: 'settlement_date', dateFrom: '2026-12-04', dateTo: '2026-12-04' }, null))
+      .toBe('status=settled&date_field=settlement_date&date_from=2026-12-04&date_to=2026-12-04&size=50')
+    expect(queryListaContas({ status: ['open', 'overdue'] }, 'a=b')).toBe('status=open,overdue&size=50&cursor=a%3Db')
+    expect(queryListaContas({ transactionKind: 'credit', dateField: 'due_date', dateFrom: '2026-01-01', dateTo: '2026-01-31', status: ['open', 'canceled'] }, null))
+      .toBe('status=open,canceled&transaction_kind=credit&date_field=due_date&date_from=2026-01-01&date_to=2026-01-31&size=50')
+  })
+  it('queryListaContas recusa status, campo de data e datas inválidos (nada entra na URL sem validar)', () => {
+    expect(() => queryListaContas({ status: ['open&x=1' as never] }, null)).toThrow(/status inválido/)
+    expect(() => queryListaContas({ dateField: 'x' as never, dateFrom: '2026-01-01', dateTo: '2026-01-01' }, null)).toThrow(/date_field inválido/)
+    expect(() => queryListaContas({ dateField: 'due_date', dateFrom: '01/01/2026', dateTo: '2026-01-01' }, null)).toThrow(/intervalo inválido/)
+    expect(() => queryListaContas({ dateField: 'due_date', dateFrom: '2026-01-01' }, null)).toThrow(/intervalo inválido/)
+    expect(() => queryListaContas({ transactionKind: 'x' as never }, null)).toThrow(/transaction_kind inválido/)
+  })
+  it('queryListaContas por número: validado e codificado', () => {
+    expect(queryListaContas({ number: '900001-2', status: ['open', 'settled'] }, null)).toBe('number=900001-2&status=open,settled&size=50')
+    expect(() => queryListaContas({ number: '1&status=x' }, null)).toThrow(/number inválido/)
+    expect(() => queryListaContas({ number: '' }, null)).toThrow(/number inválido/)
+  })
+  it('queryMovimentacoes / queryCategorias / queryLogsRecurso', () => {
+    expect(queryMovimentacoes('2026-12-04', '2026-12-04', null))
+      .toBe('date_field=movement_date&date_from=2026-12-04&date_to=2026-12-04&size=50')
+    expect(queryMovimentacoes('2026-12-04', '2026-12-05', 'c')).toContain('&cursor=c')
+    expect(() => queryMovimentacoes('2026-12-04', '2026-12-04T00:00:00', null)).toThrow(/intervalo inválido/)
+    expect(queryCategorias(null)).toBe('size=50')
+    expect(queryCategorias('x')).toBe('size=50&cursor=x')
+    expect(queryLogsRecurso(UUID, null)).toBe(`resource_id=${UUID}&size=50`)
+    expect(() => queryLogsRecurso('1&x=2', null)).toThrow(/resource_id inválido/)
+  })
+})
+
+describe('criarClienteMonde — métodos da v6.6.2', () => {
+  const PAG_MAIS = { data: [{ id: 'a' }], pagination: { has_next_page: true, next_cursor: 'cur' } }
+
+  it('listarContas chama /bills, devolve o cursor e conta a página de LISTA', async () => {
+    const amb = ambiente([{ status: 200, body: PAG_MAIS }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    const p = await c.listarContas({ status: ['open', 'overdue'] }, null)
+    expect(amb.chamadas[0].url).toBe(`${BASE_URL_V3}/bills?status=open,overdue&size=50`)
+    expect(p.pagination.next_cursor).toBe('cur')
+    expect(c.paginasLista).toBe(1)
+  })
+
+  it('só página de LISTA conta: detalhe, categorias e logs são grátis', async () => {
+    const amb = ambiente([
+      { status: 200, body: { id: UUID } }, { status: 200, body: PAGINA }, { status: 200, body: PAGINA },
+      { status: 200, body: { id: UUID } }, { status: 200, body: PAGINA },
+    ])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    await c.detalheConta(UUID)
+    await c.listarCategorias(null)
+    await c.logsDoRegistro(UUID, null)
+    await c.detalheMovimentacao(UUID)
+    expect(c.paginasLista).toBe(0)
+    await c.listarMovimentacoes('2026-12-04', '2026-12-04', null)
+    expect(c.paginasLista).toBe(1)
+    expect(c.metricas.chamadas).toBe(5)
+    expect(amb.chamadas[0].url).toBe(`${BASE_URL_V3}/bills/${UUID}`)
+    expect(amb.chamadas[3].url).toBe(`${BASE_URL_V3}/account_movements/${UUID}`)
+  })
+
+  it('detalhes: 404 ⇒ null; 403 lança; id que não é uuid nunca chega à rede', async () => {
+    const amb = ambiente([{ status: 404 }, { status: 404 }, { status: 403 }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    expect(await c.detalheConta(UUID)).toBeNull()
+    expect(await c.detalheMovimentacao(UUID)).toBeNull()
+    await expect(c.detalheConta(UUID)).rejects.toMatchObject({ status: 403 })
+    await expect(c.detalheConta('../x')).rejects.toThrow(/id inválido/)
+    expect(amb.chamadas).toHaveLength(3)
+  })
+
+  it('lista com envelope malformado LANÇA; mesmo ritmo e orçamento dos demais', async () => {
+    const amb = ambiente([{ status: 200, body: { data: 'oops' } }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    await expect(c.listarContas({}, null)).rejects.toThrow(/formato inesperado/)
+    const amb2 = ambiente([{ status: 200, body: PAGINA }])
+    const c2 = criarClienteMonde({ fetchImpl: amb2.fetchImpl, agora: amb2.agora, dormir: amb2.dormir, prazo: amb2.agora() - 1 })
+    await expect(c2.listarContas({}, null)).rejects.toBeInstanceOf(OrcamentoEsgotado)
+    await expect(c2.detalheConta(UUID)).rejects.toBeInstanceOf(OrcamentoEsgotado)
+    expect(amb2.chamadas).toHaveLength(0)
+  })
+
+  it('paginação por cursor: o filtro viaja junto do cursor', async () => {
+    const amb = ambiente([{ status: 200, body: PAG_MAIS }, { status: 200, body: PAGINA }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    const p1 = await c.listarMovimentacoes('2026-12-04', '2026-12-04', null)
+    await c.listarMovimentacoes('2026-12-04', '2026-12-04', p1.pagination.next_cursor ?? null)
+    expect(amb.chamadas[1].url).toBe(`${BASE_URL_V3}/account_movements?date_field=movement_date&date_from=2026-12-04&date_to=2026-12-04&size=50&cursor=cur`)
   })
 })
 

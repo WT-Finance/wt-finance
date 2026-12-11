@@ -909,6 +909,92 @@ export type Database = {
         Args: { p_from: string; p_to: string }
         Returns: Json
       }
+      monde_ct_alteracoes_registrar: {
+        Args: { p_itens: Json }
+        Returns: number
+      }
+      monde_ct_categorias_upsert: { Args: { p_itens: Json }; Returns: Json }
+      monde_ct_conferencia_gravar: {
+        Args: { p_base: string; p_carga_id: string; p_resultado: Json }
+        Returns: Json
+      }
+      monde_ct_conferir: {
+        Args: { p_base: string; p_folga_min?: number }
+        Returns: Json
+      }
+      monde_ct_contas_detalhe_upsert: {
+        Args: {
+          p_excluidas?: string[]
+          p_itens: Json
+          p_lido_antes_de?: string
+        }
+        Returns: Json
+      }
+      monde_ct_contas_lista_upsert: {
+        Args: {
+          p_itens: Json
+          p_motivo?: string
+          p_prioridade?: number
+          p_varredura_id?: number
+        }
+        Returns: Json
+      }
+      monde_ct_controle_gravar: { Args: { p_itens: Json }; Returns: number }
+      monde_ct_cron_definir: { Args: { p_ativo: boolean }; Returns: Json }
+      monde_ct_fila_enfileirar: {
+        Args: { p_ids: string[]; p_motivo: string; p_prioridade: number }
+        Returns: number
+      }
+      monde_ct_fila_falha: {
+        Args: { p_conta_id: string; p_erro: string }
+        Returns: number
+      }
+      monde_ct_fila_proximos: { Args: { p_limite: number }; Returns: Json }
+      monde_ct_movimentacoes_upsert: {
+        Args: { p_dias_completos?: string[]; p_itens: Json }
+        Returns: Json
+      }
+      monde_ct_movimento_dias: {
+        Args: { p_ate: string; p_de: string }
+        Returns: Json
+      }
+      monde_ct_movimentos_sem_detalhe: {
+        Args: { p_limite?: number }
+        Returns: Json
+      }
+      monde_ct_podar: { Args: never; Returns: Json }
+      monde_ct_referencias_pendentes: {
+        Args: { p_limite: number }
+        Returns: Json
+      }
+      monde_ct_referencias_tentadas: {
+        Args: { p_ids: string[] }
+        Returns: number
+      }
+      monde_ct_status: { Args: never; Returns: Json }
+      monde_ct_varredura_abrir: {
+        Args: { p_filtro: Json; p_tipo: string }
+        Returns: Json
+      }
+      monde_ct_varredura_avancar: {
+        Args: {
+          p_contas: number
+          p_cursor: string
+          p_id: number
+          p_paginas: number
+        }
+        Returns: undefined
+      }
+      monde_ct_varredura_concluir: { Args: { p_id: number }; Returns: Json }
+      monde_ct_webhook_registrar: {
+        Args: {
+          p_entrega_id: string
+          p_evento: string
+          p_ids: string[]
+          p_ocorrida_em: string
+        }
+        Returns: Json
+      }
       monde_ingest_claim: {
         Args: { p_dono?: string; p_ttl_segundos?: number }
         Returns: boolean

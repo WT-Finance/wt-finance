@@ -9,7 +9,38 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-03 (pós-merge da v6.6.1 — PR #320 mergeado às 15:27; #319, pós-merge da v6.6.0, às 15:27).
+Última atualização: 2026-12-11 (v6.6.2 com a carga inicial e a conferência real concluídas — PR #322 pronto para sair de draft; v6.6.3 aberta como proposta, PR #323).
+
+---
+
+## Em voo — v6.6.2 "Fonte API, etapa 2: espelho de contas do Monde" (PR #322, draft → pronto; branch `feat/v6-6-2-fonte-api-contas`)
+
+Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
+`docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312**–**0318** TODAS
+APLICADAS (0314 destrutiva, pelo Yan em TTY em 04/12; 0315–0318 aditivas em 11/12, achados da conferência real).
+Banco na **0318**, livre **0319**. ADR livre **0188**.
+
+- Espelho PARALELO de contas (`monde.conta` e filhos, `movimentacao`, `categoria`) conferido contra Em aberto,
+  Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` construído e DORMENTE até o cadastro.
+  Crons `monde-contas` e `monde-contas-conferencia` **INATIVOS** (ato do Yan).
+- **Carga inicial CONCLUÍDA** (04/12 → 10/12, rota local; 76.379 contas, 83.844 chamadas, 0×429, 2 erros de rede sem perda).
+  Laço local, `next dev` e check-ins PARADOS em 11/12 05:30 UTC; trava livre, nenhuma execução aberta.
+- **Conferência real (11/12, portão verde nas três, só leitura):** Contas a receber 77/77 em trânsito; Em aberto 170 em
+  trânsito + 231115 (excluído depois da exportação, resíduo declarado); Movimentação 106 = 87 em trânsito + 1 atrasada +
+  6 lacuna D + **12 permanentes explicados** (9 centavos de parcela de cartão, Σ R$ 0,13; 230034; 158111).
+- **Decisões do Yan (11/12):** alarme da Movimentação **fica como está** — abre na 1ª conferência completa com os 12
+  permanentes, manda um e-mail e fica aberto (divergência nova na Movimentação só aparece no registro/painel, sem e-mail);
+  regra da 3ª execução **mantida**; lacuna D **fecha com o webhook**; execução órfã de 09/12 **fechada como erro** (11/12).
+- 🔴 **Yan:** tirar o #322 de draft e mergear; credencial PRÓPRIA só-leitura (com Webhooks) antes do deploy — a atual tem
+  outro consumidor (identificar); depois do deploy, ligar crons/expectativas e cadastrar o webhook
+  (`node scripts/monde/cadastrar-webhook.mjs --url …`, primeiro sem `--confirmar`).
+
+## Proposta — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, draft; branch `feat/v6-6-3-fonte-api-bases-financeiras`, empilhada sobre a v6.6.2)
+
+Só o briefing-proposta (decisões D1–D9 aguardando o Yan); nada implementado, nada aplicado. Worktree
+`.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. Achados: Movimentação no grão número×dia×categoria 99,3% igual;
+Centro de custo 98,5%; Operação depende de reler o detalhe das vendas antigas (a carga inicial do espelho de vendas não tem
+`operation`); Aberto + Movimentação alimentam juntas o `fato_fluxo` e as junções são por NOME.
 
 ---
 
@@ -46,8 +77,9 @@ APLICADA** (03/12, aditiva) · **0311** (destrutiva, só CHECKs do vigia) **APLI
   (o `carga.paginas` = 21 do resultado inclui a página da descoberta), zero erro, zero
   pendência, lock liberado; execução registrada no vigia (a 0311 em ação).
 - Expectativas do vigia (criadas inativas pela 0311): `monde-vendas-produto` **LIGADA** em 03/12 14:55 (60 min, após
-  o 1º tick). Falta `monde-vendas-conferencia` — ligar depois da 1ª conferência (04/12 13:30 BRT):
-  `SELECT public.ingestao_expectativa_definir('monde-vendas-conferencia', true);`.
+  o 1º tick). `monde-vendas-conferencia` **LIGADA em 07/12 ~09:07 BRT**: a 1ª conferência (04/12 13:30) saiu `pulado`
+  por colidir com o incremental; a 0312 (v6.6.2) a moveu para **13:20 BRT**, e as de 05/12 e 06/12 saíram `ok` (0 reais,
+  30.871 iguais, 16 em trânsito) — veredito "PODE LIGAR" do `ligar-conferencia.mjs`, expectativa relida ativa (30 h).
 - 🟡 **Medir as exportações reais no Histórico do Monde** (1 por página do relatório): a estimativa de 80–90/dia
   supunha cada dia alterado lido UMA vez por dia; com 4 ticks/h, um dia editado o dia inteiro (hoje, por exemplo) é
   relido a cada tick — o 1º tick sozinho fez 20 (o 2º, 3; o 3º, 0). Conferir em 04/12. O `carga.paginas` SOMA as

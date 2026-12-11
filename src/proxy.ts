@@ -24,10 +24,13 @@ const PUBLIC_PATHS = new Set(['/login', '/solicitar-acesso'])
 // chamada pelo pg_cron com Bearer do CRON_SECRET e sem cookie. Esquecer esta linha
 // não quebra nada em teste (o disparo manual tem sessão) e faz o agendamento
 // mensal falhar calado em produção — exatamente o bug de 2 anos atrás.
+// v6.6.2/M5 — `/api/monde/webhook` entra pelo mesmo motivo: o Monde entrega SEM cookie, autenticando
+// por assinatura HMAC (X-Monde-Signature) validada no handler. Sem esta linha o proxy devolve 401 e o
+// Monde, após 10 entregas esgotadas, DESATIVA o webhook.
 // Exportado para o guard mecânico de `proxy.test.ts`: como o efeito de esquecer uma
 // entrada aqui só aparece em produção e só no request do cron, `tsc`/`lint`/`build`
 // passam verdes com o bug dentro.
-export const API_AUTH_PROPRIA = new Set(['/api/monde/ingest', '/api/cdi/ingest'])
+export const API_AUTH_PROPRIA = new Set(['/api/monde/ingest', '/api/cdi/ingest', '/api/monde/webhook'])
 
 // v5.4.0/M3b — API externa de Solicitações: `/api/externo/*` autentica por CHAVE DE
 // API (header x-api-key, validada no handler via api_chave_resolver), não por sessão
