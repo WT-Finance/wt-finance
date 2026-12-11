@@ -124,6 +124,10 @@ incremental ou do vendas-produto. O modo `contas` não abre alarme (só grava ex
 - **Números finais (04/12 20:22 → 10/12 21:34 UTC, 480 ticks):** **83.844 chamadas à API, 0×429**; **76.709 detalhes de
   conta** lidos, 673 contas excluídas (404); 65.785 movimentos; tick médio de 229 s. Espelho final: **76.379 contas,
   76.265 com detalhe** (a diferença são as excluídas), listas do histórico concluídas em 09/12 03:52 UTC.
+- **Depois da carga, até a conferência (10/12 21:37 → 11/12 04:25 UTC): 79 ticks a mais, todos 200** — 56 até o portão
+  (varredura nova das abertas pedida por `ct_pedido_abertas`, porque o RPA subiu Em aberto e Movimentação 33 min depois da
+  varredura diária; 3.259 movimentos soltos drenados), 14 da 1ª drenagem de referências (0315, parada pelo fecho transitivo) e
+  9 da 2ª (0317). 5.303 chamadas, 469 páginas de lista (a varredura das abertas e a releitura de 8 dias), **0×429**.
 - **Erros: 2 ticks em 480, ambos de rede, passageiros e sem perda** — 09/12 05:11 (`[monde:bill] falha de rede` depois das
   retentativas do cliente) e 09/12 14:25 (`RPC monde_ct_contas_detalhe_upsert falhou` sem SQLSTATE nem identificador =
   `fetch` do supabase-js falhou ou resposta não-JSON do gateway). No segundo, o 1º lote de 20 foi gravado, o 2º falhou e a
