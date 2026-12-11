@@ -41,9 +41,12 @@ Banco na **0318**, livre **0319**. ADR livre **0188**.
   permanentes forem classificados.
 - 1º tick de carga em produção 11/12 09:10 BRT `ok` (22 s, 14 chamadas, 0×429). **Expectativas LIGADAS** em 11/12 ~09:15 BRT
   (`monde-contas` 60 min, `monde-contas-conferencia` 3 h), relidas ativas.
-- 🔴 **Yan — webhook:** `MONDE_WEBHOOK_SECRET` (já gerado no `.env.local`) na Vercel (Production) + redeploy; depois o
-  cadastro `node scripts/monde/cadastrar-webhook.mjs --url https://wt-janus.vercel.app/api/monde/webhook --confirmar`
-  (sem `--confirmar` só confere). O webhook fica preso à credencial que cadastra: ao trocar de credencial, recadastrar.
+- **Webhook ATIVO desde 11/12 09:2x BRT** — id `1b18e1f6-8e96-4a0c-b8d3-875eda17ce65` (`bills.changed`, `bills.deleted`),
+  URL `https://wt-janus.vercel.app/api/monde/webhook`, segredo na Vercel (Production) + redeploy pelo Yan. 1ª entrega
+  09:29 BRT: entregue na 1ª tentativa (200), gravada em `monde.conta_webhook_entrega` e enfileirada (motivo `webhook`).
+  O cadastro só passou depois de corrigir a Idempotency-Key do script para UUID v4 (a API recusou hex com 400).
+  **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
+  este (o Monde desativa após 10 entregas esgotadas seguidas).
 - 🔴 **Yan:** depois do merge deste PR de pós-merge, na raiz: `git pull --ff-only`, remover a worktree
   `feat-v6-6-2-fonte-api-contas` e as branches `feat/v6-6-2-fonte-api-contas` e `docs/pos-merge-v6-6-2` (fixtures da
   worktree conferidas por hash na cópia de `~/projects/arquivo-worktrees-janus/fixtures-ingestao/`).
