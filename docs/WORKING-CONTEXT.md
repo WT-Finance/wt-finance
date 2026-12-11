@@ -31,14 +31,22 @@ Banco na **0318**, livre **0319**. ADR livre **0188**.
 - **Decisões do Yan (11/12):** alarme da Movimentação **fica como está** — abre na 1ª conferência completa com os 12
   permanentes, manda um e-mail e fica aberto (divergência nova na Movimentação só aparece no registro/painel, sem e-mail);
   regra da 3ª execução **mantida**; lacuna D **fecha com o webhook**; execução órfã de 09/12 **fechada como erro** (11/12).
-- O deploy do merge (`95ae734c`) NÃO liga nada: os crons nascem inativos e o webhook fica dormente sem
-  `MONDE_WEBHOOK_SECRET`. Até ligar, o espelho para no estado de 11/12 (a conferência real foi contra ele).
-- 🔴 **Yan, nesta ordem:** (1) credencial PRÓPRIA só-leitura do Monde (com Webhooks) na Vercel + redeploy — a atual tem
-  outro consumidor (identificar); (2) ligar os crons (`SELECT public.monde_ct_cron_definir(true);`) — o 1º tick relê o
-  que mudou desde 11/12 pela descoberta e pela varredura de abertas do dia; (3) depois do 1º tick `ok`, a expectativa de
-  `monde-contas`; a de `monde-contas-conferencia` depois da 1ª conferência `ok`; (4) `MONDE_WEBHOOK_SECRET` na Vercel +
-  redeploy e o cadastro (`node scripts/monde/cadastrar-webhook.mjs --url https://<domínio>/api/monde/webhook`, primeiro
-  sem `--confirmar`). **Esperado:** o alarme da Movimentação abre na 1ª conferência completa (12 permanentes, decisão de 11/12).
+- **Crons de contas LIGADOS em 11/12 às 08:55 BRT** (`monde_ct_cron_definir(true)` pela REST, relido ATIVO; baseline
+  regenerado). Decisão do Yan: seguir com a credencial ATUAL (a mesma de outro consumidor) — credencial própria fica para
+  depois. **Esperado:** o alarme da Movimentação abre na 1ª conferência completa (12 permanentes, decisão de 11/12).
+- 1ª conferência em produção (11/12 09:05 BRT, `ok`): as três bases saíram **parciais** (teto de consultas por execução →
+  não classificadas, reclassificadas nas próximas). **Alarme `contas_api_divergencia` do Em aberto ABERTO** (e-mail 09:06)
+  por 1 real = **231115**, o título excluído no Monde depois da exportação de 10/12 (resíduo já registrado: sem prova pela
+  API). Resolve na 1ª conferência completa depois do próximo upload do Em aberto. O da Movimentação deve abrir quando os 12
+  permanentes forem classificados.
+- 1º tick de carga em produção 11/12 09:10 BRT `ok` (22 s, 14 chamadas, 0×429). **Expectativas LIGADAS** em 11/12 ~09:15 BRT
+  (`monde-contas` 60 min, `monde-contas-conferencia` 3 h), relidas ativas.
+- **Webhook ATIVO desde 11/12 09:2x BRT** — id `1b18e1f6-8e96-4a0c-b8d3-875eda17ce65` (`bills.changed`, `bills.deleted`),
+  URL `https://wt-janus.vercel.app/api/monde/webhook`, segredo na Vercel (Production) + redeploy pelo Yan. 1ª entrega
+  09:29 BRT: entregue na 1ª tentativa (200), gravada em `monde.conta_webhook_entrega` e enfileirada (motivo `webhook`).
+  O cadastro só passou depois de corrigir a Idempotency-Key do script para UUID v4 (a API recusou hex com 400).
+  **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
+  este (o Monde desativa após 10 entregas esgotadas seguidas).
 - 🔴 **Yan:** depois do merge deste PR de pós-merge, na raiz: `git pull --ff-only`, remover a worktree
   `feat-v6-6-2-fonte-api-contas` e as branches `feat/v6-6-2-fonte-api-contas` e `docs/pos-merge-v6-6-2` (fixtures da
   worktree conferidas por hash na cópia de `~/projects/arquivo-worktrees-janus/fixtures-ingestao/`).
