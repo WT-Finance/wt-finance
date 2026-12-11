@@ -65,7 +65,8 @@ da conferência da Movimentação (fatura de cartão expandida nas compras) × `
   a provar). Operação diferente em 10.
 - Causa medida: as **22.882 vendas da carga inicial do espelho de vendas (07/2026) não têm a chave `operation`** — o
   campo passou a vir depois; toda venda relida desde 08/2026 o traz. ⇒ **pré-requisito: reler uma vez o detalhe das
-  vendas antigas** (detalhe não gera linha no Histórico; ~23 mil chamadas ≈ 8 h a 1,3 s).
+  vendas antigas** (detalhe não gera linha no Histórico; ~23 mil chamadas ≈ 8 h a 1,3 s). ⚠️ **Superado em 11/12:** as
+  vendas antigas têm a chave antiga `operation_id`, que casa com o robô em 3.347 de 3.347 — sem releitura (§8, item 4).
 - **Projeção da regra** (operação da conta, senão a da venda da conta), medida só onde a venda espelhada já traz a chave:
   **8.792 de 8.802 iguais (99,9%)**, 10 diferentes, 0 venda sem operação.
 - Dos 2.693 sem venda na conta: **2.419 têm venda no item** (`conta_item`), e onde essa venda já traz a chave a operação
@@ -184,10 +185,12 @@ de Operação). Voltar a `upload` é a mesma chave, sem migration.
   de implementar** essa parte.
 - **D10 (nova) — Desempate das 69 contas com itens de operações diferentes: reproduzir o que o arquivo do ROBÔ faz**
   (medir na M2, conta a conta, contra a última carga do robô). Sem regra clara → **volta ao Yan** (checkpoint).
+  *Medido em 11/12 (§8, itens 3 e 6): não há desempate — o robô reparte por venda; as comissões não têm regra pela API.*
 
 **Fato novo (11/12):** a migration **0318** da v6.6.2 já expande a fatura paga em mais de um movimento nas compras, na
 data de liquidação (379 de 380 na conferência real). O resíduo "fatura multi-movimento" do §2 e do §5 (item 8) deixa de
-deslocar dinheiro entre categorias, e o fato-sombra **reusa a regra da 0318** em vez de criar outra.
+deslocar dinheiro entre categorias, e o fato-sombra **reusa a regra da 0318** em vez de criar outra. *Medido em 11/12
+(§8, item 2): com a regra da 0318 no grão de categoria, jan–set/2026 fecham ao centavo.*
 
 ## 5. Riscos que quebram em silêncio (do mapa de consumidores — viram teste ou conferência)
 
@@ -209,9 +212,9 @@ deslocar dinheiro entre categorias, e o fato-sombra **reusa a regra da 0318** em
 | # | Missão | Saída |
 |---|---|---|
 | M1 | Briefing aprovado (D1–D10 respondidas — §4-bis) | ✅ 11/12 |
-| M2 | Sondagem só `GET`: as duas contas de mesmo nome (qual o upload usa); nome da operação no detalhe da venda; **D10** — o que o arquivo do robô faz com as 69 contas de itens em mais de uma operação; a regra da 0318 aplicada ao grão número × dia × categoria do fato-sombra; custo da releitura das vendas antigas e **D9** — custo de 2022–2023 só com operação | fatos para M3; **checkpoint D9 (e D10 sem regra) com o Yan** |
-| M3 | Migration aditiva: caches de nomes (grupo, conta bancária, centro, operação e nome de pessoa — D6), tabelas-sombra (inclusive a foto diária de Contas a receber — D5), lista nominal dos 12 permanentes (D2), RPCs de regeneração-sombra e de conferência fato × sombra; patch destrutivo do CHECK de base (Yan em TTY) — ou tabelas próprias, se o desenho preferir | banco |
-| M4 | Carga: nomes, releitura das vendas antigas, operação pelo item (desempate da D10), Operação antiga conforme a D9 | código |
+| M2 | Sondagem só `GET`: as duas contas de mesmo nome (qual o upload usa); nome da operação no detalhe da venda; **D10** — o que o arquivo do robô faz com as 69 contas de itens em mais de uma operação; a regra da 0318 aplicada ao grão número × dia × categoria do fato-sombra; custo da releitura das vendas antigas e **D9** — custo de 2022–2023 só com operação | ✅ 11/12 (§8); **checkpoint D9 + comissões com o Yan** |
+| M3 | Migration aditiva: caches de nomes (grupo, conta bancária, centro, operação e nome de pessoa — D6), tabelas-sombra (inclusive a foto diária de Contas a receber — D5), lista nominal dos 12 permanentes (D2), RPCs de regeneração-sombra (sem escrever nas dimensões, lock próprio) e de conferência fato × sombra; conferências novas em **tabelas próprias** (§8: sem patch destrutivo) | banco |
+| M4 | Carga: nomes (operação pelo relatório de vendas por produto), operação da venda pela chave nova ou antiga (sem releitura), Operação por lançamento × venda (§8 item 3), pagamentos direto ao fornecedor (§8 item 5), comissões e Operação antiga conforme o checkpoint | código |
 | M5 | Conferência de Centro de custo e Operação + conferência fato × sombra (real nova separada da lista nominal — D2) + "Sem operação" contada, sem alarme (D7) + alarmes + vigia | código |
 | M6 | Chave por base (desligada) na regeneração, recálculo a cada tick (D4) e carimbo único "Atualizado às HH:MM · API Monde" (D3), tudo atrás da chave | código |
 | M7 | Medição real (sombra × upload em produção), revisores, gates, fechamento | PR |
@@ -221,3 +224,53 @@ deslocar dinheiro entre categorias, e o fato-sombra **reusa a regra da 0318** em
 - Ligar qualquer chave (Fase B) — ato do Yan, fora de versão, depois do critério D2 (2 semanas).
 - Demonstrativo (etapa 4), Pessoas (etapa 5), desligar uploads (v7.0.0).
 - Escrita/conciliação pela API.
+
+## 8. Validação briefing × repo e M2 — sondagem (11/12/2026, SÓ LEITURA)
+
+**Validação (explorador) — confere no essencial; correções:**
+- A função é `public.regenerar_fluxo_caixa()` (`0187`:68–203), não `financeiro.`. Ela roda **dentro** de
+  `promover_carga_movimentacao`/`promover_carga_aberto` (`0278`), sob `pg_advisory_xact_lock(4017050)`, e **escreve nas
+  dimensões** (INSERT em `dim_conta_bancaria`, UPSERT do grupo em `dim_categoria`) antes do TRUNCATE do `fato_fluxo`. ⇒ a
+  regeneração-sombra **não copia o corpo**: lê as dimensões sem escrever, grava só em tabela própria e usa lock próprio
+  (roda a cada tick — D4).
+- O espelho de contas é `0313`–`0318` (a `0312` é da v6.6.0).
+- A conferência da `0318` compara a Movimentação por número × dia, **sem categoria**: o fato-sombra reusa a regra de
+  expansão da fatura e reparte por `monde.conta_categoria` (item 2 abaixo).
+- As fotos de Contas a receber só nascem em `promover_carga_contas_receber` (`0295`), com `carga_id` por promoção ⇒ a foto
+  diária da sombra (D5) tem tabela própria.
+- A lista das 3 bases conferidas está fixa em 2 CHECKs (`0313`), em 2 RPCs (`monde_ct_conferir`,
+  `monde_ct_conferencia_gravar`) e em `BASES_CONFERIDAS` (TS). **Decisão técnica:** as conferências novas (Centro de custo,
+  Operação, fato × sombra) ganham **tabelas próprias** — nenhum patch destrutivo nesta versão.
+- Entram no desenho da M3/M5: a aresta Aberto → Operação do grafo de ingestão (`src/lib/ingestao/grafo.ts`),
+  `ingestao_soma_por_ano`, a allowlist da credencial `verificador` e a regeneração de `database.ts` e do baseline.
+
+**M2 — fatos** (scripts `m2a`–`m2r` em `~/projects/relatorios-janus/sonda-v6-6-3/`; 2 chamadas `GET` à API, o resto no
+banco em modo só leitura; nenhum nome de pessoa impresso):
+1. **Contas de mesmo nome:** são dois cartões (um inativo, usado só em 09/2024). O upload usa o mesmo nome para os dois e a
+   dimensão tem uma linha ⇒ os dois ids mapeiam para o mesmo nome, sem ambiguidade. A conta bancária da sombra vem do
+   **movimento/fatura**, não de `monde.conta.conta_bancaria_id` (8 linhas do upload apontam ali para outro cartão).
+2. **Movimentação no grão da DRE com a regra da 0318:** 100.743 de 100.773 linhas iguais (99,97%); **jan–set/2026 fecham
+   ao centavo em todas as categorias** (o resíduo de fev–abr sumiu); out–nov diferem pelo que mudou depois da exportação.
+3. **Operação — o robô não desempata (D10):** o arquivo é uma linha por **lançamento × venda** (33.389 pares desde 2024,
+   **nenhum** com mais de uma operação); a operação é a **da venda** (99,9% onde o espelho a tem). Valor da linha: conta com
+   itens de uma venda → `valor_final` da conta (98,5%); itens de várias vendas → soma dos itens daquela venda (95–97%);
+   conta sem item, com uma venda → `valor_final` (96,7%). Só no espelho: 251 de 11.080 pares (2,3%) — a conferência os
+   classifica.
+4. **Operação da venda sem releitura:** as 22.882 vendas sem a chave `operation` têm a chave antiga `operation_id`, que
+   casa com o robô em **3.347 de 3.347**; as 17.533 restantes não têm operação ⇒ a releitura de ~23 mil vendas **não é
+   necessária**. Nome: as 229 operações do robô desde 2024 têm nome no espelho (141 pela venda, 225 pelo relatório de
+   vendas por produto); nome API × robô igual em 101 de 103.
+5. **Linhas sem número do robô** (4.642 desde 2024, ≈ R$ 19 mi de cada lado): são **pagamentos do cliente direto ao
+   fornecedor** — Entrada e Saída iguais no vencimento, somando zero por venda (1.444 de 1.488). Reconstruíveis por
+   `payments.vendor` do espelho de vendas: **1.437 de 1.492 venda × dia iguais (96%), R$ 18,3 de 19,0 mi.**
+6. **Comissões — sem regra pela API (D10 → Yan):** 244 contas `commission` que o robô reparte em 3.649 pares (Σ ≈ R$ 665
+   mil, ~1% das saídas desde 2024). A conta de comissão não tem item nem venda na API, e nenhuma venda cita a conta; só as
+   vendas do formato novo trazem a lista de comissões (o valor casa em 388 de 478).
+7. **D9 — Operação antes de 2024:** o robô tem 3.078 linhas, 1.080 lançamentos, 560 vendas (527 já no espelho de vendas),
+   55 operações (9 só antigas, 46 atravessam 2024), Σ ≈ R$ 9,9 mi, 10/2022–12/2023 (quase tudo em 2023). A lista `/bills`
+   não traz venda nem operação. **Estender:** liquidadas por mês ≈ 25 páginas (2024: 23–37) ⇒ **~375 linhas no Histórico,
+   uma vez** (a carga de 2024–2026 custou 4.062) + **~1.100 detalhes (~25 min, sem Histórico)** filtrando pelos números do
+   robô (ou ~15–18 mil detalhes, ~6 h, para não depender dele) + 33 vendas. **Congelar:** nenhuma chamada — as 3.078
+   linhas do último upload vão para uma tabela permanente.
+
+**Checkpoint (11/12):** D9 (estender × congelar) e o tratamento das comissões vão ao Yan antes da M3.

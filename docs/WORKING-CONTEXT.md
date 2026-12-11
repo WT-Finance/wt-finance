@@ -57,9 +57,13 @@ série de ~4 para 2 semanas; os 12 permanentes da Movimentação numa lista nomi
 branch em 11/12. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. Nada implementado, nada aplicado.
 Migration livre **0319**, ADR livre **0188**.
 
-- Próximo: plan mode (briefing × repo) → **M2, sondagem só `GET`**.
-- 🔴 **Checkpoint com o Yan depois da M2:** custo da Operação antes de 2024 (D9) e, se o arquivo do robô não mostrar regra
-  clara, o desempate das 69 contas com itens em mais de uma operação (D10).
+- **Validação briefing × repo e M2 feitas em 11/12** (briefing §8): Movimentação com a regra da 0318 fecha jan–set/2026 ao
+  centavo por categoria; o robô de Operação reparte por lançamento × venda (sem desempate); releitura das vendas antigas
+  desnecessária (chave antiga `operation_id`); linhas sem número do robô = pagamento direto ao fornecedor (96%
+  reconstruível); conferências novas em tabelas próprias (sem destrutiva).
+- 🔴 **Checkpoint com o Yan (aberto 11/12):** D9 — estender o espelho a 10/2022–12/2023 (~375 linhas no Histórico + ~25 min)
+  ou congelar as linhas antigas do upload; comissões (Σ ≈ R$ 665 mil desde 2024) — a API não diz a que vendas a conta de
+  comissão se refere. A M3 só começa com as respostas.
 - Achados de 10/12: Movimentação no grão número×dia×categoria 99,3% igual; Centro de custo 98,5%; Operação depende de reler
   o detalhe das vendas antigas (a carga inicial do espelho de vendas não tem `operation`); Aberto + Movimentação alimentam
   juntas o `fato_fluxo` e as junções são por NOME. A 0318 da v6.6.2 já dá a regra da fatura paga em mais de um movimento.
