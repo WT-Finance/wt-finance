@@ -293,3 +293,109 @@ estender.** Comissões: o Yan perguntou "como a RPA fazia?" — item 8.
    **27 casos a mesma descrição aparece em vendas de operações diferentes** (ambíguo por construção). ⇒ **A API não expõe
    a ligação comissão → venda que a tela usa; a reprodução seria só aproximada.** Scripts `m2s`–`m2v`. ✅ Decidido em
    11/12 (D11): pedir ao Monde + "Sem operação" até lá.
+
+## 9. Desenho técnico da M3 (11/12/2026)
+
+### 9.1 Medições que fixam as regras (SÓ LEITURA; scripts `m3a`–`m3l` na sonda)
+
+- **Em aberto, no grão que o `fato_fluxo` grava** (número × vencimento × categoria × conta bancária): conta aberta (não
+  excluída, não cancelada, sem liquidação, tipo ≠ fatura de cartão) × `conta_categoria` com sinal pela natureza da
+  categoria; sem categoria → `valor_final` com sinal pela natureza da conta; conta bancária = a da conta. **17.567 de
+  17.864 linhas iguais ao centavo (98,3%)**; 79 de valor, 218 só no upload, 91 só na API. Das 25 contas bancárias do
+  upload, 24 casam por nome com `/accounts`.
+- **Movimentação — conta bancária:** o upload mostra a conta **do movimento** (de onde o dinheiro saiu), não a planejada
+  na conta. A lista `/account_movements` não traz a conta — só o detalhe. Hoje só ~6% dos movimentos têm detalhe lido.
+  Pares (número × data) das linhas normais: a conta da CONTA casa em 42.962; em 6.320 a conta não tem conta bancária;
+  em 1.116 o pagamento saiu de outra conta. Nas **compras de fatura**, o upload usa **sempre uma conta de cartão**
+  (9.685 de 9.685), e todo item de cartão tem movimento próprio na conta do cartão (12.357 de 12.357). ⇒ **Decisão
+  técnica:** a conta bancária da linha é a do **movimento** (linha normal) ou a do **movimento do item de cartão**
+  (compra de fatura). A M4 lê o detalhe dos ~61,7 mil movimentos desde 2024 numa fila dentro do tick de contas, do
+  mais novo para o mais velho (~22 h de chamadas espalhadas em dias, **nenhuma linha no Histórico**), e depois ~79
+  por dia. Até ler, a sombra usa a conta da conta (normal) ou a da compra, se for cartão, e **marca a linha como
+  provisória** — a conferência não conta como divergência real o que for provisório.
+- **Operação — protótipo da regra do §8 (lançamento × venda):** 27.156 de 33.592 pares do robô iguais (81%). Três
+  causas, nenhuma de dado ausente no espelho:
+  - 3.705 pares (R$ 665 mil) = **as comissões** (D11 → "Sem operação");
+  - 864 pares (R$ 19,1 mi): itens sem `venda_id` (a venda sai pelo produto da venda, `venda_produto_id`); 666 com o
+    **tipo** trocado (em fatura de cliente/fornecedor o tipo segue o saldo dos itens daquela venda, não a natureza da
+    conta);
+  - **recorte de operações:** o robô conhece 229 operações desde 2024; a sombra tem 227 delas **e mais ~190 que o robô
+    não copia** (Weddings, Lazer, Corporativo misturados — não é filtro de setor). ⇒ **D12 (pergunta ao Yan).**
+  ⇒ **Decisão técnica:** a sombra de Operação vai numa **migration própria**, depois de fixar a regra (M4). As outras
+  quatro bases seguem na 0319. É a ordem do roteiro (§3: Operação é a última a trocar).
+
+### 9.2 D12 (nova, pergunta ao Yan — não bloqueia a M3)
+
+**Quais operações a base de Operação deve conter?** O robô copia só um recorte (229 operações desde 2024) da tela
+"Análise de Operações"; a API mostra todas. Opções: (a) as mesmas do robô, pela regra que o RPA usa (o Yan sabe qual é o
+filtro?); (b) todas as operações com lançamento — a tela de Weddings passaria a listar também as de Lazer/Corporativo
+que tenham conta. Até a resposta, a sombra calcula todas e a conferência compara só as que o robô conhece.
+
+### 9.3 Migration `0319` (aditiva) — contrato
+
+Tudo no schema `monde`, prefixo `sb_` (sombra). Nenhuma tabela/função viva é alterada; nada escreve em `raw.*`,
+`financeiro.*`, `analytics.*` nem nas dimensões. Funções: `SECURITY DEFINER`, `SET search_path = ''`, `REVOKE` de
+`PUBLIC, anon, authenticated`, `GRANT EXECUTE` só a `service_role` (chamadas pela rota do cron). Tabelas com RLS ligada,
+sem policy, sem grant a `anon`/`authenticated`.
+
+**Tabelas**
+1. `monde.sb_nome` — cache de nomes (D6): `(tipo, id uuid, nome, extra jsonb, atualizado_em)`, PK `(tipo, id)`. Tipos
+   `conta_bancaria` (extra = tipo da conta na API, ativa), `centro_custo`, `operacao`, `pessoa` (**só nome** — D6),
+   `grupo_categoria` (id = categoria). O tipo é validado na RPC (não em `CHECK`), para que um tipo novo seja aditivo.
+2. `monde.sb_fonte` — a chave por base (D1): `(base PK, fonte 'upload'|'api' DEFAULT 'upload', alterada_em,
+   alterada_por)`, as 5 bases semeadas em `upload`. **Nenhum leitor nesta migration** (M6).
+3. `monde.sb_lista_nominal` — os 12 permanentes da Movimentação (D2): `(base, numero, motivo, incluida_em)`, semeada.
+4. Cruas-sombra, no formato da crua do upload + rastreio:
+   `sb_movimentacao` (colunas de `raw.lancamentos_movimentacao` + `conta_id`, `movimento_id`, `ramo`,
+   `conta_bancaria_fonte`, `provisoria`); `sb_aberto` (colunas de `raw.titulos_em_aberto` + `conta_id`);
+   `sb_contas_receber` (colunas de `raw.contas_receber` + `conta_id`).
+5. `sb_centro_custo_rateio (numero, centro, peso)` — formato de `financeiro.centro_custo_rateio`.
+6. `sb_fato_fluxo` — formato de `financeiro.fato_fluxo`.
+7. Foto diária de Contas a receber (D5): `sb_cr_foto_dia` (formato de `contas_receber_foto_carga`, chave
+   `data_posicao`) + `sb_cr_foto` (detalhe por título).
+8. `sb_regeneracao` — log de cada regeneração (início, ms, contagens, avisos): mede o custo por tick (D4) e é a hora do
+   carimbo "Atualizado às HH:MM · API Monde" (D3).
+9. Conferências em tabelas próprias (§8): `sb_conferencia` (execução: base, janela, contagens, amostra) e
+   `sb_divergencia` (por chave: primeira/última vez, execuções, classe, `lista_nominal`).
+
+**RPCs**
+- `monde_sb_nomes_upsert(p_tipo, p_itens jsonb)` — upsert por `(tipo, id)`; recusa tipo desconhecido e, em `pessoa`,
+  qualquer chave além de `id`/`nome`.
+- `monde_sb_regenerar()` — `pg_try_advisory_xact_lock(4017090)` (lock próprio; ocupado ⇒ devolve `pulado`, não espera);
+  reconstrói as tabelas-sombra na ordem crua → rateio → fato; grava a foto do dia de CR se ainda não houver; grava o
+  log; devolve contagens, ms e avisos (categoria/conta sem dimensão, linhas provisórias, pessoa sem nome, centro sem
+  nome). Regras:
+  - **Movimentação:** a regra da `0318` (normal; fatura de >1 movimento liquidada → compras na data de liquidação;
+    aberta → pela fatura; fatura de 1 movimento → compras na data do movimento; item cuja compra é outra fatura sai),
+    desde `2024-01-01`; repartida pelas categorias da conta, proporcional ao valor (conta de **soma zero** → cada
+    categoria inteira); sem categoria → uma linha sem categoria; cada linha arredondada a centavo, com o resto na última
+    categoria (Σ = valor do movimento). Conta bancária como no 9.1. Grupo da categoria pela `dim_categoria` (nome),
+    senão pelo `sb_nome`.
+  - **Em aberto:** como no 9.1.
+  - **Contas a receber:** natureza `credit`, não cancelada, não excluída, com número, vencimento entre `2024-01-01` e o
+    fim do ano corrente (SP); `conferido` da conta; `operacao_propria` = nome da operação da conta.
+  - **Rateio:** `conta_rateio` (centro de custo) da conta de cada número da sombra da Movimentação, com as mesmas
+    regras de `promover_carga_centro_custo` (participantes, normalização do %, partes iguais quando Σ% = 0, resto no
+    último centro pela `ordem`, sem rateio → `sem_centro`); nome do centro por `btrim` do `sb_nome` contra
+    `centro_custo.nome_monde`.
+  - **Fato-sombra:** as regras de `regenerar_fluxo_caixa()` (realizado ≤ hoje SP; movimentação futura e Em aberto como
+    previsto; `pos_corte`) sobre as cruas-sombra; `categoria_id` e `conta_bancaria_id` **lidos** das dimensões por nome
+    (sem escrever; ausente ⇒ NULL + aviso).
+  - **Foto do dia (CR):** as mesmas contagens de `promover_carga_contas_receber`, uma vez por dia SP
+    (`ON CONFLICT DO NOTHING`).
+- `monde_sb_conferir(p_base)` — só lê; compara o upload com a sombra e devolve contagens + divergentes (até 2.000):
+  - `fluxo`: `fato_fluxo` × `sb_fato_fluxo`, **realizado dos meses fechados** dentro da janela do upload, no grão
+    mês × categoria × conta bancária, com a diferença atribuída por número (marca `lista_nominal` e `provisoria`); o
+    previsto vai só como diagnóstico (o upload congela na hora da carga);
+  - `centro`: rateio × rateio-sombra (número × centro × peso) e a DRE por centro (centro × categoria × mês, realizado)
+    nos meses fechados da janela do upload de centro;
+  - `contas-receber`: título a título (vencimento, liquidação, valor, conferido) e os agregados da foto.
+- `monde_sb_conferencia_gravar(p_base, p_resultado jsonb)` — grava a execução e as divergências; a classificação
+  (em trânsito × real) fica no TS (M5), com a prova da v6.6.2 (`ct_prova`).
+
+**Fora da 0319:** sombra de Operação (migration própria, após fixar a regra — M4); leitura da chave pelas regenerações
+vivas (M6); fila de detalhe de movimentos e carga de nomes (M4, código).
+
+**Prova antes do push:** ensaio em transação revertida contra produção (corpo da 0319 + `monde_sb_regenerar()` +
+`monde_sb_conferir` nas três bases), medindo o tempo da regeneração (cabe no tick? — D4) e o resultado contra os números
+do 9.1.
