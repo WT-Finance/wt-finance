@@ -158,8 +158,11 @@ eliminado pela `0318` (item 3); (b) título do upload
 excluído no Monde depois da exportação: o número não existe mais na API e o log de exclusão não traz o número, então não há
 prova de hora — sai "real" até o próximo upload, que já não o traz; (c) **conta criada com data retroativa além da folga
 da descoberta** só entra no espelho pela busca por número da conferência (ou pelo webhook, quando cadastrado) — por um
-ciclo, a divergência pode sair "atrasada" ou "real" (6 casos em 11/12); (d) **permanentes e explicados, à espera de decisão
-de produto** (out-briefing §9, item 10): 9 diferenças de centavos em parcelas de cartão (Σ R$ 0,13 — o arquivo arredonda
+ciclo, a divergência pode sair "atrasada" ou "real" (6 casos em 11/12) — **decisão do Yan (11/12): fecha com o webhook**, sem
+releitura diária extra; (d) **permanentes e explicados** (out-briefing §9, item 10): 9 diferenças de centavos em parcelas de cartão (Σ R$ 0,13 — o arquivo arredonda
 cada linha de categoria; o cartão cobra o valor exato), 1 conta de um movimento cujo arquivo usa a data de liquidação e não a
-do movimento (1 em 141) e 1 compra paga por fatura que foi paga dentro de outra fatura (2024). Sem decisão, eles abrem o
-alarme da Movimentação na 1ª conferência; os crons seguem inativos até lá.
+do movimento (1 em 141) e 1 compra paga por fatura que foi paga dentro de outra fatura (2024). **Decisão do Yan (11/12):
+deixar como está, ciente** — eles abrem o alarme da Movimentação na 1ª conferência completa e ele fica aberto; como o e-mail
+só sai quando o incidente abre, divergência real nova na Movimentação passa a aparecer só no registro da conferência e no
+painel. Não se adotou tolerância de centavos nem lista de resíduos aceitos. **Também decidido (11/12):** a regra "não
+classificada vira real na 3ª execução sem prova" vale inclusive quando a causa é falha de API.

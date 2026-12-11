@@ -195,8 +195,9 @@ para 77 é só o tempo passado desde o upload de 08/12.
     a data do movimento).
   - **158111** (28/10/2024, −247,86): compra paga por uma fatura (158112) que por sua vez foi paga dentro de outra fatura
     (150205); o movimento é de cartão e sai da Movimentação, e o arquivo mostra a compra no dia da liquidação.
-  Com os crons ligados, **esses 12 abririam o alarme da Movimentação na 1ª conferência e ele nunca resolveria**. Tolerância de
-  centavos e aceite de resíduo são **decisão de produto** (a conferência de Vendas compara ao centavo) — proposta no §9.
+  Com os crons ligados, **esses 12 abrem o alarme da Movimentação na 1ª conferência e ele não resolve**. Tolerância de
+  centavos e aceite de resíduo eram decisão de produto: **o Yan decidiu em 11/12 deixar como está, ciente** de que o alarme
+  aberto não volta a mandar e-mail para divergência nova (§9, item 10).
 
 **Em aberto — 231115** (30/11, −4.620,00, só no upload): o número não existe mais na API — excluído depois da exportação; o log
 de exclusão não traz o número, então não há prova de hora. Sai "real" até o próximo upload, que já não o traz. Resíduo declarado.
@@ -305,37 +306,34 @@ Custo: pendência do Yan (`/usage` é comando humano e não separa por agente).
 1. **Credencial PRÓPRIA só-leitura do Monde para o Janus (com Webhooks)** — na Vercel e no `.env.local` ANTES do deploy;
    a atual tem outro consumidor (§4). O webhook pertence à credencial que o cadastra.
 2. **Merge** do PR (nunca pelo agente). Deploy automático.
-3. **OK para ligar** os crons — **depois da decisão do item 10** — (`SELECT public.monde_ct_cron_definir(true);`) e, depois do 1º tick ok, as expectativas
-   (`ingestao_expectativa_definir('monde-contas', true)`; a da conferência depois da 1ª conferência `ok`). Se o laço local
-   da carga inicial ainda estiver rodando, ele sai antes (`touch ~/projects/relatorios-janus/sonda-v6-6-2/m7-PARAR`).
+3. **OK para ligar** os crons (`SELECT public.monde_ct_cron_definir(true);`) e, depois do 1º tick ok, as expectativas
+   (`ingestao_expectativa_definir('monde-contas', true)`; a da conferência depois da 1ª conferência `ok`). O laço local da
+   carga inicial já está parado. **Esperado:** o alarme da Movimentação abre na 1ª conferência completa (decisão 10 abaixo).
 4. **Cadastrar o webhook** depois do deploy, com `MONDE_WEBHOOK_SECRET` na Vercel + redeploy:
    `node scripts/monde/cadastrar-webhook.mjs --url https://<domínio>/api/monde/webhook` (só confere) e, com tudo ok,
    `--confirmar`.
-5. **Decidir** a regra "não classificada vira real na 3ª execução sem prova" (inclusive por falha de API) — hoje vale e o
-   e-mail separa os "sem prova".
+5. ✅ **Decidido (11/12): manter** a regra "não classificada vira real na 3ª execução sem prova", inclusive quando a causa é
+   falha de API — o e-mail separa os "sem prova"; API falhando em 3 uploads seguidos já é problema a investigar.
 6. **Identificar o outro consumidor** da credencial atual (§4).
 7. ✅ **Conferência de Vendas — alerta LIGADO em 07/12 ~09:07 BRT** (pedido do Yan em 04/12, condicionado à 1ª `ok`):
    as conferências de 05/12 e 06/12 às 13:20 saíram `ok` sem colidir com a trava (0 reais, 30.871 iguais, 16 em trânsito);
    `ligar-conferencia.mjs --ligar` pela RPC `ingestao_expectativa_definir`, expectativa relida ativa (tolerância 30 h).
 8. Ciência das linhas no Histórico do Monde (cadência A + histórico uma vez); 28 alertas do Dependabot abertos no repo.
-9. **Execução órfã de 09/12 06:30:37 UTC** (`monde-contas`, `em_curso` sem fim — o PC reiniciou no meio do tick, §5). Não
-   alarma; aparece "em curso" no painel. Fechar é escrita em registro de produção: se quiser, pela RPC
-   `ingestao_execucao_concluir` com status `erro` e o motivo "máquina reiniciada no meio do tick".
-10. **Decidir o alarme da Movimentação ANTES de ligar os crons** (§5: 12 divergências permanentes e explicadas que o abririam
-   na 1ª conferência, sem resolver). Proposta — nenhuma implementada:
-   - **(a) Tolerância de centavos só na Movimentação:** |Δ| ≤ R$ 0,05 por (número, dia) conta como igual. Cobre as 9 de
-     parcelas de cartão (Σ R$ 0,13). A de Vendas segue ao centavo. **Recomendo.**
-   - **(b) Aceite explícito de resíduo:** uma lista curta de chaves aceitas (número|dia + motivo), mantida por migration, que a
-     conferência informa sem alarmar. Cobre 230034 e 158111 e o que vier de igual natureza. **Recomendo** — é auditável e não
-     esconde nada novo.
-   - (c) Alternativa a (b): alarmar só divergência datada nos últimos N dias antes do upload — mais simples, mas não cobre o
-     230034 (novembro) e esconderia regressão antiga.
-   - (d) Deixar como está: o alarme abre e fica aberto; o e-mail lista os 12 a cada upload.
-   Com (a)+(b), a Movimentação de hoje fecharia com **0 real**. É um patch pequeno (SQL da conferência + teste); pode entrar
-   neste PR antes do merge ou num patch antes de ligar os crons.
-11. **Lacuna D** (conta criada com data retroativa além da folga da descoberta — 6 casos hoje): o webhook fecha; sem ele, a busca
-   por número da conferência as traz um ciclo depois. Alternativa com custo: releitura diária de 30 dias por liquidação
-   (~120 linhas/dia no Histórico). Decisão sua.
+9. ✅ **Execução órfã de 09/12 06:30:37 UTC — FECHADA em 11/12 11:33 UTC** por decisão do Yan: `ingestao_execucao_concluir`
+   pela REST (service_role), status `erro`, motivo "máquina reiniciada no meio do tick (carga inicial local da v6.6.2)"
+   (`fechar-orfa-0912.mjs`, que recusava se não achasse exatamente uma). Única escrita em registro de produção; a duração
+   dela fica ~53 h no painel.
+10. ✅ **Decidido (11/12): deixar o alarme da Movimentação como está, ciente da consequência.** Os 12 permanentes (§5) abrem o
+   alarme `contas_api_divergencia` (chave `lancamentos-movimentacao`) na 1ª conferência completa depois de ligar os crons:
+   **um** e-mail com a lista e o incidente fica aberto — o e-mail só sai quando o incidente ABRE (`conferencia.ts`,
+   `aplicarAlarme`: `!aberto.novo` não notifica). Enquanto ficar aberto, **divergência real NOVA na Movimentação não gera
+   e-mail**: aparece só no registro da conferência (`monde.contas_conferencia`/divergências) e no painel. Em aberto e
+   Contas a receber não são afetados. Alternativas consideradas e não escolhidas: tolerância de R$ 0,05 só na Movimentação +
+   lista curta de resíduos aceitos (fecharia hoje com 0 real); só a tolerância; alarmar só datas recentes. Reabrir a
+   decisão é um patch pequeno (SQL da conferência + teste).
+11. ✅ **Decidido (11/12): lacuna D fecha com o webhook** (conta criada com data retroativa além da folga da descoberta — 6
+   casos hoje). Até o cadastro, a busca por número da conferência as traz um ciclo depois. Releitura diária de 30 dias por
+   liquidação (~120 linhas/dia no Histórico) descartada.
 
 ## 10. Fora desta versão (registrado)
 

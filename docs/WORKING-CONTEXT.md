@@ -28,11 +28,12 @@ Banco na **0318**, livre **0319**. ADR livre **0188**.
 - **Conferência real (11/12, portão verde nas três, só leitura):** Contas a receber 77/77 em trânsito; Em aberto 170 em
   trânsito + 231115 (excluído depois da exportação, resíduo declarado); Movimentação 106 = 87 em trânsito + 1 atrasada +
   6 lacuna D + **12 permanentes explicados** (9 centavos de parcela de cartão, Σ R$ 0,13; 230034; 158111).
-- 🔴 **Yan, antes de ligar os crons:** decidir o alarme da Movimentação (out-briefing §9 item 10 — proposta: tolerância de
-  R$ 0,05 só na Movimentação + lista curta de resíduos aceitos); sem isso o alarme abre na 1ª conferência e não resolve.
+- **Decisões do Yan (11/12):** alarme da Movimentação **fica como está** — abre na 1ª conferência completa com os 12
+  permanentes, manda um e-mail e fica aberto (divergência nova na Movimentação só aparece no registro/painel, sem e-mail);
+  regra da 3ª execução **mantida**; lacuna D **fecha com o webhook**; execução órfã de 09/12 **fechada como erro** (11/12).
 - 🔴 **Yan:** tirar o #322 de draft e mergear; credencial PRÓPRIA só-leitura (com Webhooks) antes do deploy — a atual tem
-  outro consumidor; cadastrar o webhook depois do deploy (`node scripts/monde/cadastrar-webhook.mjs --url …`, primeiro sem
-  `--confirmar`); regra "não classificada vira real na 3ª execução"; lacuna D; execução órfã de 09/12 06:30 (não alarma).
+  outro consumidor (identificar); depois do deploy, ligar crons/expectativas e cadastrar o webhook
+  (`node scripts/monde/cadastrar-webhook.mjs --url …`, primeiro sem `--confirmar`).
 
 ## Proposta — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, draft; branch `feat/v6-6-3-fonte-api-bases-financeiras`, empilhada sobre a v6.6.2)
 
