@@ -3,7 +3,7 @@
 **Status:** aceito (v6.6.2) · **Data:** 2026-12-04 ·
 **Contexto:** v6.6.2, "Fonte API, etapa 2: espelho de contas do Monde" (segunda da série v6.6.0 → v6.6.4 → v7.0.0, decidida pelo Yan em 03/12/2026; Rota A) ·
 **Briefing:** `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` ·
-**Migrations:** `0313` (aditiva: 15 tabelas, 3 auxiliares, 20 RPCs `monde_ct_*`, 2 crons inativos; aplicada em 04/12) e `0314` (destrutiva por classificação — alarga os CHECKs do vigia e corrige a descrição da expectativa da conferência de Vendas; nasceu como patch em `supabase/patches/`, **aplicada pelo Yan em TTY em 04/12**) ·
+**Migrations:** `0313` (aditiva: 15 tabelas, 3 auxiliares, 20 RPCs `monde_ct_*`, 2 crons inativos; aplicada em 04/12) e `0314` (destrutiva por classificação — alarga os CHECKs do vigia e corrige a descrição da expectativa da conferência de Vendas; nasceu como patch em `supabase/patches/`, **aplicada pelo Yan em TTY em 04/12**), `0315`, `0316` e `0317` (aditivas, aplicadas em 11/12 — achados da conferência real; ver o adendo no fim) ·
 **Código:** `src/lib/monde/` (cliente, transform, carga, conferência), `src/app/api/monde/ingest/route.ts` (modos `contas` e `contas-conferencia`), `src/app/api/monde/webhook/route.ts`
 
 ## O problema
@@ -109,3 +109,36 @@ As bases financeiras do Janus (Lançamentos em aberto, Lançamentos por moviment
 - Os dias de Movimentação futuros que o arquivo traz (a janela chega a 15/12/2026) só entram na conferência quando lidos; o portão devolve a contagem e uma amostra dos dias sem leitura.
 - Sem a `0314` (destrutiva, humano em TTY) o vigia não registra execução nem expectativa dos dois processos — carga e conferência rodam igual; o alarme de divergência não depende dela.
 - O baseline de schema precisa ser regenerado depois de aplicar a `0313` e a `0314` (`cron.job` e CHECKs fazem parte dele).
+
+## Adendo (11/12/2026) — o que a conferência real ensinou
+
+A primeira conferência com o portão verde nas três bases (11/12 01:54 UTC) achou duas causas no código, corrigidas na
+própria versão:
+
+1. **Referenciado e ausente (`0315`).** O espelho só buscava o que vinha de LISTA (descoberta, varredura, histórico,
+   movimentos do dia). O que era apenas REFERENCIADO por outro registro do espelho ficava de fora: compras citadas por item
+   de fatura de cartão de 2024 mas liquidadas antes de 01/2024 (janela do histórico), conta criada depois com data
+   retroativa (citada por um movimento) e movimento citado por conta cujo dia foi listado antes de o pagamento ser
+   lançado — 101 contas e 749 movimentos. Passo novo `referências` no tick, antes da fila: `monde_ct_referencias_pendentes`
+   sincroniza uma memória (`monde.conta_referencia_ausente`) e escolhe; contas vão para a fila (prioridade 1),
+   movimentos têm o detalhe lido (não gera linha no Histórico); `monde_ct_referencias_tentadas` marca só o que foi de
+   fato consultado. Retentativa: 1 h entre tentativas, e depois da 3ª, 7 dias — um 404 persistente não gira a cada tick.
+   O passo nunca consome a reserva da fila (`RESERVA_PARA_FILA_MS`); `conta_cartao_item.movimento_id` fica de fora
+   (movimento em conta de cartão sai da Movimentação). **Janela (`0317`):** só se segue a referência citada por registro
+   DENTRO da janela do histórico — fatura ou conta aberta ou liquidada desde 2024-01-01, movimento datado desde
+   2024-01-01 (= `HISTORICO_INICIO_MES`, com teste de paridade). Sem isso, a drenagem logo depois da `0315` desceu em
+   fecho transitivo pelo cartão antigo (movimento de 12/2023 → fatura de 2023 → compras de 2022–2023 → movimentos →
+   outras faturas): a memória cresceu de 101/749 para ~950/~740 em 12 ticks e trouxe ~560 contas e ~340 movimentos de
+   antes de 2024, que ficam no espelho (dado real, fora das janelas dos arquivos) sem puxar mais nada. O critério é a data
+   de quem CITA, não a de quem é citado: a compra antiga citada por fatura de 2024 continua sendo buscada.
+2. **Título sem linha no arquivo (`0316`).** O arquivo do Em aberto sai em linhas título × categoria: título sem
+   categoria não gera linha. A regra 5 ("conta sem categoria usa ±valor_final") continua valendo, **exceto** para o título
+   aberto que é ao mesmo tempo sem categoria e de valor 0,00 — que sai do lado API (1 caso; virava divergência "real"
+   permanente). Conta sem categoria com valor (ou valor nulo) continua comparada: não há prova de que o arquivo a omita.
+
+**Resíduos aceitos que a conferência confirmou:** (a) fatura de cartão com mais de um movimento (regra 5) — na janela da
+Movimentação de 10/12, 407 linhas (22 faturas), soma igual dos dois lados por dia ou por par de dias; (b) título do upload
+excluído no Monde depois da exportação: o número não existe mais na API e o log de exclusão não traz o número, então não há
+prova de hora — sai "real" até o próximo upload, que já não o traz; (c) **conta criada com data retroativa além da folga
+da descoberta** só entra no espelho pela busca por número da conferência (ou pelo webhook, quando cadastrado) — por um
+ciclo, a divergência pode sair "atrasada" ou "real".

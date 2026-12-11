@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 // carga.ts importa `client` (server-only) — mock vazio, como em client.test.ts.
 vi.mock('server-only', () => ({}))
@@ -9,7 +11,7 @@ import {
   executarCargaContas, CT_CATEGORIAS_DIA, CT_DESCOBERTA_FECHADA, CT_MOV_HOJE_EM, CT_PEDIDO_MOVIMENTOS,
   CT_PEDIDO_MOVIMENTOS_PROX, CT_PEDIDO_ABERTAS, CT_VARREDURA_INICIO, CT_VARREDURA_ABERTA, CT_HISTORICO, CT_PODA_DIA,
   TETO_PAGINAS_VARREDURA, TETO_PAGINAS_DIA, CT_HISTORICO_CONCLUIDO_EM, CT_DESCOBERTA_DIAS, FILA_FORMATO_CONSECUTIVOS_MAX, RESERVA_RELEITURA_DIA_MS, lerDetalhesDeContas, buscarContasPorNumero,
-  REFERENCIAS_MAX, REFERENCIAS_MARGEM_MS, RESERVA_PARA_FILA_MS, SOLTOS_LOTE,
+  REFERENCIAS_MAX, REFERENCIAS_MARGEM_MS, RESERVA_PARA_FILA_MS, SOLTOS_LOTE, HISTORICO_INICIO_MES,
   type ResumoCargaContas,
 } from './carga'
 
@@ -1092,5 +1094,16 @@ describe('resumo', () => {
     const texto = JSON.stringify(r)
     for (const s of ['SECRETO', 'SECRETA']) expect(texto).not.toContain(s)
     expect(t.de('monde_ct_fila_falha').map((x) => String(x.args.p_erro)).join()).not.toContain('SECRET')
+  })
+})
+
+describe('janela das referências (0317) × início do histórico', () => {
+  it('a data da janela no SQL é o 1º dia de HISTORICO_INICIO_MES — mudar um exige mudar o outro', () => {
+    const sql = readFileSync(
+      join(__dirname, '..', '..', '..', '..', 'supabase/migrations/0317_monde_contas_referencias_janela.sql'),
+      'utf8',
+    )
+    const m = sql.match(/v_desde\s+CONSTANT\s+date\s*:=\s*DATE\s+'(\d{4}-\d{2}-\d{2})'/)
+    expect(m?.[1]).toBe(`${HISTORICO_INICIO_MES}-01`)
   })
 })
