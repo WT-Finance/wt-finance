@@ -9,11 +9,11 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-11 (v6.6.2 com a carga inicial e a conferência real concluídas — PR #322 pronto para sair de draft; v6.6.3 aberta como proposta, PR #323).
+Última atualização: 2026-12-11 (pós-merge da v6.6.2 — PR #322 mergeado às 08:40; crons de contas ainda inativos; v6.6.3 em proposta, PR #323).
 
 ---
 
-## Em voo — v6.6.2 "Fonte API, etapa 2: espelho de contas do Monde" (PR #322, draft → pronto; branch `feat/v6-6-2-fonte-api-contas`)
+## Em produção — v6.6.2 "Fonte API, etapa 2: espelho de contas do Monde" (PR #322, mergeado 11/12 às 08:40)
 
 Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312**–**0318** TODAS
@@ -31,9 +31,17 @@ Banco na **0318**, livre **0319**. ADR livre **0188**.
 - **Decisões do Yan (11/12):** alarme da Movimentação **fica como está** — abre na 1ª conferência completa com os 12
   permanentes, manda um e-mail e fica aberto (divergência nova na Movimentação só aparece no registro/painel, sem e-mail);
   regra da 3ª execução **mantida**; lacuna D **fecha com o webhook**; execução órfã de 09/12 **fechada como erro** (11/12).
-- 🔴 **Yan:** tirar o #322 de draft e mergear; credencial PRÓPRIA só-leitura (com Webhooks) antes do deploy — a atual tem
-  outro consumidor (identificar); depois do deploy, ligar crons/expectativas e cadastrar o webhook
-  (`node scripts/monde/cadastrar-webhook.mjs --url …`, primeiro sem `--confirmar`).
+- O deploy do merge (`95ae734c`) NÃO liga nada: os crons nascem inativos e o webhook fica dormente sem
+  `MONDE_WEBHOOK_SECRET`. Até ligar, o espelho para no estado de 11/12 (a conferência real foi contra ele).
+- 🔴 **Yan, nesta ordem:** (1) credencial PRÓPRIA só-leitura do Monde (com Webhooks) na Vercel + redeploy — a atual tem
+  outro consumidor (identificar); (2) ligar os crons (`SELECT public.monde_ct_cron_definir(true);`) — o 1º tick relê o
+  que mudou desde 11/12 pela descoberta e pela varredura de abertas do dia; (3) depois do 1º tick `ok`, a expectativa de
+  `monde-contas`; a de `monde-contas-conferencia` depois da 1ª conferência `ok`; (4) `MONDE_WEBHOOK_SECRET` na Vercel +
+  redeploy e o cadastro (`node scripts/monde/cadastrar-webhook.mjs --url https://<domínio>/api/monde/webhook`, primeiro
+  sem `--confirmar`). **Esperado:** o alarme da Movimentação abre na 1ª conferência completa (12 permanentes, decisão de 11/12).
+- 🔴 **Yan:** depois do merge deste PR de pós-merge, na raiz: `git pull --ff-only`, remover a worktree
+  `feat-v6-6-2-fonte-api-contas` e as branches `feat/v6-6-2-fonte-api-contas` e `docs/pos-merge-v6-6-2` (fixtures da
+  worktree conferidas por hash na cópia de `~/projects/arquivo-worktrees-janus/fixtures-ingestao/`).
 
 ## Proposta — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, draft; branch `feat/v6-6-3-fonte-api-bases-financeiras`, empilhada sobre a v6.6.2)
 
