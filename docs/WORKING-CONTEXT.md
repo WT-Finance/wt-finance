@@ -103,14 +103,24 @@ APLICADAS em 11/12** (todas aditivas) e **0324 APLICADA em 11/12** (M6a). Banco 
     `fonte_bases()`. `revisor-db` 2 rodadas: C1 (pg_safeupdate: `DELETE ... WHERE true`), A1 (lock 4017001 na dimensão de
     Weddings), A2 (`LOCK ... NOWAIT` das cruas antes do 4017050) e os MÉDIOs corrigidos; re-revisão APROVADA COM RESSALVAS.
     DOWN em `supabase/patches/0325-rollback-corpos-vivos.sql` (catálogo vivo de 11/12, 7 funções).
-  - Ensaio revertido v1: 61/69 (as falhas eram do próprio ensaio + DRE por centro em api medida em transação inchada);
-    v2 (com A1/M1/M2/ANALYZE/dimensão hoje×hoje): ver `~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0325-v2.log`.
+  - Ensaio revertido v1: 61/69 (as falhas eram do próprio ensaio + DRE por centro em api medida em transação inchada).
+    **v2 INTERROMPIDO (cancelado por mim às 20:03 UTC)**: a metade upload passou inteira (A1 ok, saídas idênticas,
+    dimensão vivo×novo idêntica, DRE centro upload 2,9/1,3 s), mas a ligação da Movimentação ficou **19 min ativa no
+    `INSERT INTO monde.api_movimentacao ... FROM monde.sb_movimentacao`** (107 mil linhas; na v1 a ligação INTEIRA levou
+    81 s). Ao mesmo tempo o banco estava lento: conexão em 9 s e o pooler de sessão ESGOTADO (`ECHECKOUTTIMEOUT`); o
+    cancelamento só passou pelo pooler de transação (porta 6543). Suspeita principal: I/O do disco estrangulado depois da
+    escrita pesada da v1 (~800 MB de WAL) — não defeito do SQL. Log: `~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0325-v2.log`.
   - TS: alarme `promocao_encolheu:<base>` (conferencia-sombra/template/alarme), script `scripts/monde/fonte-base.mjs`,
     carimbo D3 (`fonte-bases*.ts`, `UltimaAtualizacao` modo api, 5 bases nas telas). `revisor` APROVADO (só BAIXOs,
     corrigidos). Unit 528/528, tsc/lint ok. **Até a 0325 ser aplicada:** o caso `fonte_bases` do `rpc-contrato` reprova
     e as telas logam `[RPC fonte_bases]` e caem em upload (render idêntico) — **aplicar a 0325 ANTES do merge**.
 - **RETOMADA (próxima sessão), nesta ordem:**
-  1. Ler `ensaio-0325-v2.log` (sonda) — tudo OK? A DRE por centro em api × upload nas mesmas condições.
+  1. **Antes de tudo, a lentidão do ensaio v2:** conferir no painel do Supabase (Reports → Database/Disk IO) se o I/O
+     esgotou o crédito de burst às ~19:50 UTC de 11/12 e se o pooler voltou ao normal; medir a cópia isolada
+     (`INSERT ... SELECT` de `sb_movimentacao` numa tabela temporária, transação revertida) com o banco quieto. Só então
+     rodar o ensaio v2 INTEIRO de novo (`ensaio-0325.mjs`), em horário sem uso (noite), e ler: M1, M2, ANALYZE, M3 e a
+     DRE por centro api × upload nas mesmas condições. **Custo real da promoção é ponto de decisão do Yan (D4)** se a
+     cópia for de fato lenta.
   2. Conferir numeração (`ls supabase/migrations/ ../*/supabase/migrations/ | tail`) e `git mv` a 0325 de
      `supabase/patches/` para `supabase/migrations/` (sha256 igual ao acima).
   3. `node ~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0325-mini.mjs supabase/migrations/0325_…sql` (fora do :14).
