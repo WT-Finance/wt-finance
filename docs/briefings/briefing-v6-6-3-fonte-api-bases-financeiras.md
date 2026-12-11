@@ -405,3 +405,52 @@ vivas (M6); fila de detalhe de movimentos e carga de nomes (M4, código).
 **Prova antes do push:** ensaio em transação revertida contra produção (corpo da 0319 + `monde_sb_regenerar()` +
 `monde_sb_conferir` nas três bases), medindo o tempo da regeneração (cabe no tick? — D4) e o resultado contra os números
 do 9.1.
+
+### 9.4 Ensaio da 0319 e decisões técnicas que ele gerou (11/12/2026)
+
+Ensaio em transação revertida contra produção (`sonda-v6-6-3/ensaio-0319.mjs`): classificador `aditiva`; grants, RLS e
+"nada vivo mudou" ok; **Movimentação: de 100.773 linhas do upload (número × data × categoria), 100.748 iguais ao centavo e 8 a até 2 centavos**; **Em aberto
+17.599 de 17.864** no grão da dimensão; rateio-sombra com Σ pesos = 1 em todos os números. Conferências (só leitura):
+**fluxo** — 94 número × mês divergentes no realizado dos meses fechados (de 59.985); no grão mês × categoria 3.428 de
+3.444 células iguais; no grão com conta bancária a maioria diverge porque a conta ainda é provisória (M4).
+**Centro** — 19.009 de 19.913 pares iguais; os divergentes são números cujo centro **mudou no Monde depois do upload de
+centro (23/11)** — defasagem, classificada na M5. **Contas a receber** — 37.114 de 37.180 títulos iguais.
+
+- **Custo da regeneração: 77–109 s**, dominado por I/O de disco: `monde.conta` tem 131 MB (o JSON cru, ~1,4 KB por linha,
+  fica dentro da linha) num banco com 224 MB de `shared_buffers` e 2 MB de `work_mem`; dar mais `work_mem` não ajudou.
+  ⇒ **Decisão técnica:** na Fase A (nada lê a sombra a cada tick) a regeneração roda **1×/dia, logo antes da conferência
+  (M5)**; o custo por tick do D4 só existe com a chave LIGADA e fica para a **M6**: projeção estreita e incremental do
+  espelho (`monde.conta` tem `atualizado_em`), medida antes de qualquer chave poder ser ligada. O log
+  `sb_regeneracao.passos` (ms por passo) é a base dessa otimização.
+- **As 5 tabelas derivadas são `UNLOGGED`** (refeitas inteiras a cada regeneração; o passo do fato caiu de ~21 s para
+  ~6 s sem WAL). Num crash voltam vazias: a conferência devolve `sem_sombra` e a próxima regeneração as refaz. Fotos,
+  nomes, chave, lista nominal, log e conferências continuam LOGGED.
+- **Leitura da sombra sob lock consultivo compartilhado** (4017090, o da regeneração): o TRUNCATE não é MVCC-safe; com
+  leitor em curso a regeneração sai `pulado`, com regeneração em curso o leitor espera. Vale para o leitor da M6.
+- Janela do `fluxo` começa na data exata do 1º movimento do upload.
+
+**`revisor-db` (11/12): APROVADA COM RESSALVAS** — nenhum CRÍTICO/ALTO. Os cinco MÉDIOs foram corrigidos antes de aplicar:
+- **M-1** — teto de espera nos locks: o TRUNCATE da regeneração espera no máximo 5 s (`lock_not_available` ⇒ `pulado`,
+  motivo `tabela_em_uso`, sem `WHEN OTHERS`); a conferência espera o lock compartilhado no máximo 30 s (estourou ⇒
+  `55P03`, o chamador tenta de novo). A regeneração (~75–100 s) **não cabe no gateway HTTP (~100 s)**: na M5 ela roda
+  por `pg_cron` direto no banco, nunca por REST.
+- **M-2** — categoria citada por uma conta e ausente de `monde.categoria` deixa de sumir (LEFT JOIN; a linha fica com
+  nome NULL e é contada em `avisos.categorias_fora_do_espelho`). Hoje: 0.
+- **M-3** — a foto diária de Contas a receber guarda `sem_detalhe` (títulos cuja conta ainda não teve o detalhe lido,
+  de onde vem o `conferido`) e é refeita na regeneração seguinte do mesmo dia enquanto `sem_detalhe > 0`. Hoje: 0.
+- **M-4** — avisos `abertas_sem_detalhe` e `aberto_sem_valor_final` (o título sem valor fica visível na sombra, fora
+  do fato). Hoje: 0 e 0.
+- **M-5** — `monde_sb_conferencia_gravar` serializada pelo lock 4017091; a resolução compara `ultima_em < agora`.
+
+Ficam para o out-briefing: **B-1** a regra do rateio-sombra difere da viva (soma × máximo; peso por |valor| entre
+contas) — documentada, a conferência de centro mede o efeito; **B-3** o CHECK de `sb_fonte` aceita só `upload|api`
+(a validação de "pode ligar" é da RPC da M6); **B-4** a conferência não classifica (o TS da M5 classifica, fail-closed);
+**B-5** retenção de `sb_cr_foto` (~12 mil linhas/dia), `sb_regeneracao` e `sb_conferencia` sem poda — decidir na M5;
+**B-6** passos leem retratos de instantes diferentes (cosmético).
+
+**Aplicada em 11/12** (`db:migrate --aditiva`, backup-gate VERDE 116/116, restore-test ok). Ensaio final antes do push
+21/21. Pós-push (REST com `service_role`, `sonda-v6-6-3/pos-push-0319.mjs`) 9/9: nomes carregados (90 contas bancárias,
+12 centros, 410 operações); 1ª regeneração real **73,5 s** (A 25,0 s · C 14,6 s · G 10,0 s · E 9,0 s · D 6,9 s ·
+B 5,0 s); conferências com a sombra real: **fluxo 20** número × mês divergentes (o upload de Movimentação/Em aberto foi
+recarregado às 14:53 UTC, entre o ensaio e o push — os 94 do ensaio eram defasagem do upload anterior), **centro 1.058**
+(a defasagem do upload de 23/11, igual ao ensaio), **Contas a receber 117**. Classificação das divergências: M5.

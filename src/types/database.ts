@@ -1021,6 +1021,16 @@ export type Database = {
       monde_pessoa_obter: { Args: { p_ids: string[] }; Returns: Json }
       monde_pessoa_registrar: { Args: { p_pessoas: Json }; Returns: number }
       monde_refresh_mv: { Args: never; Returns: undefined }
+      monde_sb_conferencia_gravar: {
+        Args: { p_base: string; p_resultado: Json }
+        Returns: Json
+      }
+      monde_sb_conferir: { Args: { p_base: string }; Returns: Json }
+      monde_sb_nomes_upsert: {
+        Args: { p_itens: Json; p_tipo: string }
+        Returns: Json
+      }
+      monde_sb_regenerar: { Args: never; Returns: Json }
       monde_vendas_ausentes: {
         Args: { p_from: string; p_numeros: string[]; p_to: string }
         Returns: Json
