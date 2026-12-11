@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-11 (pós-merge da v6.6.2 — PR #322 mergeado às 08:40; crons de contas ligados às 08:55; v6.6.3 aprovada — D1–D10 decididas —, PR #323).
+Última atualização: 2026-12-11 (v6.6.3: **0319 APLICADA** — sombra das bases financeiras no banco; PR #323 draft. Antes: pós-merge da v6.6.2 — PR #322 mergeado às 08:40; crons de contas ligados às 08:55).
 
 ---
 
@@ -18,7 +18,7 @@
 Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312**–**0318** TODAS
 APLICADAS (0314 destrutiva, pelo Yan em TTY em 04/12; 0315–0318 aditivas em 11/12, achados da conferência real).
-Banco na **0318**, livre **0319**. ADR livre **0188**.
+Banco na **0319** (da v6.6.3), livre **0320**. ADR livre **0188**.
 
 - Espelho PARALELO de contas (`monde.conta` e filhos, `movimentacao`, `categoria`) conferido contra Em aberto,
   Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` construído e DORMENTE até o cadastro.
@@ -54,8 +54,8 @@ Briefing **APROVADO em 11/12**: o Yan decidiu D1–D10 (§4-bis do briefing, que
 das cinco bases + chave por base, **todas desligadas**; nenhuma tela muda; ligar é ato do Yan fora de versão, depois de
 **2 semanas** de conferência sem real nova + fato-sombra igual ao centavo nos meses fechados (D2 — muda o protocolo da
 série de ~4 para 2 semanas; os 12 permanentes da Movimentação numa lista nominal que não conta). `origin/main` mesclado na
-branch em 11/12. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. Nada aplicado ainda.
-Migration livre **0319**, ADR livre **0188**.
+branch em 11/12. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. **0319 APLICADA em 11/12**
+(aditiva). Migration livre **0320**, ADR livre **0188**.
 
 - **Validação briefing × repo e M2 feitas em 11/12** (briefing §8): Movimentação com a regra da 0318 fecha jan–set/2026 ao
   centavo por categoria; o robô de Operação reparte por lançamento × venda (sem desempate); releitura das vendas antigas
@@ -66,9 +66,16 @@ Migration livre **0319**, ADR livre **0188**.
   (briefing §8, item 8). 🔴 **Yan:** enviar ao Monde o pedido (texto redigido na sessão de 11/12).
 - **M3 em curso (11/12):** desenho técnico no briefing §9 (commit `38a879f8`). Regras medidas: Em aberto 98,3% no grão da
   dimensão; a conta bancária da Movimentação é a **do movimento** (a lista da API não a traz) ⇒ a M4 lê o detalhe dos
-  ~61,7 mil movimentos desde 2024 em fila no tick (sem linha no Histórico); até lá a linha sai **provisória**. Migration
-  **0319** (aditiva: nomes, chave, lista nominal, sombra de Em aberto/Movimentação/CR/Centro, fato-sombra, foto diária,
-  conferências) sendo escrita; ensaio revertido pronto em `~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0319.mjs`.
+  ~61,7 mil movimentos desde 2024 em fila no tick (sem linha no Histórico); até lá a linha sai **provisória**.
+- **0319 APLICADA (11/12, commit `2de63b40`)**: 13 tabelas `monde.sb_*` + 4 RPCs service_role (`monde_sb_nomes_upsert`,
+  `monde_sb_regenerar`, `monde_sb_conferir`, `monde_sb_conferencia_gravar`); `revisor-db` aprovou com ressalvas (MÉDIOs
+  corrigidos antes; BAIXOs B-1/B-3/B-4/B-5/B-6 vão ao out-briefing — briefing §9.4). A sombra JÁ ESTÁ POVOADA em produção
+  (1ª regeneração 73,5 s, nomes carregados à mão pelo `pos-push-0319.mjs`); nada a regenera sozinho ainda.
+  **Regeneração 1×/dia por `pg_cron` direto no banco (M5)** — ~75–100 s não cabem no gateway HTTP; o custo por tick fica
+  para a M6. Conferências hoje: fluxo 20, centro 1.058 (defasagem do upload de 23/11), CR 117 divergentes — sem
+  classificação até a M5.
+- **Próximo (M4):** nomes no tick (contas bancárias, centros, operações, pessoas), fila de detalhe dos movimentos
+  (conta bancária real), as 109 vendas ausentes do espelho, regra de Operação (migration própria).
 - **Operação ainda não fixada** (protótipo 81% dos pares): itens sem `venda_id` (venda pelo produto), tipo pelo saldo dos
   itens da venda, comissões. Vai em migration própria (M4). 🔴 **D12 — Yan:** quais operações a base deve conter? O robô
   copia só 229 desde 2024; a API mostra ~190 a mais (Weddings, Lazer, Corporativo) — briefing §9.2.
