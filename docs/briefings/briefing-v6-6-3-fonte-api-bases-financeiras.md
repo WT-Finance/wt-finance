@@ -698,3 +698,155 @@ O default do banco é 120 s — sem o `SET` a regeneração (75–110 s) ficaria
   - o ensaio consumiu ids de `sb_conferencia` (sequência não volta no ROLLBACK; tabela interna);
   - fixtures xlsx ausentes na worktree derrubam 6 arquivos de oráculo no `npm test` (pré-existente, ambiente).
 
+## 12. M6 — desenho (11/12/2026)
+
+A M6 tem quatro entregas: chave por base (toda desligada), carimbo da D3, custo por tick (D4) e guarda "encolheu" na
+promoção. Vai em três partes, cada uma com commit próprio: **M6a** (custo por tick, migration `0324`), **M6b** (chave e
+promoção, migration `0325`) e **M6c** (carimbo na UI, só código).
+
+### 12.1 Medições (11/12, SÓ LEITURA; scripts `m6a`–`m6f` na sonda)
+
+- **Carimbos:** 14 pontos de chamada, todos pelo componente único `UltimaAtualizacao`, com quatro semânticas:
+  - `max(carregado_em)` da crua: DRE "Caixa", Marketing e o painel de upload;
+  - `concluido_em` da carga aplicada: Fluxo "Movimentação"/"Em aberto", DRE "Centro de custo" e Weddings "Operações";
+  - `gravado_em` da foto: Geral "Contas a receber";
+  - `max(gerado_em)` do fato: Geral "Caixa".
+
+  O componente não tem variante "HH:MM".
+- **Leitores das cruas fora das regenerações:** quase todos só para carimbo (`status_*`, `ultimaCarga` do Marketing,
+  anos e carimbo da DRE por centro). As exceções são `get_geral_recebiveis`, que lê a posição atual de Contas a receber
+  direto da crua, e as `ingestao_*`, que são do caminho do upload.
+- **Custo da regeneração:** o disco frio de produção lê a ~7–10 MB/s (1ª varredura de `monde.conta` 19 s, 2ª 7 s,
+  3ª 1 s). `monde.conta` tem 142 MB de heap, e o JSON cru é 1,36 de 1,66 KB por linha. O passo C (14,6 s) é leitura
+  aleatória do heap pelo índice de vencimento (11.345 páginas do disco para 37 mil linhas). A regeneração-sombra usa
+  **18 colunas tipadas** de `monde.conta` e nenhum JSON dela. A de Operação lê o JSON de `monde.venda` (`operation`,
+  `payments`) no TOAST (~123 MB).
+- **Escritores do espelho:**
+  - `monde.conta` é gravada por `monde_ct_contas_lista_upsert` (`atualizado_em` sobe quando o hash da lista muda) e por
+    `monde_ct_contas_detalhe_upsert` (sobe sempre, inclusive na exclusão);
+  - `monde.venda` é gravada só por `monde_ingest_promover` (`raw_hash`, `sincronizado_em`).
+
+  Não há gatilho. Mudam ~6,4 mil contas e ~125 vendas por dia.
+- **Tick de contas:** p50/p95 de 227/229 s; termina por volta de :13:47 nos ticks de :10/:25/:40/:55.
+
+### 12.2 Decisões técnicas
+
+1. **Custo por tick = projeção estreita do espelho**, LOGGED: `conta` sem o JSON, e `venda` com a operação e os
+   pagamentos a fornecedor já extraídos. O próprio ciclo a mantém: incremental por marca d'água com 1 h de
+   sobreposição, e completa 1×/dia como rede. O espelho vivo não ganha gatilho (gatilho que falha derrubaria o tick).
+2. **Ciclo da sombra a cada tick:** job `pg_cron` `monde-sb-ciclo` nos minutos **14, 29, 44 e 59**, logo depois do tick
+   de contas. Nenhum cron do mapa do ADR-0187 usa esses minutos, e o ciclo não chama a API nem pega o lock dela, só o
+   4017090. A cada execução ele:
+   - sincroniza a projeção;
+   - regenera se a 1ª regeneração do dia (SP) ainda não saiu `ok` ou se o espelho mudou desde a última;
+   - senão, sai `sem_mudanca`.
+
+   Os dois jobs diários da 0323 ficam **inativos** (`cron.alter_job`, reversível). A cadência só se confirma depois de o
+   ensaio medir o ciclo frio e quente. Teto: 30 s quente; acima disso, cadência horária e registro ao Yan (D4).
+3. **A conferência segue DIÁRIA:** a base fica devida quando não teve conferência hoje (SP) e já teve regeneração ok
+   hoje (SP). Sem isso, a regeneração por tick faria a conferência rodar de hora em hora, e a regra da 3ª execução
+   (ADR-0187 item 4) passaria a valer em 3 horas.
+4. **A chave é seletor de LEITURA, e o upload vira fallback dormente** (molde do ADR-0151). O upload continua gravando as
+   cruas e o derivado dele, e continua sendo o oráculo da conferência depois da troca. Com `api`, a tela lê o que o
+   espelho produziu. Voltar a `upload` é instantâneo, porque as cruas do upload ficam intactas.
+5. **O que a tela lê em modo `api` mora em tabelas LOGGED `monde.api_*`**, cópias da sombra feitas pela **promoção**.
+   As `sb_*` não servem para isso: são UNLOGGED e truncadas (num crash voltam vazias), e um leitor bloquearia a
+   regeneração. A promoção só roda para base com chave `api`; com tudo desligado, o custo é zero.
+6. **Guarda "encolheu" na promoção:** se a contagem da sombra ficar abaixo de 90% da última promovida (na 1ª vez, da crua
+   do upload) ou for zero, a base **não é promovida**. Fica a cópia anterior, `sb_promocao.situacao` vira `encolheu` e o
+   alarme de estado da M5 abre.
+7. **Onde a chave atua:**
+   - **Movimentação e Em aberto:** dentro de `regenerar_fluxo_caixa()`, com cada fonte lida por uma visão com filtro
+     pela chave (`monde.vw_fonte_*`). A função continua a única escritora de `fato_fluxo` (os ~20 leitores ficam
+     intocados) e do auto-sync das dimensões. O risco 5 do §5 (fato misto) fica resolvido por base.
+   - **Operação:** a derivação do fato sai de `promover_carga_operacao` para
+     `analytics.derivar_fato_lancamento_operacao()`, com o mesmo SQL e a fonte pela visão. Chamam-na a promoção do
+     upload, a promoção da API e a troca de chave.
+   - **Centro de custo e Contas a receber** (poucos leitores): visões "vigentes" lidas por `dre_caixa_centro_nucleo` e
+     `get_geral_recebiveis`. As promoções do upload ficam intocadas.
+   - **Fotos de Contas a receber em modo `api` (D5):** a série junta as fotos do upload anteriores à data da troca e as
+     fotos diárias do espelho a partir dela, com id sintético por data.
+8. **Trocar a chave é ato do Yan**, por script com `service_role`, pela RPC `monde_sb_fonte_definir` (B-3):
+   - para `api`, exige `monde_sb_pode_ligar` (critério D2) e faz cópia e derivação na mesma transação;
+   - para `upload`, rederiva das cruas.
+
+   `p_forcar` só vale com motivo, que fica registrado: ligar fora do critério é decisão do Yan.
+9. **O carimbo (D3) é resolvido no TS.** A RPC `fonte_bases()` (qualquer usuário ativo) devolve, por base, a fonte e a
+   hora do espelho da última promoção ok (`espelho_ate` = início da regeneração promovida). Com `api`, o carimbo da base
+   vira "Atualizado às HH:MM · API Monde" (com a data junto, se não for hoje); com `upload`, fica o de hoje. O "Caixa"
+   da Geral e da DRE segue a Movimentação.
+
+### 12.3 M6a — migration `0324` (aditiva), contrato
+
+- `monde.sb_conta`: as 18 colunas que as regenerações leem de `monde.conta` + `atualizado_em`, PK `id`.
+- `monde.sb_venda`: `id`, `venda_numero`, `sale_id`, `status`, `status_raw`, `operacao_raw` (a expressão de operação que
+  a 0322 usa), `pagamentos` (o `payments` só quando a regra da 0322 o usa, senão NULL) e `raw_hash`.
+- Índice em `monde.conta (atualizado_em)`.
+- `monde_sb_projecao_sincronizar(p_completa boolean)`:
+  - incremental: contas com `atualizado_em` ≥ (marca − 1 h) e vendas com `raw_hash` diferente; upsert só quando a linha
+    muda (`IS DISTINCT FROM`);
+  - completa: tudo, e apaga da projeção o id que saiu do espelho.
+
+  Devolve contagens e ms.
+- `CREATE OR REPLACE` de `monde_sb_regenerar()` e `monde_sb_regenerar_operacao()` a partir do catálogo vivo:
+  `monde.conta` vira `monde.sb_conta`, e o JSON de `monde.venda` vira `monde.sb_venda`. A **saída é idêntica** (prova
+  por hash das tabelas-sombra, antigo × novo, na mesma transação revertida).
+- `monde_sb_ciclo()`: `pg_try_advisory_xact_lock(4017090)` (ocupado ⇒ `pulado`). Faz a sincronização (completa na 1ª
+  do dia SP) e decide a regeneração pela marca do espelho. A marca é o máximo de `sb_conta.atualizado_em`,
+  `monde.movimentacao.atualizado_em`, `monde.sb_nome.atualizado_em` e da fila de vendas, contra a gravada na última
+  regeneração. Depois regenera as duas sombras e grava o log `monde.sb_ciclo`. A promoção (M6b) entra aqui.
+- Job `monde-sb-ciclo` (`14,29,44,59 * * * *`), com `SET statement_timeout` no comando (molde da 0323). Os jobs
+  `monde-sb-regenerar` e `-operacao` passam a inativos.
+- **TS:** `conferencia-sombra.ts` passa ao critério diário (decisão 3), com teste.
+
+### 12.4 M6b — migration `0325` (aditiva), contrato
+
+- `monde.sb_fonte_de(p_base) RETURNS text STABLE` (base sem linha ⇒ `upload`).
+- Cópias LOGGED `monde.api_movimentacao`, `api_aberto`, `api_contas_receber`, `api_centro_custo_rateio` e
+  `api_operacao`, no formato das `sb_*`. Log `monde.sb_promocao` (base, situação, linhas, linhas antes,
+  `espelho_ate`, regeneração de origem, detalhe).
+- Visões, sem grant a `anon`/`authenticated`:
+  - fonte: `monde.vw_fonte_movimentacao`, `vw_fonte_aberto` e `vw_fonte_operacao` (crua quando `upload`, cópia `api_*`
+    quando `api`; `UNION ALL` com filtro pela chave sem coluna, que vira one-time filter);
+  - vigentes: `financeiro.vw_centro_custo_rateio_vigente`, `vw_contas_receber_vigente`, `vw_cr_foto_carga_vigente` e
+    `vw_cr_foto_vigente`.
+- `CREATE OR REPLACE` do catálogo vivo:
+  - `regenerar_fluxo_caixa` (fontes pelas visões);
+  - `promover_carga_operacao` (a derivação passa a ser um `PERFORM`/contagem da função nova);
+  - `financeiro.dre_caixa_centro_nucleo` (rateio e `anos_com_centro` pela chave);
+  - `get_geral_recebiveis` (posição e fotos pelas visões vigentes).
+
+  Com toda chave em `upload`, a **saída é idêntica** (ensaio antes × depois, chave a chave).
+- `monde_sb_promover()`, chamada pelo ciclo depois de uma regeneração ok: guarda "encolheu", cópia e derivação, por
+  base com chave `api`.
+- `monde_sb_pode_ligar(p_base)`: devolve o critério D2 com as evidências. A RPC conta as conferências diárias dos
+  últimos 14 dias (SP), a divergência `real` fora da lista nominal vista na janela e a última conferência sem classe
+  além de `em_transito`/`lista_nominal`. Bases e conferências que valem:
+  - Movimentação: sombra `fluxo` + espelho `movimentacao` da v6.6.2, e 0 linhas provisórias;
+  - Em aberto: espelho `aberto`;
+  - Contas a receber: sombra + espelho;
+  - Centro de custo: sombra `centro`;
+  - Operação: sombra `operacao`, e reprova enquanto a D12 estiver aberta.
+- `monde_sb_fonte_definir(p_base, p_fonte, p_motivo, p_forcar)` (só `service_role`).
+- `fonte_bases()` (`exigir_acesso` de usuário ativo) e o script `scripts/monde/fonte-base.mjs`, que mostra o critério
+  sem `--aplicar`.
+
+### 12.5 M6c — carimbo (D3), só código
+
+`UltimaAtualizacao` ganha o modo `fonte="api"`, que renderiza "<Base> · Atualizado às HH:MM · API Monde" (com
+"em DD/MM às" se não for hoje em SP). Um helper de servidor lê `fonte_bases()` uma vez por requisição. Os carimbos das
+5 bases (DRE "Caixa"/"Centro de custo", Fluxo "Movimentação"/"Em aberto", Geral "Contas a receber"/"Caixa", Marketing,
+Weddings "Operações") passam pelo helper. O painel de upload mostra "Fonte vigente: API Monde" na base ligada. Com
+toda chave em `upload`, o render é idêntico ao de hoje (teste).
+
+### 12.6 Provas
+
+- **Ensaio 0324**, numa transação revertida e num único retrato: as sombras com a regeneração antiga e com a nova saem
+  com o mesmo hash, e o ciclo é medido frio e quente.
+- **Ensaio 0325:**
+  - com toda chave em `upload`, as saídas de `regenerar_fluxo_caixa` (hash do fato), `get_dre_caixa_centro_rateio`,
+    `get_geral_recebiveis` e da derivação de Operação ficam idênticas antes e depois;
+  - com a chave `api` ligada **dentro** da transação: a promoção, os totais contra a sombra, a guarda "encolheu" (sombra
+    zerada ⇒ não promove), a volta a `upload` restaurando o hash original e o custo do ciclo com promoção.
+- `revisor-db` antes de cada aplicação; `revisor` e `verificador-visual` (carimbo) no fim.
+
