@@ -963,6 +963,14 @@ export type Database = {
         Returns: Json
       }
       monde_ct_podar: { Args: never; Returns: Json }
+      monde_ct_referencias_pendentes: {
+        Args: { p_limite: number }
+        Returns: Json
+      }
+      monde_ct_referencias_tentadas: {
+        Args: { p_ids: string[] }
+        Returns: number
+      }
       monde_ct_status: { Args: never; Returns: Json }
       monde_ct_varredura_abrir: {
         Args: { p_filtro: Json; p_tipo: string }
