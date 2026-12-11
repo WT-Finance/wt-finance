@@ -115,6 +115,14 @@ APLICADAS em 11/12** (todas aditivas) e **0324 APLICADA em 11/12** (M6a). Banco 
     corrigidos). Unit 528/528, tsc/lint ok. **Até a 0325 ser aplicada:** o caso `fonte_bases` do `rpc-contrato` reprova
     e as telas logam `[RPC fonte_bases]` e caem em upload (render idêntico) — **aplicar a 0325 ANTES do merge**.
 - **RETOMADA (próxima sessão), nesta ordem:**
+  0. 🔴 **INCIDENTE de 11/12 ~20:00 UTC — conferir PRIMEIRO:** a sessão do ensaio v2 no servidor (pid **887482**, query
+     `monde_sb_fonte_definir(... 'ensaio 0325 (transação revertida)' ...)`) ficou presa: `pg_cancel_backend` (20:03) e
+     `pg_terminate_backend` (20:12, sinal enviado, não saiu em 30 s) não a derrubaram; o banco estava lento (conexão 9 s,
+     pooler de sessão esgotado). Enquanto viva, ela segura o 4017090 (ciclo `pulado`), linhas de `fato_fluxo`, a sequência
+     e ACCESS SHARE nas cruas ⇒ **upload de Movimentação/Em aberto/Operação/Vendas falha com 55P03**. Nada dela é gravado
+     (a transação só pode terminar em ROLLBACK). Conferir: `node ~/projects/relatorios-janus/sonda-v6-6-3/m6y-ensaio-sumiu.mjs`
+     (`ensaio_vivo` tem de ser 0) e `monde.sb_ciclo` (ciclos `pulado` desde 20:14 UTC). Se ainda viva: decisão do Yan —
+     reiniciar o banco pelo painel do Supabase.
   1. **Antes de tudo, a lentidão do ensaio v2:** conferir no painel do Supabase (Reports → Database/Disk IO) se o I/O
      esgotou o crédito de burst às ~19:50 UTC de 11/12 e se o pooler voltou ao normal; medir a cópia isolada
      (`INSERT ... SELECT` de `sb_movimentacao` numa tabela temporária, transação revertida) com o banco quieto. Só então
