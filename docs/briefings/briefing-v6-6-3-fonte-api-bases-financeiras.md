@@ -1,14 +1,16 @@
-# JANUS · Briefing v6.6.3 — Fonte API, etapa 3: bases financeiras pela API — **PROPOSTA**
+# JANUS · Briefing v6.6.3 — Fonte API, etapa 3: bases financeiras pela API — **APROVADA**
 
-> **Status: PROPOSTA, não aprovada.** Escrita pelo agente na noite de 10/12/2026, com a autorização do Yan para seguir
-> sozinho ("se terminar a 6.6.2, inicie a 6.6.3 em outro PR"). Tudo o que está em §4 é **decisão de produto aberta** —
-> vai como recomendação, não como decisão. Nenhuma linha de código, migration ou escrita em produção nasce deste
-> documento antes de o Yan aprovar (Rota A).
+> **Status: APROVADA em 11/12/2026** — o Yan respondeu D1–D10 (§4-bis, que **vale sobre o §4**; o §4 fica como registro
+> da proposta). Escrita como PROPOSTA pelo agente na noite de 10/12/2026, com a autorização do Yan para seguir sozinho
+> ("se terminar a 6.6.2, inicie a 6.6.3 em outro PR"). **Checkpoints pedidos:** depois da M2, o custo da Operação antes de
+> 2024 (D9) — e o desempate da D10, se não houver regra clara — voltam ao Yan **antes** de implementar a parte que dependem
+> deles (Rota A).
 
 **PATCH** da série "Fonte API" (v6.6.0 Vendas → v6.6.2 espelho de contas → **v6.6.3 bases financeiras** → v6.6.4
-Demonstrativo → v6.6.5 Pessoas → v7.0.0 desliga uploads) · **Base:** empilhada sobre `feat/v6-6-2-fonte-api-contas`
-(PR #322) — rebase no `main` depois do merge dele · **Branch:** `feat/v6-6-3-fonte-api-bases-financeiras` · **Migrations:**
-a partir de `0315` (conferir no remoto antes de fixar) · **ADR:** `0188` (idem) · **Rota A**.
+Demonstrativo → v6.6.5 Pessoas → v7.0.0 desliga uploads) · **Base:** `main` (a v6.6.2 mergeou em 11/12, PR #322; o PR
+#323 foi redirecionado para o `main` e o `origin/main` mesclado na branch em 11/12) · **Branch:**
+`feat/v6-6-3-fonte-api-bases-financeiras` · **Migrations:** a partir de `0319` (conferida no remoto em 11/12; banco na
+0318) · **ADR:** `0188` (conferido em 11/12) · **Rota A**.
 
 *Terceira etapa para aposentar as planilhas: as cinco bases financeiras (Em aberto, Contas a receber, Movimentação,
 Centro de custo e Operação) passam a poder vir do espelho de contas da v6.6.2 em vez do upload — primeiro em sombra,
@@ -28,7 +30,8 @@ Referências obrigatórias:
 - **Roteiro (03/12):** etapa 3 = "Em aberto e Contas a receber, depois Movimentação, Centro de custo e Operação
   (aposenta a RPA)".
 - **Protocolo da série:** cada base roda **em paralelo com o upload do mesmo dia (~4 semanas de oráculo)** antes de a
-  tela trocar de fonte. Os uploads (card e RPA) só desligam na v7.0.0.
+  tela trocar de fonte. Os uploads (card e RPA) só desligam na v7.0.0. ⚠️ **Alterado pela D2 (11/12): 2 semanas** —
+  ver §4-bis.
 - **Conferência de Centro de custo e Operação** = "patch seguinte, **sem reler o histórico**" (decisão da v6.6.2: o
   espelho já guarda rateio e operação desde o 1º dia).
 - **Meta: zero divergência real.** Alterado no Monde depois da exportação = "em trânsito" (registrado, não alarmado).
@@ -79,6 +82,7 @@ conferência da v6.6.2 repartida pelas categorias da conta (proporcional ao valo
 - O que sobra por categoria em fev–abr é **só** a fatura de cartão paga em mais de um movimento: o espelho a mostra
   inteira (sem categoria) e o upload, nas compras — mesmo valor dos dois lados (fev −105.154,76; mar −75.460,65; abr
   −188.748,53). É o resíduo declarado na v6.6.2; aqui ele precisa de regra, porque desloca dinheiro entre categorias.
+  ⚠️ **Fato novo (11/12):** a migration 0318 da v6.6.2 já dá essa regra na conferência — ver §4-bis.
 - De maio em diante soma-se o "em trânsito" e os movimentos ainda sem detalhe (a drenar pelo portão da v6.6.2).
 
 **Nomes** (listas lidas em 10/12, 6 páginas no Histórico):
@@ -123,7 +127,10 @@ uma chave por base (`upload` | `api`); com `api`, a regeneração lê o espelho 
 Ordem do roteiro: (B1) Em aberto + Contas a receber → (B2) Movimentação + Centro de custo → (B3) Operação (aposenta o robô
 de Operação). Voltar a `upload` é a mesma chave, sem migration.
 
-## 4. Decisões de produto ABERTAS (recomendação do agente entre parênteses)
+## 4. Decisões de produto — proposta original de 10/12 (RESPONDIDAS em 11/12: vale o §4-bis)
+
+*Mantido como registro do que foi perguntado. Onde a resposta diverge da recomendação (D2, D7), vale o §4-bis.*
+
 
 - **D1 — Escopo desta versão.** (Recomendo: **Fase A inteira + o mecanismo da chave, com todas as chaves desligadas**.
   A Fase B acontece fora de versão, pelo Yan, base a base, quando o critério D2 bater — sem esperar a v7.0.0.)
@@ -145,6 +152,43 @@ de Operação). Voltar a `upload` é a mesma chave, sem migration.
 - **D9 — Operação antes de 2024.** O upload tem desde 2022-10. (Recomendo: estender o histórico do espelho até 2022-10
   só para contas com operação — ou congelar as linhas antigas do upload; a escolher pelo custo medido na sondagem.)
 
+## 4-bis. Decisões do Yan (11/12/2026) — valem sobre o §4
+
+*Entre parênteses, o que cada decisão obriga na implementação.*
+
+- **D1 — Escopo: Fase A (sombra) das cinco bases + o mecanismo da chave, com TODAS as chaves desligadas.** Nenhuma tela
+  muda nesta versão. Ligar uma base é **ato do Yan, fora de versão**, quando o critério D2 bater. (A Fase B inteira fica
+  fora — §7.)
+- **D2 — Critério para ligar uma base: 2 semanas** de conferência diária **sem divergência real NOVA** **e** fato-sombra
+  igual ao fato do upload **ao centavo nos meses fechados**. Só "em trânsito" é tolerado. Os **12 permanentes da
+  Movimentação** da v6.6.2 (out-briefing da v6.6.2, §5: 135813 ×3, 149597, 149716, 160096, 162313, 176530-2 ×2,
+  230034 ×2, 158111) ficam numa **lista nominal que não conta** para o critério. ⚠️ **Muda o protocolo da série** (§1:
+  ~4 semanas de oráculo, 03/12) para 2 semanas — decisão do Yan. (A conferência tem de separar "real nova" da lista
+  nominal. A lista vale só para o critério de ligar: o alarme de estado da Movimentação segue como o Yan decidiu na
+  v6.6.2 — sem tolerância nem aceite.)
+- **D3 — Carimbo: "Atualizado às HH:MM · API Monde"**, com a hora do último tick do espelho; os três carimbos de hoje
+  (carga, `carregado_em` da crua, `gerado_em` do fato) viram **um**. (Construído atrás da chave: com a chave em `upload`,
+  a tela segue com o carimbo de hoje.)
+- **D4 — Realizado × previsto: recalcular a cada tick.** O número passa a andar durante o dia. (A regeneração com fonte
+  API acompanha o tick do espelho; a sombra também, para a conferência medir o que a tela vai mostrar. O custo da
+  regeneração por tick é medido antes de fixar a cadência.)
+- **D5 — Fotos de Contas a receber: foto DIÁRIA pelo espelho.** A série continua sem upload. (Com a chave desligada —
+  D1 —, a foto do espelho fica na sombra e a série oficial segue nascendo da promoção do upload.)
+- **D6 — Nome de pessoa: só o NOME, sem documento**, lido **só para as pessoas citadas pelas contas**. (Medição commitada
+  continua sem nome de pessoa — regra do projeto.)
+- **D7 — Lançamento sem operação: linha "Sem operação", contada, SEM alarme.** (Diverge da recomendação do §4, que pedia
+  alarme acima de um teto.)
+- **D8 — Welcome: manter igual** — nenhuma das cinco bases ganha filtro.
+- **D9 — Operação antes de 2024: decidir pelo CUSTO medido na M2.** Barato → estender o histórico do espelho até 10/2022
+  só para contas com operação; caro → congelar as linhas antigas do último upload. **Checkpoint: o número vai ao Yan antes
+  de implementar** essa parte.
+- **D10 (nova) — Desempate das 69 contas com itens de operações diferentes: reproduzir o que o arquivo do ROBÔ faz**
+  (medir na M2, conta a conta, contra a última carga do robô). Sem regra clara → **volta ao Yan** (checkpoint).
+
+**Fato novo (11/12):** a migration **0318** da v6.6.2 já expande a fatura paga em mais de um movimento nas compras, na
+data de liquidação (379 de 380 na conferência real). O resíduo "fatura multi-movimento" do §2 e do §5 (item 8) deixa de
+deslocar dinheiro entre categorias, e o fato-sombra **reusa a regra da 0318** em vez de criar outra.
+
 ## 5. Riscos que quebram em silêncio (do mapa de consumidores — viram teste ou conferência)
 
 1. Junção por **nome** vira NULL sem erro (categoria fora da DRE/Marketing/Geral; conta bancária nova; cartão fora da
@@ -157,23 +201,23 @@ de Operação). Voltar a `upload` é a mesma chave, sem migration.
 6. Fotos e alarmes ligados ao upload (`ingestao_soma_por_ano`, grafo de dependências, vigia) precisam de equivalente.
 7. Operação depende do vencimento resolvido por número contra Aberto/Movimentação.
 8. Cartão: sem a expansão da fatura nas compras o caixa dobra ou zera — inclusive a fatura paga em mais de um movimento,
-   que a v6.6.2 deixou como resíduo e que aqui desloca dinheiro entre categorias.
+   que a v6.6.2 deixou como resíduo e que aqui desloca dinheiro entre categorias. (A 0318 já dá a regra — §4-bis.)
 9. Conta de soma zero (troca de categoria no mesmo valor): repartir pelo movimento (R$ 0,00) apaga as duas categorias.
 
-## 6. Missões propostas (se D1 = Fase A + chave)
+## 6. Missões (D1 = Fase A + chave, decidido em 11/12)
 
 | # | Missão | Saída |
 |---|---|---|
-| M1 | Briefing aprovado (este, com D1–D9 respondidas) | — |
-| M2 | Sondagem só `GET`: as duas contas de mesmo nome (qual o upload usa); nome da operação no detalhe da venda; desempate de operação com itens de mais de uma venda; regra da fatura paga em mais de um movimento; custo da releitura de vendas e de 2022–2023 | fatos para M3 |
-| M3 | Migration aditiva: caches de nomes, tabelas-sombra, RPCs de regeneração-sombra e de conferência fato × sombra; patch destrutivo do CHECK de base (Yan em TTY) | banco |
-| M4 | Carga: nomes, releitura das vendas antigas, operação pelo item | código |
-| M5 | Conferência de Centro de custo e Operação + conferência fato × sombra + alarmes + vigia | código |
-| M6 | Chave por base (desligada) na regeneração e nos carimbos | código |
+| M1 | Briefing aprovado (D1–D10 respondidas — §4-bis) | ✅ 11/12 |
+| M2 | Sondagem só `GET`: as duas contas de mesmo nome (qual o upload usa); nome da operação no detalhe da venda; **D10** — o que o arquivo do robô faz com as 69 contas de itens em mais de uma operação; a regra da 0318 aplicada ao grão número × dia × categoria do fato-sombra; custo da releitura das vendas antigas e **D9** — custo de 2022–2023 só com operação | fatos para M3; **checkpoint D9 (e D10 sem regra) com o Yan** |
+| M3 | Migration aditiva: caches de nomes (grupo, conta bancária, centro, operação e nome de pessoa — D6), tabelas-sombra (inclusive a foto diária de Contas a receber — D5), lista nominal dos 12 permanentes (D2), RPCs de regeneração-sombra e de conferência fato × sombra; patch destrutivo do CHECK de base (Yan em TTY) — ou tabelas próprias, se o desenho preferir | banco |
+| M4 | Carga: nomes, releitura das vendas antigas, operação pelo item (desempate da D10), Operação antiga conforme a D9 | código |
+| M5 | Conferência de Centro de custo e Operação + conferência fato × sombra (real nova separada da lista nominal — D2) + "Sem operação" contada, sem alarme (D7) + alarmes + vigia | código |
+| M6 | Chave por base (desligada) na regeneração, recálculo a cada tick (D4) e carimbo único "Atualizado às HH:MM · API Monde" (D3), tudo atrás da chave | código |
 | M7 | Medição real (sombra × upload em produção), revisores, gates, fechamento | PR |
 
 ## 7. Fora desta versão
 
-- Ligar qualquer chave (Fase B) — ato do Yan depois do critério D2.
+- Ligar qualquer chave (Fase B) — ato do Yan, fora de versão, depois do critério D2 (2 semanas).
 - Demonstrativo (etapa 4), Pessoas (etapa 5), desligar uploads (v7.0.0).
 - Escrita/conciliação pela API.

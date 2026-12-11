@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-11 (pós-merge da v6.6.2 — PR #322 mergeado às 08:40; crons de contas ainda inativos; v6.6.3 em proposta, PR #323).
+Última atualização: 2026-12-11 (pós-merge da v6.6.2 — PR #322 mergeado às 08:40; crons de contas ligados às 08:55; v6.6.3 aprovada — D1–D10 decididas —, PR #323).
 
 ---
 
@@ -47,16 +47,22 @@ Banco na **0318**, livre **0319**. ADR livre **0188**.
   O cadastro só passou depois de corrigir a Idempotency-Key do script para UUID v4 (a API recusou hex com 400).
   **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
   este (o Monde desativa após 10 entregas esgotadas seguidas).
-- 🔴 **Yan:** depois do merge deste PR de pós-merge, na raiz: `git pull --ff-only`, remover a worktree
-  `feat-v6-6-2-fonte-api-contas` e as branches `feat/v6-6-2-fonte-api-contas` e `docs/pos-merge-v6-6-2` (fixtures da
-  worktree conferidas por hash na cópia de `~/projects/arquivo-worktrees-janus/fixtures-ingestao/`).
 
-## Proposta — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, draft; branch `feat/v6-6-3-fonte-api-bases-financeiras`, empilhada sobre a v6.6.2)
+## Em voo — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, draft, base `main`; branch `feat/v6-6-3-fonte-api-bases-financeiras`)
 
-Só o briefing-proposta (decisões D1–D9 aguardando o Yan); nada implementado, nada aplicado. Worktree
-`.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. Achados: Movimentação no grão número×dia×categoria 99,3% igual;
-Centro de custo 98,5%; Operação depende de reler o detalhe das vendas antigas (a carga inicial do espelho de vendas não tem
-`operation`); Aberto + Movimentação alimentam juntas o `fato_fluxo` e as junções são por NOME.
+Briefing **APROVADO em 11/12**: o Yan decidiu D1–D10 (§4-bis do briefing, que vale sobre o §4). Escopo = Fase A (sombra)
+das cinco bases + chave por base, **todas desligadas**; nenhuma tela muda; ligar é ato do Yan fora de versão, depois de
+**2 semanas** de conferência sem real nova + fato-sombra igual ao centavo nos meses fechados (D2 — muda o protocolo da
+série de ~4 para 2 semanas; os 12 permanentes da Movimentação numa lista nominal que não conta). `origin/main` mesclado na
+branch em 11/12. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. Nada implementado, nada aplicado.
+Migration livre **0319**, ADR livre **0188**.
+
+- Próximo: plan mode (briefing × repo) → **M2, sondagem só `GET`**.
+- 🔴 **Checkpoint com o Yan depois da M2:** custo da Operação antes de 2024 (D9) e, se o arquivo do robô não mostrar regra
+  clara, o desempate das 69 contas com itens em mais de uma operação (D10).
+- Achados de 10/12: Movimentação no grão número×dia×categoria 99,3% igual; Centro de custo 98,5%; Operação depende de reler
+  o detalhe das vendas antigas (a carga inicial do espelho de vendas não tem `operation`); Aberto + Movimentação alimentam
+  juntas o `fato_fluxo` e as junções são por NOME. A 0318 da v6.6.2 já dá a regra da fatura paga em mais de um movimento.
 
 ---
 
