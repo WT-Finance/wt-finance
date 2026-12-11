@@ -1045,6 +1045,15 @@ export type Database = {
       }
       monde_sb_pessoas_pendentes: { Args: { p_limite: number }; Returns: Json }
       monde_sb_regenerar: { Args: never; Returns: Json }
+      monde_sb_regenerar_operacao: { Args: never; Returns: Json }
+      monde_sb_vendas_ausentes_pendentes: {
+        Args: { p_limite: number }
+        Returns: Json
+      }
+      monde_sb_vendas_operacao_upsert: {
+        Args: { p_itens: Json }
+        Returns: Json
+      }
       monde_vendas_ausentes: {
         Args: { p_from: string; p_numeros: string[]; p_to: string }
         Returns: Json

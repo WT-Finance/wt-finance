@@ -31,7 +31,8 @@ import {
 //   h. poda (≤ 1×/dia)
 //   Sombra das bases financeiras (v6.6.3), DEPOIS de g e ANTES de h — só com o que sobrar de orçamento (nunca tiram da
 //   fila nem dos avisos do webhook): i. nomes do dia (1×/dia SP: `/accounts` + `/cost_centers` + operações por SQL),
-//   j. pessoas (nome de quem as contas citam; ≤ 40/tick), k. detalhe dos movimentos ligados a conta (≤ 150/tick).
+//   j. pessoas (nome de quem as contas citam; ≤ 40/tick), j'. operação das vendas que as contas citam e o espelho de
+//   vendas não tem (GET de detalhe da venda; ≤ 20/tick), k. detalhe dos movimentos ligados a conta (≤ 150/tick).
 //   Nome é dado pessoal: vai só a `monde_sb_nomes_upsert`; nunca ao `raw`, erro, log, resumo ou resposta da rota.
 //
 // ── Contratos que NÃO podem ser quebrados ──────────────────────────────────────────────────────
@@ -109,6 +110,8 @@ export const RESERVA_RELEITURA_DIA_MS = TETO_PAGINAS_DIA * INTERVALO_MS + RESERV
 export const FILA_FORMATO_CONSECUTIVOS_MAX = 3
 /** Pessoas lidas (1 GET de detalhe de conta cada) por tick na sombra. */
 export const PESSOAS_MAX = 40
+/** Vendas ausentes do espelho de vendas (citadas por contas) lidas (1 GET de detalhe cada) por tick na sombra. */
+export const VENDAS_AUSENTES_MAX = 20
 /** Movimentos ligados a conta lidos (1 GET de detalhe cada) por tick na sombra. */
 export const MOVIMENTOS_SOMBRA_MAX = 150
 /** Páginas de `/accounts` e de `/cost_centers` (~90 e ~12 itens, 50 por página): estourar = paginação sem fim. */
@@ -173,6 +176,8 @@ export interface ResumoSombra {
   /** `descartados`: itens das listas sem id uuid ou sem nome (lista não vazia sem nenhum item válido = falha, o dia não é marcado). */
   nomes_do_dia: { feito: boolean; contas_bancarias: number; centros_custo: number; operacoes: number | null; descartados: number; em_espera: boolean }
   pessoas: { lidas: number; sem_nome: number; nao_encontradas: number; erros: number; pendentes: number | null; travadas: number | null }
+  /** `lidas` = vendas gravadas (inclui as `sem_operacao`, que entram com `operacao_id` nulo: é dado, não erro). Só contagens. */
+  vendas: { lidas: number; sem_operacao: number; nao_encontradas: number; erros: number; pendentes: number | null; travadas: number | null }
   movimentos: { lidos: number; nao_encontrados: number; erros: number; pendentes: number | null; travados: number | null }
 }
 
@@ -192,6 +197,7 @@ function novoResumo(): ResumoCargaContas {
       erros_nome: {},
       nomes_do_dia: { feito: false, contas_bancarias: 0, centros_custo: 0, operacoes: null, descartados: 0, em_espera: false },
       pessoas: { lidas: 0, sem_nome: 0, nao_encontradas: 0, erros: 0, pendentes: null, travadas: null },
+      vendas: { lidas: 0, sem_operacao: 0, nao_encontradas: 0, erros: 0, pendentes: null, travadas: null },
       movimentos: { lidos: 0, nao_encontrados: 0, erros: 0, pendentes: null, travados: null },
     },
     orcamento_esgotado: false, erros: [],
@@ -309,7 +315,7 @@ async function gravarNomes(
 }
 
 /** Marca falhas de pendência (`monde_sb_pendencia_falha`), ≤ 500 ids por chamada, e esvazia o acumulador. */
-async function marcarPendencias(ctx: Ctx, tipo: 'movimento_detalhe' | 'pessoa_nome', falhas: Record<string, string[]>): Promise<void> {
+async function marcarPendencias(ctx: Ctx, tipo: 'movimento_detalhe' | 'pessoa_nome' | 'venda_operacao', falhas: Record<string, string[]>): Promise<void> {
   for (const motivo of Object.keys(falhas)) {
     const ids = [...new Set(falhas[motivo])]
     falhas[motivo] = []
@@ -908,6 +914,14 @@ export interface ResumoCargaAnterior {
   erros: string[]
 }
 
+/** Interno: detalhe de conta da página falhou — a página NÃO avança o estado (capturado em `executarCargaContasAnterior`). */
+class PaginaComFalha extends Error {
+  constructor() {
+    super('página com falha de detalhe')
+    this.name = 'PaginaComFalha'
+  }
+}
+
 function lerAnterior(texto: string | null): { mes: string; cursor: string | null } | null {
   const o = objeto(json(texto))
   if (!o || typeof o.mes !== 'string' || !/^\d{4}-\d{2}$/.test(o.mes)) return null
@@ -949,6 +963,12 @@ export async function executarCargaContasAnterior(
 
   const bruto = await controle(ctx.db, CT_ANTERIOR)
   if (bruto === 'concluido') { out.concluido = true; return fechar() }
+  // Estado presente que não parseia ou está fora da faixa NÃO recomeça de 2022-10 calado: erro de conteúdo, sem listar
+  // e sem gravar estado.
+  if (bruto !== null && lerAnterior(bruto) === null) {
+    out.erros.push(`${CT_ANTERIOR} inválido ou fora da faixa; nada foi listado nem gravado`)
+    return fechar()
+  }
 
   const r = objeto(await rpc(ctx.db, 'monde_sb_operacao_numeros', { p_de: ANTERIOR_NUMEROS_DE, p_ate: ANTERIOR_NUMEROS_ATE }))
   const lista = r?.numeros
@@ -990,11 +1010,20 @@ export async function executarCargaContasAnterior(
         aoPagina: async (data, _cursor, proximo) => {
           const achados = transformarListaContas(data).filter((i) => i.numero !== null && numeros.has(i.numero.trim()))
           out.achadas += achados.length
+          const falhasAntes = ctx.resumo.fila.falhas
           for (const a of achados) {
             if (ctx.cliente.restaMs() <= RESERVA_MS) throw new OrcamentoEsgotado()
             await leitor.ler(a.id)
           }
           await leitor.descarregar()
+          // Falha de detalhe (≠ 404, que é dado) cai em `monde_ct_fila_falha`, que aqui não relê nada (a carga não
+          // enfileira): avançar daria a carga por feita com conta faltando. Fail-closed: a página não avança o estado
+          // (nem cursor, nem mês, nem `concluido`) e será relida; o já gravado é idempotente.
+          const falhou = ctx.resumo.fila.falhas - falhasAntes
+          if (falhou > 0) {
+            out.erros.push(`detalhe de ${falhou} conta(s) falhou; a página será relida — estado não avançou`)
+            throw new PaginaComFalha()
+          }
           if (proximo !== null) { est = { mes, cursor: proximo }; await salvar() }
         },
       })
@@ -1010,6 +1039,7 @@ export async function executarCargaContasAnterior(
     }
   } catch (e) {
     await leitor.salvarAoFalhar(e)
+    if (e instanceof PaginaComFalha) return fechar()
     if (e instanceof OrcamentoEsgotado) {
       out.orcamento_esgotado = true
       return fechar()
@@ -1377,6 +1407,146 @@ async function passoPessoas(ctx: Ctx): Promise<void> {
   await marcarPendencias(ctx, 'pessoa_nome', falhas)
 }
 
+interface ItemVendaOperacao { sale_id: string; venda_numero: string; operacao_id: string | null }
+
+/**
+ * Item de `monde_sb_vendas_operacao_upsert` a partir do detalhe da venda: número (texto não vazio) e id da operação do
+ * corpo CRU (`{id, name}` ou o id puro; ausente/null/`{id: null}` = venda sem operação ⇒ `operacao_id` null, que é dado).
+ * O nome (se vier) vai para `nomes.operacao`. Forma inesperada = `ErroContas` (erro DESTA venda; a mensagem nunca cita valor).
+ */
+function itemVendaOperacao(saleId: string, numero: unknown, raw: unknown, nomes: NomesAcumulados): ItemVendaOperacao {
+  const venda_numero = typeof numero === 'string' ? numero.trim() : ''
+  if (venda_numero === '') throw new ErroContas('FORMATO_INVALIDO', 'detalhe da venda: sale_number ausente [sale_number]')
+  const corpo = objeto(raw)
+  if (!corpo) throw new ErroContas('FORMATO_INVALIDO', 'detalhe da venda fora da forma esperada [(raiz)]')
+  const op = corpo.operation
+  const ref = objeto(op)
+  let id = ref ? ref.id : op
+  // Chave antiga `operation_id` (id puro): o mesmo fallback do SQL da 0322, com a mesma validação de uuid.
+  if (id === null || id === undefined) id = corpo.operation_id
+  if (id === null || id === undefined) return { sale_id: saleId, venda_numero, operacao_id: null }
+  if (typeof id !== 'string' || !RE_UUID.test(id)) throw new ErroContas('FORMATO_INVALIDO', 'detalhe da venda: operation fora da forma esperada [operation]')
+  const operacao_id = id.toLowerCase()
+  if (ref && ref.id === id && typeof ref.name === 'string' && ref.name.trim() !== '') nomes.operacao.set(operacao_id, ref.name.trim())
+  return { sale_id: saleId, venda_numero, operacao_id }
+}
+
+/** Fila de vendas ausentes {sale_id}: só uuids; qualquer outra forma devolve null (formato inesperado). */
+function lerVendasAusentes(v: unknown): string[] | null {
+  if (!Array.isArray(v)) return null
+  const out: string[] = []
+  for (const x of v) {
+    const id = objeto(x)?.sale_id
+    if (typeof id !== 'string' || !RE_UUID.test(id)) return null
+    out.push(id)
+  }
+  return out
+}
+
+/**
+ * j'. Vendas ausentes (≤ `VENDAS_AUSENTES_MAX`/tick): para cada venda que as contas citam e o espelho de vendas não tem, GET
+ * do detalhe → `{sale_id, venda_numero, operacao_id}` em `monde_sb_vendas_operacao_upsert` (+ nome da operação em
+ * `monde_sb_nomes_upsert`). 404 ⇒ `nao_encontrado`; erro do item (corpo fora da forma, 4xx persistente, recusa do banco) ⇒
+ * `erro`. Venda lida neste tick ou foi gravada ou ganhou tentativa — a mesma garantia do passo de movimentos.
+ */
+async function passoVendasAusentes(ctx: Ctx): Promise<void> {
+  const { cliente } = ctx
+  if (ctx.resumo.orcamento_esgotado || cliente.restaMs() <= RESERVA_SOMBRA_MS) return
+  const r = objeto(await rpc(ctx.db, 'monde_sb_vendas_ausentes_pendentes', { p_limite: VENDAS_AUSENTES_MAX }))
+  const lista = lerVendasAusentes(r?.itens)
+  // `pendentes`/`travados` NULL (fila vazia, banco ocupado) é tolerado como no passo de pessoas; outra forma não.
+  const contagem = (v: unknown) => (typeof v === 'number' ? v : v === null ? null : undefined)
+  if (!r || lista === null || contagem(r.pendentes) === undefined || contagem(r.travados) === undefined) {
+    erro(ctx, 'vendas ausentes: monde_sb_vendas_ausentes_pendentes devolveu formato inesperado')
+    return
+  }
+  const s = ctx.resumo.sombra.vendas
+  s.pendentes = contagem(r.pendentes) ?? null
+  s.travadas = contagem(r.travados) ?? null
+
+  const falhas: Record<string, string[]> = { nao_encontrado: [], erro: [] }
+  let lote: ItemVendaOperacao[] = []
+  let nomes = novosNomes()
+  let abortar = false
+  const gravarVendas = (itens: ItemVendaOperacao[]) => rpc(ctx.db, 'monde_sb_vendas_operacao_upsert', { p_itens: itens })
+  const gravada = (itens: ItemVendaOperacao[]) => {
+    s.lidas += itens.length
+    s.sem_operacao += itens.filter((i) => i.operacao_id === null).length
+  }
+  const falharVendas = (ids: string[], e: unknown) => {
+    falhas.erro.push(...ids); s.erros += ids.length
+    erro(ctx, `vendas ausentes: ${textoErro(e)}`)
+  }
+  /**
+   * Grava o lote. NUNCA lança: venda lida neste tick ou foi gravada ou ganhou tentativa (`erro`). Lote recusado pela
+   * validação do banco ⇒ item a item (só quem falha sozinho é `erro`); erro que não é de validação (CONFLITO, conexão) ⇒
+   * `erro` para o que não foi gravado e o passo encerra.
+   */
+  const descarregar = async () => {
+    if (lote.length === 0) return
+    const [todas, n] = [lote, nomes]
+    lote = []; nomes = novosNomes()
+    // Nomes ANTES das vendas: venda gravada sai da fila; se o nome falhasse depois, ela nunca mais seria relida. Venda
+    // cujo nome não foi gravado NÃO é gravada e ganha tentativa (`erro`): volta depois da espera.
+    const nomesGravados = await gravarNomes(ctx, n) // nunca lança
+    const semNome = n.operacao.size > 0 && !nomesGravados.has('operacao')
+      ? todas.filter((i) => i.operacao_id !== null && n.operacao.has(i.operacao_id)) : []
+    if (semNome.length > 0) {
+      falharVendas(semNome.map((i) => i.sale_id), new Error('nome da operação não gravado'))
+    }
+    const l = todas.filter((i) => !semNome.includes(i))
+    if (l.length === 0) return
+    try {
+      await gravarVendas(l)
+      gravada(l)
+    } catch (e) {
+      if (!ehValidacaoDeItem(e)) { falharVendas(l.map((i) => i.sale_id), e); abortar = true; return }
+      for (let i = 0; i < l.length; i++) {
+        try {
+          await gravarVendas([l[i]])
+          gravada([l[i]])
+        } catch (e2) {
+          if (ehValidacaoDeItem(e2)) { falharVendas([l[i].sale_id], e2); continue }
+          falharVendas(l.slice(i).map((x) => x.sale_id), e2); abortar = true
+          break
+        }
+      }
+    }
+  }
+  try {
+    for (const id of new Set(lista.slice(0, VENDAS_AUSENTES_MAX))) {
+      if (abortar || cliente.restaMs() <= RESERVA_SOMBRA_MS) break // o que sobrou fica para o próximo tick (não é "orçamento esgotado")
+      let detalhe: Awaited<ReturnType<ClienteMonde['detalheVenda']>>
+      try {
+        detalhe = await cliente.detalheVenda(id)
+      } catch (e) {
+        if (e instanceof ErroMonde && e.status === 404) { falhas.nao_encontrado.push(id); s.nao_encontradas++; continue }
+        if (!erroDoItem(e)) throw e
+        falhas.erro.push(id); s.erros++
+        continue
+      }
+      const nomesItem = novosNomes()
+      try {
+        lote.push(itemVendaOperacao(id, detalhe.detalhe.sale_number, detalhe.raw, nomesItem))
+        nomes.operacao = new Map([...nomes.operacao, ...nomesItem.operacao])
+      } catch (e) {
+        if (!(e instanceof ErroContas)) throw e
+        falhas.erro.push(id); s.erros++
+        continue
+      }
+      if (lote.length >= SOLTOS_LOTE) await descarregar()
+    }
+    await descarregar()
+  } catch (e) {
+    if (e instanceof OrcamentoEsgotado || e instanceof ErroMonde) {
+      try { await descarregar() } catch (e2) { erro(ctx, `vendas ausentes: ${textoErro(e2)}`) }
+    }
+    try { await marcarPendencias(ctx, 'venda_operacao', falhas) } catch (e3) { erro(ctx, `vendas ausentes: falhas não marcadas (${textoErro(e3)})`) }
+    throw e
+  }
+  await marcarPendencias(ctx, 'venda_operacao', falhas)
+}
+
 /** k. Detalhe dos movimentos ligados a conta (≤ `MOVIMENTOS_SOMBRA_MAX`/tick, com o saldo que sobrar): conta bancária + nomes. */
 async function passoMovimentosSombra(ctx: Ctx): Promise<void> {
   const { cliente } = ctx
@@ -1492,6 +1662,7 @@ export async function executarCargaContas(op: OpcoesCargaContas): Promise<Resumo
     // Sombra das bases financeiras (v6.6.3): só com o orçamento que sobrou; nunca antes da fila nem dos soltos.
     await passo(ctx, 'nomes do dia', () => passoNomesDoDia(ctx))
     await passo(ctx, 'pessoas', () => passoPessoas(ctx))
+    await passo(ctx, 'vendas ausentes', () => passoVendasAusentes(ctx))
     await passo(ctx, 'movimentos da sombra', () => passoMovimentosSombra(ctx))
   } catch (e) {
     // Esgotar o orçamento NÃO é erro: o que faltou fica para o próximo tick (cursores já gravados).
@@ -1506,7 +1677,8 @@ export async function executarCargaContas(op: OpcoesCargaContas): Promise<Resumo
     `referências: ${resumo.referencias.contas} conta(s), ${resumo.referencias.movimentos} movimento(s), ` +
     `${resumo.referencias.movimentos_404} 404, ausentes ${resumo.referencias.ausentes_contas ?? '?'}/${resumo.referencias.ausentes_movimentos ?? '?'}, ` +
     `sombra: nomes ${TIPOS_NOME.map((t) => `${t}=${resumo.sombra.nomes[t]}`).join(' ')} (${Object.values(resumo.sombra.erros_nome).reduce((a, b) => a + b, 0)} falha(s) de nome), ` +
-    `pessoas ${resumo.sombra.pessoas.lidas}/${resumo.sombra.pessoas.sem_nome} sem nome, movimentos ${resumo.sombra.movimentos.lidos}, ` +
+    `pessoas ${resumo.sombra.pessoas.lidas}/${resumo.sombra.pessoas.sem_nome} sem nome, ` +
+    `vendas ${resumo.sombra.vendas.lidas}/${resumo.sombra.vendas.sem_operacao} sem operação, movimentos ${resumo.sombra.movimentos.lidos}, ` +
     `${resumo.erros.length} erro(s)` +
     (resumo.orcamento_esgotado ? ' — orçamento esgotado (o resto fica para o próximo tick)' : ''),
   )

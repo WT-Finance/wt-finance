@@ -527,3 +527,46 @@ marca a conta como excluída continua sendo a varredura.
   janela.
 - **Ressalva (D12):** se a resposta for "todas as operações", o recorte de 2022–2023 fica restrito ao que o robô cita;
   trazer o resto do período custa ~15–18 mil detalhes (o mesmo modo, sem o filtro).
+
+### 10.5 M4c — sombra de Operação (11/12)
+
+- **Migration `0322` (aditiva):** `monde.sb_operacao` (formato de `raw.lancamentos_operacao` + rastreio conta/venda/regra),
+  refeita por `monde_sb_regenerar_operacao()` (mesmo lock 4017090 da `monde_sb_regenerar`; log próprio em
+  `sb_regeneracao_operacao`, porque `sb_regeneracao` é o frescor das outras bases). Universo: contas não excluídas, não
+  canceladas, tipo ≠ fatura de cartão, liquidação ≥ 10/2022 (D9) ou em aberto; todas as operações (D12 em aberto).
+- **Regras** (grão conta × venda, §9.1): `itens` (venda do item; valor = |valor final| com uma venda, senão |Σ itens|; tipo
+  pelo sinal da Σ), `venda_da_conta`, `operacao_da_conta`, `direto_fornecedor` (§8 item 5: `payments` sob `vendor` da venda
+  espelhada, Entrada + Saída por venda × dia, descrição "Direto no Fornecedor", sem número, pessoa vazia), e as duas de
+  **"Sem operação"** (D7/D11): `sem_operacao_comissao` (toda conta de comissão) e `sem_operacao_itens`. Operação da linha =
+  a da venda (chave nova `operation` ou antiga `operation_id`), senão a lida do detalhe (`sb_venda_operacao`), senão a da conta.
+- **Venda sem operação NÃO entra** (decisão técnica, medida): incluí-la trazia 46,8 mil linhas / R$ 114,8 mi de vendas
+  comuns, que não pertencem à base "lançamentos por operação" — o robô também não as mostra. Fica contada em `avisos`.
+- **Vendas ausentes do espelho de vendas:** 852 vendas citadas por contas (mesma empresa, fechadas — buraco do espelho de
+  vendas, fora do escopo). A regeneração grava a lista (`sb_venda_ausente`); o tick lê o detalhe de até 20 por vez
+  (`passoVendasAusentes`) e grava só venda → operação em `sb_venda_operacao`. Venda ausente nova entra na fila na próxima
+  regeneração. ~852 × 1,3 s ≈ 18 min de API, ~43 ticks.
+- **Ensaio revertido contra produção (11/12, 28/29):** regeneração 47 s, idempotente (hash igual em retrato fixo);
+  operação igual em **99,96%** e valor igual em **98,6%** dos pares casados (2024+); "Direto no Fornecedor" **98,1%** das
+  linhas do robô iguais (R$ 36,6 de 37,9 mi); fila 1,0 s (antes 19 s frio, lendo `monde.conta`). Pares do robô 2024+ com
+  par: 84,75% — o resto são as vendas ausentes (780 pares, R$ 17,8 mi, que a fila resolve), as comissões (3.668 pares,
+  D11), 118 pares de tipo trocado (os 0,4% do §9.1, R$ 3,4 mi) e 3 contas ausentes.
+- 🔴 **Pergunta ao Yan (escopo da D11):** a D11 foi decidida sobre as comissões que o robô cita (274 contas, R$ 0,89 mi;
+  atribuídas R$ 0,67 mi desde 2024). A API não separa comissão de venda de operação da de venda comum: **todas** as
+  comissões desde 2024 são 679 contas, **R$ 2,81 mi**. A sombra segue o texto da D11 (todas em "Sem operação"); a
+  alternativa é deixá-las fora até o Monde trazer o vínculo.
+- **Revisões (11/12).** `revisor-db` na 0322: aprovada com ressalvas, sem CRÍTICO/ALTO. Corrigido antes de aplicar:
+  `direto_fornecedor` em `abs()` (o robô não tem valor negativo — 0 em 43.867 linhas; a direção é o tipo), flag `sob`
+  sem NULL, nota do DOWN (`sb_venda_operacao` guarda leitura da API) e aviso novo `contas_sem_detalhe` ("ainda não
+  lido" ≠ "fora da base"). `revisor` no tick: 1 ALTO corrigido — na carga D9 (`contas-anterior`), falha de detalhe
+  sumia (a carga não enfileira, e a marcação de falha só age na fila): agora a página com falha **não avança o estado**
+  e devolve erro (fail-closed); estado inválido vira erro em vez de recomeçar de 10/2022 calado. MÉDIOs corrigidos no
+  passo de vendas ausentes: lê também a chave antiga `operation_id` (como o SQL) e grava o nome da operação ANTES da
+  venda (nome que falha deixa a venda na fila, com tentativa).
+- **Requisitos que ficam para a M5/M6** (achados do `revisor-db`): a conferência/promoção da Operação reprova se a
+  regeneração "encolher" (`linhas_venda_sem_operacao` fora da faixa medida, ou nenhuma linha) — a regeneração devolve
+  `ok` mesmo se a API mudar o formato de `operation`; o cron da regeneração de Operação não pode coincidir com o da
+  `monde_sb_regenerar` (mesmo lock — uma sairia `pulado`) nem cair em minuto múltiplo de 15.
+- **APLICADA 11/12 (~16:23 UTC)**, gate verde. Pós-push 10/10: 1ª regeneração real em **32 s** — 41.811 linhas,
+  R$ 142,0 mi (itens 35.809; Direto no Fornecedor 4.336 / R$ 51,3 mi; Sem operação 757 / R$ 3,13 mi, das quais 733
+  comissões / R$ 3,0 mi); fila de vendas ausentes **854**, lida em 1,2 s; recusas 22023 do upsert, da fila e da
+  `pendencia_falha`. A fila drena pelo tick (20 vendas por tick, ~43 ticks) — que só roda o código novo depois do merge.
