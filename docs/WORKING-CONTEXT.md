@@ -54,7 +54,7 @@ Briefing **APROVADO em 11/12**: o Yan decidiu D1–D10 (§4-bis do briefing, que
 das cinco bases + chave por base, **todas desligadas**; nenhuma tela muda; ligar é ato do Yan fora de versão, depois de
 **2 semanas** de conferência sem real nova + fato-sombra igual ao centavo nos meses fechados (D2 — muda o protocolo da
 série de ~4 para 2 semanas; os 12 permanentes da Movimentação numa lista nominal que não conta). `origin/main` mesclado na
-branch em 11/12. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. Nada implementado, nada aplicado.
+branch em 11/12. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. Nada aplicado ainda.
 Migration livre **0319**, ADR livre **0188**.
 
 - **Validação briefing × repo e M2 feitas em 11/12** (briefing §8): Movimentação com a regra da 0318 fecha jan–set/2026 ao
@@ -64,7 +64,14 @@ Migration livre **0319**, ADR livre **0188**.
 - **D9 respondida (11/12): estender** o espelho a 10/2022–12/2023 para as contas que o robô cita.
 - **D11 (11/12): comissões em "Sem operação"** (contadas, sem alarme) até o Monde trazer a venda em cada comissão da conta
   (briefing §8, item 8). 🔴 **Yan:** enviar ao Monde o pedido (texto redigido na sessão de 11/12).
-- Próximo: **M3** (desenho + migration aditiva da sombra).
+- **M3 em curso (11/12):** desenho técnico no briefing §9 (commit `38a879f8`). Regras medidas: Em aberto 98,3% no grão da
+  dimensão; a conta bancária da Movimentação é a **do movimento** (a lista da API não a traz) ⇒ a M4 lê o detalhe dos
+  ~61,7 mil movimentos desde 2024 em fila no tick (sem linha no Histórico); até lá a linha sai **provisória**. Migration
+  **0319** (aditiva: nomes, chave, lista nominal, sombra de Em aberto/Movimentação/CR/Centro, fato-sombra, foto diária,
+  conferências) sendo escrita; ensaio revertido pronto em `~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0319.mjs`.
+- **Operação ainda não fixada** (protótipo 81% dos pares): itens sem `venda_id` (venda pelo produto), tipo pelo saldo dos
+  itens da venda, comissões. Vai em migration própria (M4). 🔴 **D12 — Yan:** quais operações a base deve conter? O robô
+  copia só 229 desde 2024; a API mostra ~190 a mais (Weddings, Lazer, Corporativo) — briefing §9.2.
 - Achados de 10/12: Movimentação no grão número×dia×categoria 99,3% igual; Centro de custo 98,5%; Operação depende de reler
   o detalhe das vendas antigas (a carga inicial do espelho de vendas não tem `operation`); Aberto + Movimentação alimentam
   juntas o `fato_fluxo` e as junções são por NOME. A 0318 da v6.6.2 já dá a regra da fatura paga em mais de um movimento.
