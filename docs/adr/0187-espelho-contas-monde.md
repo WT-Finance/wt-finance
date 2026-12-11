@@ -3,7 +3,7 @@
 **Status:** aceito (v6.6.2) · **Data:** 2026-12-04 ·
 **Contexto:** v6.6.2, "Fonte API, etapa 2: espelho de contas do Monde" (segunda da série v6.6.0 → v6.6.4 → v7.0.0, decidida pelo Yan em 03/12/2026; Rota A) ·
 **Briefing:** `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` ·
-**Migrations:** `0313` (aditiva: 15 tabelas, 3 auxiliares, 20 RPCs `monde_ct_*`, 2 crons inativos; aplicada em 04/12) e `0314` (destrutiva por classificação — alarga os CHECKs do vigia e corrige a descrição da expectativa da conferência de Vendas; nasceu como patch em `supabase/patches/`, **aplicada pelo Yan em TTY em 04/12**), `0315`, `0316` e `0317` (aditivas, aplicadas em 11/12 — achados da conferência real; ver o adendo no fim) ·
+**Migrations:** `0313` (aditiva: 15 tabelas, 3 auxiliares, 20 RPCs `monde_ct_*`, 2 crons inativos; aplicada em 04/12) e `0314` (destrutiva por classificação — alarga os CHECKs do vigia e corrige a descrição da expectativa da conferência de Vendas; nasceu como patch em `supabase/patches/`, **aplicada pelo Yan em TTY em 04/12**), `0315`, `0316`, `0317` e `0318` (aditivas, aplicadas em 11/12 — achados da conferência real; ver o adendo no fim) ·
 **Código:** `src/lib/monde/` (cliente, transform, carga, conferência), `src/app/api/monde/ingest/route.ts` (modos `contas` e `contas-conferencia`), `src/app/api/monde/webhook/route.ts`
 
 ## O problema
@@ -69,7 +69,7 @@ As bases financeiras do Janus (Lançamentos em aberto, Lançamentos por moviment
    categoria usa `+valor_final` (credit) / `−valor_final` (debit); categoria cuja natureza não foi carregada dá valor NULL (diverge — fail-closed). *Cartão:* a fatura
    (`kind = credit_card_invoice`) nunca aparece nos arquivos, então fica fora do Em aberto; **na Movimentação**, a fatura paga no dia D com UM movimento se expande nas suas compras
    (`credit_card_items[].bill.id` → número da compra, data do movimento, valor do item); fatura com mais de um movimento fica como (número da fatura, data, valor) e cai como divergência
-   (resíduo declarado); movimento cujo id é `credit_card_items[].movement.id` de alguma fatura é movimento em conta de cartão e sai da Movimentação; transferência
+   (resíduo declarado — **superado pela `0318`**: liquidada na janela, expande nas compras na data de LIQUIDAÇÃO; ver o adendo); movimento cujo id é `credit_card_items[].movement.id` de alguma fatura é movimento em conta de cartão e sai da Movimentação; transferência
    (contrapartida) sai da Movimentação. Compra de cartão aberta é conta própria (`kind = normal`) e entra no Em aberto. *Contas a receber:* título a título, `valor_final` × `valor_final`
    (natureza credit, não cancelada, não excluída) na janela de vencimento do arquivo; liquidação e "Conferido" (campo 25) só informativos.
 6. **Webhook dormente até o cadastro.** A rota `POST /api/monde/webhook` é construída pela documentação oficial (assinatura `sha256=` HMAC de `"<ts>.<corpo cru>"` em tempo constante, tolerância
@@ -103,7 +103,9 @@ As bases financeiras do Janus (Lançamentos em aberto, Lançamentos por moviment
 
 - Passa a existir um segundo conjunto de bases financeiras (custo de armazenamento e de API; a cadência A foi aceita pelo Yan, e cada página de lista é uma linha no Histórico).
 - A conferência só é "completa" quando o espelho alcançou a carga; até a carga inicial histórica terminar, as execuções saem `parcial` (sem alarme).
-- Fatura de cartão com mais de um movimento é divergência declarada (resíduo), não erro — a regra é registrada no ADR e no retorno de `monde_ct_conferir`.
+- ~~Fatura de cartão com mais de um movimento é divergência declarada (resíduo), não erro.~~ A conferência real mostrou que o
+  "resíduo declarado" só existia no texto: o retorno de `monde_ct_conferir` não o marcava e a classificação o trataria como
+  real (alarme permanente). A `0318` o elimina na fonte (adendo, item 3).
 - `monde_ct_conferir` compara por **número** (`btrim`) e, na Movimentação, por **(número, data)**; contas com o mesmo número (parcelas têm sufixo `-N`) somam. Movimento ligado a mais de uma conta
   (lote) repete o valor do movimento em cada uma — não foi observado na sondagem; o portão devolve `movimentos_multi_conta` para medir; se aparecer, é divergência explicável e a regra vira patch.
 - Os dias de Movimentação futuros que o arquivo traz (a janela chega a 15/12/2026) só entram na conferência quando lidos; o portão devolve a contagem e uma amostra dos dias sem leitura.
@@ -135,10 +137,29 @@ própria versão:
    categoria não gera linha. A regra 5 ("conta sem categoria usa ±valor_final") continua valendo, **exceto** para o título
    aberto que é ao mesmo tempo sem categoria e de valor 0,00 — que sai do lado API (1 caso; virava divergência "real"
    permanente). Conta sem categoria com valor (ou valor nulo) continua comparada: não há prova de que o arquivo a omita.
+3. **Fatura de cartão como o arquivo a mostra (`0318`).** O "resíduo declarado" da regra 5 eram 407 das 523 divergências
+   da Movimentação, e só existia no texto: `monde_ct_conferir` não o marcava, então a classificação o trataria como REAL
+   (conta existe, sem alteração depois do corte) e o alarme da Movimentação abriria no 1º dia sem nunca resolver. Medido
+   só leitura: o arquivo mostra a fatura paga com mais de um movimento como as **compras na data de LIQUIDAÇÃO** da
+   fatura — 379 de 380 linhas ao centavo nas 22 faturas da janela. A `0318` (só o ramo da Movimentação) passa a expandir
+   assim a fatura multi-movimento liquidada na janela (uma vez por fatura); a aberta segue como número da fatura (sem
+   prova de como o arquivo a mostra); para a fatura de UM movimento a data do movimento é sempre a da liquidação (873 de
+   873), então a regra antiga equivale — se um dia divergirem, unificar em `COALESCE(liquidacao, data do movimento)`.
+   Duas regras vizinhas, também medidas: **item de fatura que aponta para OUTRA fatura** (saldo transportado de uma fatura
+   para a seguinte) sai das expansões — o arquivo nunca traz número de fatura (0 de 895 faturas da janela; 4 itens desse
+   tipo, todos "só API"); se o upload passar a trazer número de fatura, rever; e **lado ausente contra soma 0,00 não é
+   divergência** (o arquivo às vezes traz a linha zerada, às vezes não; soma NULL do lado presente não conta como zero).
+   Limite declarado: a comparação é por soma LÍQUIDA de (número, dia) — um lançamento e o estorno dele no mesmo dia,
+   ambos faltando de um lado, não aparecem. Efeito: Movimentação **523 → 106** divergências, nenhuma nova; Em aberto e
+   Contas a receber idênticos (ensaio revertido e REST).
 
-**Resíduos aceitos que a conferência confirmou:** (a) fatura de cartão com mais de um movimento (regra 5) — na janela da
-Movimentação de 10/12, 407 linhas (22 faturas), soma igual dos dois lados por dia ou por par de dias; (b) título do upload
+**Resíduos que a conferência confirmou:** (a) ~~fatura de cartão com mais de um movimento (regra 5) — 407 linhas~~ —
+eliminado pela `0318` (item 3); (b) título do upload
 excluído no Monde depois da exportação: o número não existe mais na API e o log de exclusão não traz o número, então não há
 prova de hora — sai "real" até o próximo upload, que já não o traz; (c) **conta criada com data retroativa além da folga
 da descoberta** só entra no espelho pela busca por número da conferência (ou pelo webhook, quando cadastrado) — por um
-ciclo, a divergência pode sair "atrasada" ou "real".
+ciclo, a divergência pode sair "atrasada" ou "real" (6 casos em 11/12); (d) **permanentes e explicados, à espera de decisão
+de produto** (out-briefing §9, item 10): 9 diferenças de centavos em parcelas de cartão (Σ R$ 0,13 — o arquivo arredonda
+cada linha de categoria; o cartão cobra o valor exato), 1 conta de um movimento cujo arquivo usa a data de liquidação e não a
+do movimento (1 em 141) e 1 compra paga por fatura que foi paga dentro de outra fatura (2024). Sem decisão, eles abrem o
+alarme da Movimentação na 1ª conferência; os crons seguem inativos até lá.

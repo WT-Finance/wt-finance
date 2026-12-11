@@ -9,31 +9,37 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-07 (v6.6.2 em voo — carga inicial do espelho de contas retomada após a pausa; alerta da conferência de Vendas ligado).
+Última atualização: 2026-12-11 (v6.6.2 com a carga inicial e a conferência real concluídas — PR #322 pronto para sair de draft; v6.6.3 aberta como proposta, PR #323).
 
 ---
 
-## Em voo — v6.6.2 "Fonte API, etapa 2: espelho de contas do Monde" (PR #322, draft; branch `feat/v6-6-2-fonte-api-contas`)
+## Em voo — v6.6.2 "Fonte API, etapa 2: espelho de contas do Monde" (PR #322, draft → pronto; branch `feat/v6-6-2-fonte-api-contas`)
 
 Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
-`docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312** (aditiva: conferência
-de Vendas 16:30 → **16:20 UTC**), **0313** (aditiva: espelho, 20 RPCs `monde_ct_*`, 2 crons INATIVOS) e **0314**
-(destrutiva: vigia com 8 processos; `pulado` não é sinal para as conferências) — **as três APLICADAS** (a 0314 pelo Yan em
-TTY, 04/12). Banco na **0314**, livre **0315**. ADR livre **0188**.
+`docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312**–**0318** TODAS
+APLICADAS (0314 destrutiva, pelo Yan em TTY em 04/12; 0315–0318 aditivas em 11/12, achados da conferência real).
+Banco na **0318**, livre **0319**. ADR livre **0188**.
 
 - Espelho PARALELO de contas (`monde.conta` e filhos, `movimentacao`, `categoria`) conferido contra Em aberto,
   Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` construído e DORMENTE até o cadastro.
-- **Carga inicial em curso desde 04/12 20:22 UTC**, pela rota LOCAL da worktree (`next dev` +
-  `~/projects/relatorios-janus/sonda-v6-6-2/m7-carga.mjs`; parar com `touch .../m7-PARAR`): só dispara em janela sem cron
-  de produção e com o lock livre. Histórico desde 01/2024 ≈ 80 mil contas ≈ **3 dias de máquina ligada** para drenar a
-  fila. **Pausada de 04/12 22:34 a 07/12 ~12:10 UTC** (PC desligado; parada limpa, trava livre) e retomada de 2024-05. A
-  conferência real (meta 0 reais) só roda depois: o portão exige a fila vazia e as listas do histórico concluídas.
-- ⚠️ Se os crons `monde-contas*` forem ligados em produção com o laço local ainda rodando, o laço precisa sair (ou
-  respeitar o minuto 10 mod 15) — senão rouba o tick do cron.
-- 🔴 **Yan:** credencial PRÓPRIA só-leitura (com Webhooks) para o Janus antes do deploy — a atual tem outro consumidor
-  (~180 pág/h de `/sales`); cadastrar o webhook depois do deploy (`node scripts/monde/cadastrar-webhook.mjs --url …`,
-  primeiro sem `--confirmar`); OK para ligar crons/expectativas; decidir a regra "não classificada vira real na 3ª
-  execução" (o e-mail separa os "sem prova").
+  Crons `monde-contas` e `monde-contas-conferencia` **INATIVOS** (ato do Yan).
+- **Carga inicial CONCLUÍDA** (04/12 → 10/12, rota local; 76.379 contas, 83.844 chamadas, 0×429, 2 erros de rede sem perda).
+  Laço local, `next dev` e check-ins PARADOS em 11/12 05:30 UTC; trava livre, nenhuma execução aberta.
+- **Conferência real (11/12, portão verde nas três, só leitura):** Contas a receber 77/77 em trânsito; Em aberto 170 em
+  trânsito + 231115 (excluído depois da exportação, resíduo declarado); Movimentação 106 = 87 em trânsito + 1 atrasada +
+  6 lacuna D + **12 permanentes explicados** (9 centavos de parcela de cartão, Σ R$ 0,13; 230034; 158111).
+- 🔴 **Yan, antes de ligar os crons:** decidir o alarme da Movimentação (out-briefing §9 item 10 — proposta: tolerância de
+  R$ 0,05 só na Movimentação + lista curta de resíduos aceitos); sem isso o alarme abre na 1ª conferência e não resolve.
+- 🔴 **Yan:** tirar o #322 de draft e mergear; credencial PRÓPRIA só-leitura (com Webhooks) antes do deploy — a atual tem
+  outro consumidor; cadastrar o webhook depois do deploy (`node scripts/monde/cadastrar-webhook.mjs --url …`, primeiro sem
+  `--confirmar`); regra "não classificada vira real na 3ª execução"; lacuna D; execução órfã de 09/12 06:30 (não alarma).
+
+## Proposta — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, draft; branch `feat/v6-6-3-fonte-api-bases-financeiras`, empilhada sobre a v6.6.2)
+
+Só o briefing-proposta (decisões D1–D9 aguardando o Yan); nada implementado, nada aplicado. Worktree
+`.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. Achados: Movimentação no grão número×dia×categoria 99,3% igual;
+Centro de custo 98,5%; Operação depende de reler o detalhe das vendas antigas (a carga inicial do espelho de vendas não tem
+`operation`); Aberto + Movimentação alimentam juntas o `fato_fluxo` e as junções são por NOME.
 
 ---
 
