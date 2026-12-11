@@ -6052,7 +6052,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "50f673094d580033b1f015d278029ff97f16090651a533e82ac9cf0608e0191f",
+      "hash_corpo": "4e2267b7dec747a27783fa38b06c5d160c5d0c7abce22b8bd23ccb2ce2dd78e8",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -20051,7 +20051,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0317",
+  "ultima_migration": "0318",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {
