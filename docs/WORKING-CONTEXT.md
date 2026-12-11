@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-11 (v6.6.3: **M4 concluída — 0319–0322 APLICADAS**; carga D9 em curso; próximo M5; PR #323 draft. Antes: pós-merge da v6.6.2 — PR #322 mergeado às 08:40; crons de contas ligados às 08:55).
+Última atualização: 2026-12-11 (v6.6.3: **M5 concluída — 0319–0323 APLICADAS**; carga D9 concluída; próximo M6; PR #323 draft. Antes: pós-merge da v6.6.2 — PR #322 mergeado às 08:40; crons de contas ligados às 08:55).
 
 ---
 
@@ -18,7 +18,7 @@
 Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312**–**0318** TODAS
 APLICADAS (0314 destrutiva, pelo Yan em TTY em 04/12; 0315–0318 aditivas em 11/12, achados da conferência real).
-Banco na **0322** (da v6.6.3), livre **0323**. ADR livre **0188**.
+Banco na **0323** (da v6.6.3), livre **0324**. ADR livre **0188**.
 
 - Espelho PARALELO de contas (`monde.conta` e filhos, `movimentacao`, `categoria`) conferido contra Em aberto,
   Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` construído e DORMENTE até o cadastro.
@@ -54,8 +54,8 @@ Briefing **APROVADO em 11/12**: o Yan decidiu D1–D10 (§4-bis do briefing, que
 das cinco bases + chave por base, **todas desligadas**; nenhuma tela muda; ligar é ato do Yan fora de versão, depois de
 **2 semanas** de conferência sem real nova + fato-sombra igual ao centavo nos meses fechados (D2 — muda o protocolo da
 série de ~4 para 2 semanas; os 12 permanentes da Movimentação numa lista nominal que não conta). `origin/main` mesclado na
-branch em 11/12. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. **0319, 0320, 0321 e 0322
-APLICADAS em 11/12** (todas aditivas). Migration livre **0323**, ADR livre **0188**.
+branch em 11/12. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. **0319 a 0323
+APLICADAS em 11/12** (todas aditivas). Migration livre **0324**, ADR livre **0188**.
 
 - **Validação briefing × repo e M2 feitas em 11/12** (briefing §8): Movimentação com a regra da 0318 fecha jan–set/2026 ao
   centavo por categoria; o robô de Operação reparte por lançamento × venda (sem desempate); releitura das vendas antigas
@@ -79,13 +79,26 @@ APLICADAS em 11/12** (todas aditivas). Migration livre **0323**, ADR livre **018
   cita (0321, modo `contas-anterior`, commit `d74fc5ff`); M4c — sombra de Operação (0322, commit `d06fc70f`): 1ª
   regeneração 32 s, 41.811 linhas, R$ 142,0 mi; operação igual em 99,96% e valor em 98,6% dos pares casados; Direto no
   Fornecedor 98,1%; fila de **854 vendas ausentes** do espelho de vendas, que o tick drena (20/tick) **só depois do merge**.
-- **Carga D9 EM CURSO (11/12, tarde):** supervisor local `sonda-v6-6-3/m4n-d9-carga.mjs` pela rota do `next dev` da
-  worktree (porta 3000), nas janelas sem cron; parou em 09/2023 (o Monitor que o vigiava expirou e o matou às 16:14 —
-  retomado como processo comum às 16:25). Ao concluir: medir a cobertura (números do robô − contas no espelho) e parar o
-  `next dev`. Retomar, se cair: `node ~/projects/relatorios-janus/sonda-v6-6-3/m4n-d9-carga.mjs` com o `next dev` de pé.
-- **Próximo (M5):** cron diário das duas regenerações (direto no banco; minutos livres e distintos — mesmo lock),
-  conferência com classificação (fluxo, centro, CR + Operação nova, com a guarda "sombra encolheu ⇒ reprova"), "Sem
-  operação" contada sem alarme, alarmes, vigia e retenção (B-5).
+- **Carga D9 CONCLUÍDA (11/12, 16:46 UTC):** 0 falhas/erros/429; os 1.080 números que o robô cita antes de 2024 têm
+  conta no espelho (1.080/1.080). `next dev` parado; nenhum processo local de pé.
+- **M5 concluída (11/12, commit `47a25433`, briefing §11–§11.2) — 0323 APLICADA 17:28 UTC:**
+  - **Regenerações:** 2 jobs `pg_cron` direto no banco, `monde-sb-regenerar` às 13 e `-operacao` às 19 (horas 3,4,5
+    UTC), com guarda "já regenerou hoje (SP)". **1ª execução agendada às 00:13/00:19 SP de 12/12, antes do merge:**
+    escreve só nas tabelas-sombra.
+  - **Conferência:** passo novo do modo `contas-conferencia` (`conferencia-sombra.ts`). Confere as 4 bases, classifica e
+    prova pelo banco e pela Fase B. Abre alarmes de estado `sombra_api`. **Só roda depois do merge.**
+  - **Regra de valor do robô na Operação** (medida): conta avulsa/fatura pelo valor original, conta de venda pelo
+    final. Resíduo da Operação: 45 números para a Fase B.
+  - **Gates:** `revisor-db` e `revisor` em 2 rodadas, ALTOs corrigidos; ensaio revertido 48/48; tsc/lint ok;
+    `npm test` 3.252/3.252 asserções; os 6 arquivos de oráculo falham por fixture xlsx ausente (pré-existente, ambiente);
+    build ok.
+- **Próximo (M6):**
+  - chave de fonte por base, toda DESLIGADA;
+  - carimbo da D3;
+  - custo por tick;
+  - guarda "encolheu" na promoção.
+
+  Depois vem a **M7**: medição real, revisores e `/fechamento-versao`.
 - 🔴 **D12 — Yan:** quais operações a base deve conter? O robô copia só 229 desde 2024; a API mostra ~190 a mais
   (Weddings, Lazer, Corporativo) — briefing §9.2. Até a resposta, a sombra calcula todas.
 - 🔴 **Escopo da D11 — Yan:** a sombra põe em "Sem operação" TODAS as comissões (679 contas, R$ 2,81 mi desde 2024);
