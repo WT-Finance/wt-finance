@@ -6672,6 +6672,44 @@
       "security_definer": true,
       "volatilidade": "VOLATILE"
     },
+    "public.monde_sb_movimentos_pendentes(integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "f5564e8daa8bb6a0969b3fe92815c822f539fe6d49cd741d2a06ebc532067078",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
+    "public.monde_sb_nomes_operacao_relatorio()": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "d8e1674097105b68261313687ed3d14561c7d5cd71ae8b38769e777d106ffd95",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
     "public.monde_sb_nomes_upsert(text, jsonb)": {
       "acl": {
         "postgres": {
@@ -6682,7 +6720,45 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "8a92cd3877de12f209d5d7e3e0b56207a5b68e97f7c794d0fb82eb9f84792854",
+      "hash_corpo": "8a7dc1befbacbc381fe19352fb1db632a351731a5d2e54f950c511e43b4b441b",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_sb_pendencia_falha(text, uuid[], text)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "36af79a22140c325a0180d7118783bbb484a1de9310e778830ad6228bb288b69",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "integer",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_sb_pessoas_pendentes(integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "12124a89f389fecac44a233530e99ca2e88552aa0b2321affcd851eb32f293ff",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -16257,6 +16333,7 @@
         "idx_monde_movimentacao_conta": "CREATE INDEX idx_monde_movimentacao_conta ON monde.movimentacao USING btree (conta_id) WHERE (conta_id IS NOT NULL)",
         "idx_monde_movimentacao_data": "CREATE INDEX idx_monde_movimentacao_data ON monde.movimentacao USING btree (data)",
         "idx_monde_movimentacao_fatura": "CREATE INDEX idx_monde_movimentacao_fatura ON monde.movimentacao USING btree (fatura_id) WHERE (fatura_id IS NOT NULL)",
+        "idx_monde_movimentacao_sem_detalhe": "CREATE INDEX idx_monde_movimentacao_sem_detalhe ON monde.movimentacao USING btree (data DESC, id) WHERE ((detalhe_lido_em IS NULL) AND (excluida_em IS NULL))",
         "movimentacao_pkey": "CREATE UNIQUE INDEX movimentacao_pkey ON monde.movimentacao USING btree (id)"
       },
       "policies": {},
@@ -17662,6 +17739,69 @@
       "dono": "postgres",
       "indices": {
         "sb_nome_pkey": "CREATE UNIQUE INDEX sb_nome_pkey ON monde.sb_nome USING btree (tipo, id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.sb_pendencia_tentativa": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "tentativas": {
+          "default": "0",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "tipo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "ultima_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "ultimo_motivo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        }
+      },
+      "constraints": {
+        "sb_pendencia_tentativa_pkey": "PRIMARY KEY (tipo, id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "sb_pendencia_tentativa_pkey": "CREATE UNIQUE INDEX sb_pendencia_tentativa_pkey ON monde.sb_pendencia_tentativa USING btree (tipo, id)"
       },
       "policies": {},
       "rls_forcado": false,
@@ -21455,7 +21595,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0319",
+  "ultima_migration": "0320",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {

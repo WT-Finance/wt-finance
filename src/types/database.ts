@@ -1026,10 +1026,20 @@ export type Database = {
         Returns: Json
       }
       monde_sb_conferir: { Args: { p_base: string }; Returns: Json }
+      monde_sb_movimentos_pendentes: {
+        Args: { p_limite: number }
+        Returns: Json
+      }
+      monde_sb_nomes_operacao_relatorio: { Args: never; Returns: Json }
       monde_sb_nomes_upsert: {
         Args: { p_itens: Json; p_tipo: string }
         Returns: Json
       }
+      monde_sb_pendencia_falha: {
+        Args: { p_ids: string[]; p_motivo: string; p_tipo: string }
+        Returns: number
+      }
+      monde_sb_pessoas_pendentes: { Args: { p_limite: number }; Returns: Json }
       monde_sb_regenerar: { Args: never; Returns: Json }
       monde_vendas_ausentes: {
         Args: { p_from: string; p_numeros: string[]; p_to: string }

@@ -6,6 +6,8 @@ import { rangeDoMes } from '../reconciliacao'
 import {
   ErroContas, transformarCategoria, transformarListaContas, transformarDetalheConta, transformarMovimentacaoDetalhe,
   transformarMovimentosDoDia, type ContaDetalhePayload, type ContaListaPayload,
+  nomesDoDetalheConta, nomesDoDetalheMovimento, novosNomes, itemNomeContaBancaria, itemNomeCentroCusto,
+  TIPOS_NOME, type NomesAcumulados, type TipoNome, type ItemNomeConta,
 } from './transform'
 
 // Um TICK do espelho de contas do Monde (v6.6.2, ADR-0187): `monde.conta` (+ filhos), `monde.movimentacao`,
@@ -27,6 +29,10 @@ import {
 //   d. varredura das ABERTAS (retomável, ≤ 60 páginas/tick)   f. fila de detalhes (prioridade 0 antes da 1)
 //   g. movimentos soltos (só se sobrar orçamento)
 //   h. poda (≤ 1×/dia)
+//   Sombra das bases financeiras (v6.6.3), DEPOIS de g e ANTES de h — só com o que sobrar de orçamento (nunca tiram da
+//   fila nem dos avisos do webhook): i. nomes do dia (1×/dia SP: `/accounts` + `/cost_centers` + operações por SQL),
+//   j. pessoas (nome de quem as contas citam; ≤ 40/tick), k. detalhe dos movimentos ligados a conta (≤ 150/tick).
+//   Nome é dado pessoal: vai só a `monde_sb_nomes_upsert`; nunca ao `raw`, erro, log, resumo ou resposta da rota.
 //
 // ── Contratos que NÃO podem ser quebrados ──────────────────────────────────────────────────────
 //   • `p_dias_completos` MARCA COMO EXCLUÍDO todo movimento do dia ausente de `p_itens`: só vai com TODAS as páginas
@@ -55,6 +61,12 @@ export const CT_PODA_DIA = 'ct_poda_dia'
 export const CT_HISTORICO_CONCLUIDO_EM = 'ct_historico_concluido_em'
 /** Dias da fatia da descoberta no PRÓXIMO tick (1..DESCOBERTA_DIAS_MAX): encolhe ao estourar o teto, cresce no sucesso. */
 export const CT_DESCOBERTA_DIAS = 'ct_descoberta_dias'
+/** Dia (`AAAA-MM-DD`, São Paulo) em que os nomes de contas bancárias/centros de custo foram listados e gravados (v6.6.3). */
+export const CT_NOMES_DIA = 'ct_nomes_dia'
+/** Instante ISO da última FALHA de nomes do dia (só hora, nunca conteúdo): segura a nova tentativa por `NOMES_ESPERA_FALHA_MIN`. */
+export const CT_NOMES_FALHA_EM = 'ct_nomes_falha_em'
+/** Espera depois de uma falha de nomes do dia (cada tentativa custa 3 linhas no Histórico do Monde). */
+export const NOMES_ESPERA_FALHA_MIN = 120
 
 // ── Tetos e limites ────────────────────────────────────────────────────────────────────────────
 export const TETO_PAGINAS_CATEGORIAS = 20
@@ -95,6 +107,16 @@ export const RESERVA_SOLTOS_MS = 20_000
 export const RESERVA_RELEITURA_DIA_MS = TETO_PAGINAS_DIA * INTERVALO_MS + RESERVA_MS
 /** `ErroFormato` CONSECUTIVOS no detalhe que param o consumo da fila no tick (a API mudou a forma de TODOS os corpos). */
 export const FILA_FORMATO_CONSECUTIVOS_MAX = 3
+/** Pessoas lidas (1 GET de detalhe de conta cada) por tick na sombra. */
+export const PESSOAS_MAX = 40
+/** Movimentos ligados a conta lidos (1 GET de detalhe cada) por tick na sombra. */
+export const MOVIMENTOS_SOMBRA_MAX = 150
+/** Páginas de `/accounts` e de `/cost_centers` (~90 e ~12 itens, 50 por página): estourar = paginação sem fim. */
+export const TETO_PAGINAS_NOMES = 20
+/** Os passos da sombra só começam GET novo com mais que isto no orçamento (sobra para gravar e para o próximo tick). */
+export const RESERVA_SOMBRA_MS = 15_000
+/** Motivos aceitos por `monde_sb_pendencia_falha` e o teto de ids por chamada da RPC. */
+const PENDENCIA_LOTE = 500
 const MAX_ERROS = 20
 
 const RE_DATA = /^\d{4}-\d{2}-\d{2}$/
@@ -137,8 +159,43 @@ export interface ResumoCargaContas {
   pedido_movimentos: { dias: number; concluido: boolean }
   fila: { falhas: number; travadas: number }
   podou: boolean
+  /** v6.6.3: a sombra das bases financeiras — SÓ contagens (nunca nome). */
+  sombra: ResumoSombra
   orcamento_esgotado: boolean
   erros: string[]
+}
+
+export interface ResumoSombra {
+  /** Nomes gravados por `monde_sb_nomes_upsert` neste tick, por tipo. */
+  nomes: Record<TipoNome, number>
+  /** Falhas do upsert de nomes: `tipo:CODIGO` → quantidade (nunca o nome). Não derrubam o passo nem o lote do espelho. */
+  erros_nome: Record<string, number>
+  /** `descartados`: itens das listas sem id uuid ou sem nome (lista não vazia sem nenhum item válido = falha, o dia não é marcado). */
+  nomes_do_dia: { feito: boolean; contas_bancarias: number; centros_custo: number; operacoes: number | null; descartados: number; em_espera: boolean }
+  pessoas: { lidas: number; sem_nome: number; nao_encontradas: number; erros: number; pendentes: number | null; travadas: number | null }
+  movimentos: { lidos: number; nao_encontrados: number; erros: number; pendentes: number | null; travados: number | null }
+}
+
+function novoResumo(): ResumoCargaContas {
+  return {
+    paginas_lista: 0, categorias: 0, contas: 0, detalhes: 0, excluidas: 0, movimentos: 0, dias_movimentos: 0,
+    movimentos_soltos: 0, movimentos_404: 0,
+    referencias: { contas: 0, movimentos: 0, movimentos_404: 0, ausentes_contas: null, ausentes_movimentos: null },
+    descoberta: { completa: false, de: null, ate: null },
+    varredura: { ativa: false, paginas: 0, concluida: false, sumidas: null },
+    historico: { paginas: 0, dias: 0, concluido: false },
+    pedido_movimentos: { dias: 0, concluido: false },
+    fila: { falhas: 0, travadas: 0 },
+    podou: false,
+    sombra: {
+      nomes: { conta_bancaria: 0, centro_custo: 0, operacao: 0, pessoa: 0 },
+      erros_nome: {},
+      nomes_do_dia: { feito: false, contas_bancarias: 0, centros_custo: 0, operacoes: null, descartados: 0, em_espera: false },
+      pessoas: { lidas: 0, sem_nome: 0, nao_encontradas: 0, erros: 0, pendentes: null, travadas: null },
+      movimentos: { lidos: 0, nao_encontrados: 0, erros: 0, pendentes: null, travados: null },
+    },
+    orcamento_esgotado: false, erros: [],
+  }
 }
 
 /** Teto de páginas estourado — a API ignorou um filtro ou a paginação não termina. */
@@ -220,6 +277,46 @@ function textoErro(e: unknown): string {
 
 function erro(ctx: Ctx, mensagem: string): void {
   if (ctx.resumo.erros.length < MAX_ERROS) ctx.resumo.erros.push(mensagem)
+}
+
+/**
+ * Grava os nomes acumulados: UMA chamada de `monde_sb_nomes_upsert` por tipo, itens `{id, nome}` (sem `extra`, que o
+ * banco preserva; só `extras` — a lista `/accounts` — o manda). NUNCA lança: a falha vira contagem `tipo:CÓDIGO` em
+ * `sombra.erros_nome` (só SQLSTATE/identificador das nossas validações, nunca o nome) e o tipo fica fora do `Set`
+ * devolvido (= tipos gravados com sucesso).
+ */
+async function gravarNomes(
+  ctx: Ctx, nomes: NomesAcumulados, extras?: ReadonlyMap<string, ItemNomeConta['extra']>,
+): Promise<Set<TipoNome>> {
+  const gravados = new Set<TipoNome>()
+  for (const tipo of TIPOS_NOME) {
+    if (nomes[tipo].size === 0) continue
+    const itens = [...nomes[tipo]].map(([id, nome]) => {
+      const extra = tipo === 'conta_bancaria' ? extras?.get(id) : undefined
+      return extra ? { id, nome, extra } : { id, nome }
+    })
+    try {
+      await rpc(ctx.db, 'monde_sb_nomes_upsert', { p_tipo: tipo, p_itens: itens })
+      ctx.resumo.sombra.nomes[tipo] += itens.length
+      gravados.add(tipo)
+    } catch (e) {
+      const codigo = e instanceof ErroRpc ? (e.ident ?? e.codigo ?? 'ERRO') : 'ERRO'
+      const chave = `${tipo}:${codigo}`
+      ctx.resumo.sombra.erros_nome[chave] = (ctx.resumo.sombra.erros_nome[chave] ?? 0) + 1
+    }
+  }
+  return gravados
+}
+
+/** Marca falhas de pendência (`monde_sb_pendencia_falha`), ≤ 500 ids por chamada, e esvazia o acumulador. */
+async function marcarPendencias(ctx: Ctx, tipo: 'movimento_detalhe' | 'pessoa_nome', falhas: Record<string, string[]>): Promise<void> {
+  for (const motivo of Object.keys(falhas)) {
+    const ids = [...new Set(falhas[motivo])]
+    falhas[motivo] = []
+    for (let i = 0; i < ids.length; i += PENDENCIA_LOTE) {
+      await rpc(ctx.db, 'monde_sb_pendencia_falha', { p_tipo: tipo, p_ids: ids.slice(i, i + PENDENCIA_LOTE), p_motivo: motivo })
+    }
+  }
 }
 
 const ehConteudo = (e: unknown) => e instanceof ErroContas || e instanceof ErroTetoPaginas
@@ -585,7 +682,11 @@ async function registrarFalha(ctx: Ctx, contaId: string, codigo: string): Promis
  * nesse caso regrava item a item e manda para `fila_falha` só quem falha sozinho. Erro que não é de validação do
  * item (leitura no futuro, conflito, rede) sobe.
  */
-async function gravarLote(ctx: Ctx, itens: ContaDetalhePayload[], excluidas: string[], lidoAntes: string | null): Promise<void> {
+async function gravarLote(
+  ctx: Ctx, itens: ContaDetalhePayload[], excluidas: string[], lidoAntes: string | null,
+  /** O que fazer com o item que falha SOZINHO na validação (padrão: `fila_falha`; a sombra de pessoas não mexe na fila). */
+  falhaItem: (id: string, codigo: string) => Promise<void> = (id, codigo) => registrarFalha(ctx, id, codigo),
+): Promise<void> {
   const chamar = (i: ContaDetalhePayload[], e: string[]) =>
     rpc(ctx.db, 'monde_ct_contas_detalhe_upsert', { p_itens: i, p_excluidas: e, p_lido_antes_de: lidoAntes })
   const validacaoDoItem = (e: unknown): e is ErroRpc =>
@@ -606,7 +707,7 @@ async function gravarLote(ctx: Ctx, itens: ContaDetalhePayload[], excluidas: str
         ctx.resumo.detalhes++
       } catch (e2) {
         if (!validacaoDoItem(e2)) throw e2
-        await registrarFalha(ctx, item.id, codigoDe(e2))
+        await falhaItem(item.id, codigoDe(e2))
       }
     }
   }
@@ -616,7 +717,7 @@ async function passoFila(ctx: Ctx): Promise<void> {
   const { cliente } = ctx
   const tentados = new Set<string>()
   let travadasTentadas = 0
-  const leitor = criarLeitor(ctx, { disjuntor: true })
+  const leitor = criarLeitor(ctx, { disjuntor: true, nomes: true })
 
   try {
     for (;;) {
@@ -664,17 +765,20 @@ class DisjuntorFormato extends Error {
   }
 }
 
-function criarLeitor(ctx: Ctx, opts: { disjuntor?: boolean } = {}) {
+/** `nomes`: extrai os nomes dos detalhes lidos para a sombra (v6.6.3) — só o tick (`passoFila`); a conferência não. */
+function criarLeitor(ctx: Ctx, opts: { disjuntor?: boolean; nomes?: boolean } = {}) {
   let formatoSeguidos = 0
   let lote: ContaDetalhePayload[] = []
   let excluidas: string[] = []
   let lidoAntes: string | null = null
+  let nomes = novosNomes()
 
   const descarregar = async () => {
     if (lote.length === 0 && excluidas.length === 0) { lidoAntes = null; return }
-    const [l, e, t] = [lote, excluidas, lidoAntes]
-    lote = []; excluidas = []; lidoAntes = null
+    const [l, e, t, n] = [lote, excluidas, lidoAntes, nomes]
+    lote = []; excluidas = []; lidoAntes = null; nomes = novosNomes()
     await gravarLote(ctx, l, e, t)
+    if (opts.nomes) await gravarNomes(ctx, n) // nunca lança: falha de nome não derruba o lote do espelho
   }
 
   const ler = async (id: string): Promise<void> => {
@@ -703,6 +807,7 @@ function criarLeitor(ctx: Ctx, opts: { disjuntor?: boolean } = {}) {
     } else {
       try {
         lote.push(transformarDetalheConta(corpo))
+        if (opts.nomes) nomesDoDetalheConta(corpo, nomes)
       } catch (e) {
         if (!(e instanceof ErroContas)) throw e
         await registrarFalha(ctx, id, e.codigo)
@@ -724,17 +829,7 @@ function criarLeitor(ctx: Ctx, opts: { disjuntor?: boolean } = {}) {
 
 function ctxAvulso(op: { db: MondeDb; cliente: ClienteMonde; onLog?: (m: string) => void; agora?: () => Date }): Ctx {
   const agora = op.agora ?? (() => new Date())
-  const resumo: ResumoCargaContas = {
-    paginas_lista: 0, categorias: 0, contas: 0, detalhes: 0, excluidas: 0, movimentos: 0, dias_movimentos: 0,
-    movimentos_soltos: 0, movimentos_404: 0,
-    referencias: { contas: 0, movimentos: 0, movimentos_404: 0, ausentes_contas: null, ausentes_movimentos: null },
-    descoberta: { completa: false, de: null, ate: null },
-    varredura: { ativa: false, paginas: 0, concluida: false, sumidas: null },
-    historico: { paginas: 0, dias: 0, concluido: false },
-    pedido_movimentos: { dias: 0, concluido: false },
-    fila: { falhas: 0, travadas: 0 },
-    podou: false, orcamento_esgotado: false, erros: [],
-  }
+  const resumo = novoResumo()
   return { op: { db: op.db, cliente: op.cliente, onLog: op.onLog, agora }, db: op.db, cliente: op.cliente, agora, hoje: brasilia(agora()), resumo }
 }
 
@@ -829,15 +924,18 @@ async function passoReferencias(ctx: Ctx): Promise<void> {
 
   let lote: ReturnType<typeof transformarMovimentacaoDetalhe>[] = []
   let loteIds: string[] = []
+  let nomes = novosNomes()
   const consultados: string[] = []
   const descarregar = async () => {
     if (lote.length === 0) return
-    const l = lote
+    const [l, n] = [lote, nomes]
     lote = []
     loteIds = []
+    nomes = novosNomes()
     await rpc(ctx.db, 'monde_ct_movimentacoes_upsert', { p_itens: l })
     ctx.resumo.referencias.movimentos += l.length
     ctx.resumo.movimentos += l.length
+    await gravarNomes(ctx, n)
   }
   try {
     for (const id of movimentos) {
@@ -862,6 +960,7 @@ async function passoReferencias(ctx: Ctx): Promise<void> {
       try {
         lote.push(transformarMovimentacaoDetalhe(corpo))
         loteIds.push(id)
+        nomesDoDetalheMovimento(corpo, nomes)
       } catch (e) {
         if (!(e instanceof ErroContas)) throw e
         erro(ctx, `referências: ${e.codigo}`)
@@ -896,13 +995,16 @@ async function passoSoltos(ctx: Ctx): Promise<void> {
   const dias404 = new Set<string>()
 
   let lote: ReturnType<typeof transformarMovimentacaoDetalhe>[] = []
+  let nomes = novosNomes()
   const descarregar = async () => {
     if (lote.length === 0) return
-    const l = lote
+    const [l, n] = [lote, nomes]
     lote = []
+    nomes = novosNomes()
     await rpc(ctx.db, 'monde_ct_movimentacoes_upsert', { p_itens: l })
     ctx.resumo.movimentos_soltos += l.length
     ctx.resumo.movimentos += l.length
+    await gravarNomes(ctx, n)
   }
   try {
     for (const { id, data } of soltos) {
@@ -915,6 +1017,7 @@ async function passoSoltos(ctx: Ctx): Promise<void> {
       }
       try {
         lote.push(transformarMovimentacaoDetalhe(corpo))
+        nomesDoDetalheMovimento(corpo, nomes)
       } catch (e) {
         if (!(e instanceof ErroContas)) throw e
         erro(ctx, `movimentos soltos: ${e.codigo}`)
@@ -947,6 +1050,280 @@ async function passoSoltos(ctx: Ctx): Promise<void> {
   }
 }
 
+// ── i–k. sombra das bases financeiras (v6.6.3) ─────────────────────────────────────────────────
+/** `true` quando o erro de GET é DESTE item (corpo fora da forma ou HTTP persistente ≠ 401/403): conta e segue. Infra/credencial/orçamento sobem. */
+function erroDoItem(e: unknown): boolean {
+  return e instanceof ErroFormato || (e instanceof ErroMonde && !(e instanceof ErroTransitorio) && e.status !== 401 && e.status !== 403)
+}
+
+/** Erro de validação do ITEM pelo banco (22023 que não é leitura no futuro nem conflito): o mesmo critério de `gravarLote`. */
+function ehValidacaoDeItem(e: unknown): boolean {
+  return e instanceof ErroRpc && e.codigo === '22023' && !/^(LEITURA_NO_FUTURO|CONFLITO)/.test(e.ident ?? '')
+}
+
+/** i. Nomes do dia: `/accounts` + `/cost_centers` (todas as páginas) + operações (SQL). 1×/dia SP; sem folga ou com falha NÃO marca o dia. */
+async function passoNomesDoDia(ctx: Ctx): Promise<void> {
+  const s = ctx.resumo.sombra.nomes_do_dia
+  if ((await controle(ctx.db, CT_NOMES_DIA)) === ctx.hoje.data) { s.feito = true; return }
+  // Depois de uma falha só tenta de novo `NOMES_ESPERA_FALHA_MIN` depois: cada página de lista é 1 linha no Histórico do Monde.
+  const falhaEm = Date.parse((await controle(ctx.db, CT_NOMES_FALHA_EM)) ?? '')
+  if (!Number.isNaN(falhaEm) && ctx.agora().getTime() - falhaEm < NOMES_ESPERA_FALHA_MIN * 60_000) { s.em_espera = true; return }
+  if (ctx.resumo.orcamento_esgotado || ctx.cliente.restaMs() <= RESERVA_SOMBRA_MS) return
+
+  const marcarFalha = () => gravar(ctx.db, [{ chave: CT_NOMES_FALHA_EM, valor: ctx.agora().toISOString() }])
+  let ok = false
+  try {
+    ok = await listarEGravarNomes(ctx)
+  } catch (e) {
+    // Orçamento esgotado não é falha da lista; o resto (API, banco) é.
+    if (!(e instanceof OrcamentoEsgotado)) { try { await marcarFalha() } catch (e2) { erro(ctx, `nomes do dia: falha não registrada (${textoErro(e2)})`) } }
+    throw e
+  }
+  if (!ok) await marcarFalha()
+}
+
+/** Lista, grava e marca o dia. `false` = falha já registrada em `erros` (o chamador guarda a hora); lança em erro de API/banco. */
+async function listarEGravarNomes(ctx: Ctx): Promise<boolean> {
+  const s = ctx.resumo.sombra.nomes_do_dia
+  const contas = new Map<string, ItemNomeConta>()
+  const centros = new Map<string, string>()
+  let recebidosContas = 0
+  let recebidosCentros = 0
+  const rc = await percorrer(ctx, (c) => ctx.cliente.listarContasBancarias(c), {
+    teto: TETO_PAGINAS_NOMES,
+    aoPagina: async (data) => { for (const it of data) { recebidosContas++; const i = itemNomeContaBancaria(it); if (i) contas.set(i.id, i) } },
+  })
+  if (!rc.terminou) throw new ErroTetoPaginas('contas bancárias', TETO_PAGINAS_NOMES)
+  const rk = await percorrer(ctx, (c) => ctx.cliente.listarCentrosCusto(c), {
+    teto: TETO_PAGINAS_NOMES,
+    aoPagina: async (data) => { for (const it of data) { recebidosCentros++; const i = itemNomeCentroCusto(it); if (i) centros.set(i.id, i.nome) } },
+  })
+  if (!rk.terminou) throw new ErroTetoPaginas('centros de custo', TETO_PAGINAS_NOMES)
+  // Lista que veio com itens mas nenhum aproveitável = a forma da API mudou: marcar o dia esconderia o problema.
+  s.descartados = recebidosContas - contas.size + (recebidosCentros - centros.size)
+  if ((recebidosContas > 0 && contas.size === 0) || (recebidosCentros > 0 && centros.size === 0)) {
+    erro(ctx, 'nomes do dia: lista sem nenhum item válido (id uuid + description) — o dia não foi marcado')
+    return false
+  }
+
+  const nomes = novosNomes()
+  for (const [id, i] of contas) nomes.conta_bancaria.set(id, i.nome)
+  for (const [id, nome] of centros) nomes.centro_custo.set(id, nome)
+  const gravados = await gravarNomes(ctx, nomes, new Map([...contas].map(([id, i]) => [id, i.extra] as const)))
+  if ((contas.size > 0 && !gravados.has('conta_bancaria')) || (centros.size > 0 && !gravados.has('centro_custo'))) {
+    erro(ctx, 'nomes do dia: gravação dos nomes falhou — o dia não foi marcado')
+    return false
+  }
+  s.contas_bancarias = contas.size
+  s.centros_custo = centros.size
+  const rel = objeto(await rpc(ctx.db, 'monde_sb_nomes_operacao_relatorio'))
+  s.operacoes = typeof rel?.recebidos === 'number' ? rel.recebidos : null
+  await gravar(ctx.db, [{ chave: CT_NOMES_DIA, valor: ctx.hoje.data }])
+  s.feito = true
+  return true
+}
+
+/** Pendências {pessoa_id, conta_id}: só uuids; qualquer outra forma devolve null (formato inesperado). */
+function lerPessoasPendentes(v: unknown): { pessoa_id: string; conta_id: string }[] | null {
+  if (!Array.isArray(v)) return null
+  const out: { pessoa_id: string; conta_id: string }[] = []
+  for (const x of v) {
+    const o = objeto(x)
+    if (!o || typeof o.pessoa_id !== 'string' || typeof o.conta_id !== 'string' || !RE_UUID.test(o.pessoa_id) || !RE_UUID.test(o.conta_id)) return null
+    out.push({ pessoa_id: o.pessoa_id, conta_id: o.conta_id })
+  }
+  return out
+}
+
+/**
+ * j. Pessoas (≤ `PESSOAS_MAX`/tick): lê o detalhe da conta que cita a pessoa e grava como a fila grava (mesmo transform,
+ * mesma RPC de upsert) + nomes. Nada entra em `conta_fila`: item que falha sozinho na validação vira `erro` da PESSOA.
+ * Pessoa cujo nome não veio ⇒ `sem_nome` (só se o upsert dos nomes do lote deu certo, senão fica pendente); 404 ⇒ `nao_encontrado`.
+ */
+async function passoPessoas(ctx: Ctx): Promise<void> {
+  const { cliente } = ctx
+  if (ctx.resumo.orcamento_esgotado || cliente.restaMs() <= RESERVA_SOMBRA_MS) return
+  const r = objeto(await rpc(ctx.db, 'monde_sb_pessoas_pendentes', { p_limite: PESSOAS_MAX }))
+  const itens = lerPessoasPendentes(r?.itens)
+  // `pendentes`/`travados` vêm NULL (com `ocupada: true`) enquanto a sombra é regenerada: fila vazia neste tick, não erro.
+  const contagem = (v: unknown) => (typeof v === 'number' ? v : v === null ? null : undefined)
+  if (!r || itens === null || contagem(r.pendentes) === undefined || contagem(r.travados) === undefined) {
+    erro(ctx, 'pessoas: monde_sb_pessoas_pendentes devolveu formato inesperado')
+    return
+  }
+  const s = ctx.resumo.sombra.pessoas
+  s.pendentes = contagem(r.pendentes) ?? null
+  s.travadas = contagem(r.travados) ?? null
+
+  const porConta = new Map<string, string[]>()
+  for (const { pessoa_id, conta_id } of itens.slice(0, PESSOAS_MAX)) {
+    const k = conta_id.toLowerCase()
+    porConta.set(k, [...(porConta.get(k) ?? []), pessoa_id.toLowerCase()])
+  }
+  const falhas: Record<string, string[]> = { sem_nome: [], nao_encontrado: [], erro: [] }
+  const falhar = (contaId: string, motivo: 'nao_encontrado' | 'erro') => {
+    const ps = porConta.get(contaId) ?? []
+    falhas[motivo].push(...ps)
+    if (motivo === 'erro') s.erros += ps.length; else s.nao_encontradas += ps.length
+  }
+  const comFalha = new Set<string>()
+  let lote: ContaDetalhePayload[] = []
+  let nomes = novosNomes()
+  let lidoAntes: string | null = null
+  let abortar = false
+
+  const descarregar = async () => {
+    if (lote.length === 0) { lidoAntes = null; return }
+    const [l, n, t] = [lote, nomes, lidoAntes]
+    lote = []; nomes = novosNomes(); lidoAntes = null
+    try {
+      await gravarLote(ctx, l, [], t, async (id) => { comFalha.add(id.toLowerCase()); falhar(id.toLowerCase(), 'erro') })
+    } catch (e) {
+      // Erro que não é de validação do item (CONFLITO, conexão…): as pessoas do lote ganham tentativa (`erro`) — senão as
+      // mesmas leituras voltariam a cada tick sem nunca travar — e o passo encerra sem relançar para fora do tick.
+      for (const c of l) {
+        const contaId = c.id.toLowerCase()
+        if (comFalha.has(contaId)) continue
+        comFalha.add(contaId)
+        falhar(contaId, 'erro')
+      }
+      erro(ctx, `pessoas: ${textoErro(e)}`)
+      abortar = true
+      return
+    }
+    const gravados = await gravarNomes(ctx, n)
+    for (const c of l) {
+      const contaId = c.id.toLowerCase()
+      if (comFalha.has(contaId)) continue
+      for (const p of porConta.get(contaId) ?? []) {
+        if (n.pessoa.has(p)) { if (gravados.has('pessoa')) s.lidas++ } // nome que não gravou: continua pendente
+        else { falhas.sem_nome.push(p); s.sem_nome++ }
+      }
+    }
+  }
+
+  try {
+    for (const contaId of porConta.keys()) {
+      if (abortar || cliente.restaMs() <= RESERVA_SOMBRA_MS) break
+      if (lidoAntes === null) lidoAntes = ctx.agora().toISOString()
+      let corpo: Record<string, unknown> | null
+      try {
+        corpo = await cliente.detalheConta(contaId)
+      } catch (e) {
+        if (!erroDoItem(e)) throw e
+        falhar(contaId, 'erro')
+        continue
+      }
+      if (corpo === null) { falhar(contaId, 'nao_encontrado'); continue }
+      try {
+        lote.push(transformarDetalheConta(corpo))
+        nomesDoDetalheConta(corpo, nomes)
+      } catch (e) {
+        if (!(e instanceof ErroContas)) throw e
+        falhar(contaId, 'erro')
+        continue
+      }
+      if (lote.length >= FILA_LOTE) await descarregar()
+    }
+    await descarregar()
+  } catch (e) {
+    if (e instanceof OrcamentoEsgotado || e instanceof ErroMonde) {
+      try { await descarregar() } catch (e2) { erro(ctx, `pessoas: ${textoErro(e2)}`) }
+    }
+    try { await marcarPendencias(ctx, 'pessoa_nome', falhas) } catch (e3) { erro(ctx, `pessoas: falhas não marcadas (${textoErro(e3)})`) }
+    throw e
+  }
+  await marcarPendencias(ctx, 'pessoa_nome', falhas)
+}
+
+/** k. Detalhe dos movimentos ligados a conta (≤ `MOVIMENTOS_SOMBRA_MAX`/tick, com o saldo que sobrar): conta bancária + nomes. */
+async function passoMovimentosSombra(ctx: Ctx): Promise<void> {
+  const { cliente } = ctx
+  if (ctx.resumo.orcamento_esgotado || cliente.restaMs() <= RESERVA_SOMBRA_MS) return
+  const r = objeto(await rpc(ctx.db, 'monde_sb_movimentos_pendentes', { p_limite: MOVIMENTOS_SOMBRA_MAX }))
+  const brutos: unknown = r?.itens
+  const ids: unknown[] | null = Array.isArray(brutos) ? brutos.map((x: unknown) => objeto(x)?.id) : null
+  const lista = ids !== null && ids.every((x): x is string => typeof x === 'string' && RE_UUID.test(x)) ? (ids as string[]) : null
+  if (!r || lista === null || typeof r.pendentes !== 'number' || typeof r.travados !== 'number') {
+    erro(ctx, 'movimentos da sombra: monde_sb_movimentos_pendentes devolveu formato inesperado')
+    return
+  }
+  const s = ctx.resumo.sombra.movimentos
+  s.pendentes = r.pendentes
+  s.travados = r.travados
+
+  const falhas: Record<string, string[]> = { nao_encontrado: [], erro: [] }
+  let lote: ReturnType<typeof transformarMovimentacaoDetalhe>[] = []
+  let nomes = novosNomes()
+  let abortar = false
+  const gravarMov = (itens: typeof lote) => rpc(ctx.db, 'monde_ct_movimentacoes_upsert', { p_itens: itens })
+  const falharMov = (ids: string[], e: unknown) => {
+    falhas.erro.push(...ids); s.erros += ids.length
+    erro(ctx, `movimentos da sombra: ${textoErro(e)}`)
+  }
+  /**
+   * Grava o lote. NUNCA lança: movimento lido neste tick ou foi gravado ou ganhou tentativa (`erro`) — senão voltaria
+   * a cada tick sem nunca travar. Lote recusado pela validação do banco ⇒ item a item (só quem falha sozinho é `erro`);
+   * erro que não é de validação (CONFLITO, conexão) ⇒ `erro` para todo o lote e o passo encerra.
+   */
+  const descarregar = async () => {
+    if (lote.length === 0) return
+    const [l, n] = [lote, nomes]
+    lote = []; nomes = novosNomes()
+    let gravados = l.length
+    try {
+      await gravarMov(l)
+    } catch (e) {
+      if (!ehValidacaoDeItem(e)) { falharMov(l.map((m) => m.id), e); abortar = true; return }
+      gravados = 0
+      for (let i = 0; i < l.length; i++) {
+        try {
+          await gravarMov([l[i]])
+          gravados++
+        } catch (e2) {
+          if (ehValidacaoDeItem(e2)) { falharMov([l[i].id], e2); continue }
+          falharMov(l.slice(i).map((m) => m.id), e2); abortar = true
+          break
+        }
+      }
+    }
+    s.lidos += gravados
+    ctx.resumo.movimentos += gravados
+    await gravarNomes(ctx, n)
+  }
+  try {
+    for (const id of lista.slice(0, MOVIMENTOS_SOMBRA_MAX)) {
+      if (abortar || cliente.restaMs() <= RESERVA_SOMBRA_MS) break // o que sobrou fica para o próximo tick (não é "orçamento esgotado")
+      let corpo: Record<string, unknown> | null
+      try {
+        corpo = await cliente.detalheMovimentacao(id)
+      } catch (e) {
+        if (!erroDoItem(e)) throw e
+        falhas.erro.push(id); s.erros++
+        continue
+      }
+      if (corpo === null) { falhas.nao_encontrado.push(id); s.nao_encontrados++; continue }
+      try {
+        lote.push(transformarMovimentacaoDetalhe(corpo))
+        nomesDoDetalheMovimento(corpo, nomes)
+      } catch (e) {
+        if (!(e instanceof ErroContas)) throw e
+        falhas.erro.push(id); s.erros++
+        continue
+      }
+      if (lote.length >= SOLTOS_LOTE) await descarregar()
+    }
+    await descarregar()
+  } catch (e) {
+    if (e instanceof OrcamentoEsgotado || e instanceof ErroMonde) {
+      try { await descarregar() } catch (e2) { erro(ctx, `movimentos da sombra: ${textoErro(e2)}`) }
+    }
+    try { await marcarPendencias(ctx, 'movimento_detalhe', falhas) } catch (e3) { erro(ctx, `movimentos da sombra: falhas não marcadas (${textoErro(e3)})`) }
+    throw e
+  }
+  await marcarPendencias(ctx, 'movimento_detalhe', falhas)
+}
+
 // ── h. poda ────────────────────────────────────────────────────────────────────────────────────
 async function passoPoda(ctx: Ctx): Promise<void> {
   if ((await controle(ctx.db, CT_PODA_DIA)) === ctx.hoje.data) return
@@ -958,17 +1335,7 @@ async function passoPoda(ctx: Ctx): Promise<void> {
 /** Um tick. NUNCA lança: tudo vira `resumo.erros` (a rota registra a execução). */
 export async function executarCargaContas(op: OpcoesCargaContas): Promise<ResumoCargaContas> {
   const agora = op.agora ?? (() => new Date())
-  const resumo: ResumoCargaContas = {
-    paginas_lista: 0, categorias: 0, contas: 0, detalhes: 0, excluidas: 0, movimentos: 0, dias_movimentos: 0,
-    movimentos_soltos: 0, movimentos_404: 0,
-    referencias: { contas: 0, movimentos: 0, movimentos_404: 0, ausentes_contas: null, ausentes_movimentos: null },
-    descoberta: { completa: false, de: null, ate: null },
-    varredura: { ativa: false, paginas: 0, concluida: false, sumidas: null },
-    historico: { paginas: 0, dias: 0, concluido: false },
-    pedido_movimentos: { dias: 0, concluido: false },
-    fila: { falhas: 0, travadas: 0 },
-    podou: false, orcamento_esgotado: false, erros: [],
-  }
+  const resumo = novoResumo()
   const ctx: Ctx = { op, db: op.db, cliente: op.cliente, agora, hoje: brasilia(agora()), resumo }
 
   try {
@@ -981,6 +1348,10 @@ export async function executarCargaContas(op: OpcoesCargaContas): Promise<Resumo
     await passo(ctx, 'referências', () => passoReferencias(ctx))
     await passo(ctx, 'fila', () => passoFila(ctx))
     await passo(ctx, 'movimentos soltos', () => passoSoltos(ctx))
+    // Sombra das bases financeiras (v6.6.3): só com o orçamento que sobrou; nunca antes da fila nem dos soltos.
+    await passo(ctx, 'nomes do dia', () => passoNomesDoDia(ctx))
+    await passo(ctx, 'pessoas', () => passoPessoas(ctx))
+    await passo(ctx, 'movimentos da sombra', () => passoMovimentosSombra(ctx))
   } catch (e) {
     // Esgotar o orçamento NÃO é erro: o que faltou fica para o próximo tick (cursores já gravados).
     if (e instanceof OrcamentoEsgotado) resumo.orcamento_esgotado = true
@@ -993,6 +1364,8 @@ export async function executarCargaContas(op: OpcoesCargaContas): Promise<Resumo
     `${resumo.excluidas} excluída(s), ${resumo.movimentos} movimento(s), ` +
     `referências: ${resumo.referencias.contas} conta(s), ${resumo.referencias.movimentos} movimento(s), ` +
     `${resumo.referencias.movimentos_404} 404, ausentes ${resumo.referencias.ausentes_contas ?? '?'}/${resumo.referencias.ausentes_movimentos ?? '?'}, ` +
+    `sombra: nomes ${TIPOS_NOME.map((t) => `${t}=${resumo.sombra.nomes[t]}`).join(' ')} (${Object.values(resumo.sombra.erros_nome).reduce((a, b) => a + b, 0)} falha(s) de nome), ` +
+    `pessoas ${resumo.sombra.pessoas.lidas}/${resumo.sombra.pessoas.sem_nome} sem nome, movimentos ${resumo.sombra.movimentos.lidos}, ` +
     `${resumo.erros.length} erro(s)` +
     (resumo.orcamento_esgotado ? ' — orçamento esgotado (o resto fica para o próximo tick)' : ''),
   )

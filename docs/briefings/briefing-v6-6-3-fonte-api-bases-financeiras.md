@@ -454,3 +454,55 @@ contas) — documentada, a conferência de centro mede o efeito; **B-3** o CHECK
 B 5,0 s); conferências com a sombra real: **fluxo 20** número × mês divergentes (o upload de Movimentação/Em aberto foi
 recarregado às 14:53 UTC, entre o ensaio e o push — os 94 do ensaio eram defasagem do upload anterior), **centro 1.058**
 (a defasagem do upload de 23/11, igual ao ensaio), **Contas a receber 117**. Classificação das divergências: M5.
+
+## 10. M4 — desenho (11/12/2026)
+
+A M4 se divide em três partes, nesta ordem: **M4a** alimenta a sombra pelo tick de contas (nomes, conta bancária do
+movimento, nomes de pessoa); **M4b** estende o espelho a 10/2022–12/2023 para as contas que o robô cita (D9); **M4c**
+monta a sombra de Operação (migration própria) com as 109 vendas ausentes e as comissões em "Sem operação" (D11).
+
+### 10.1 M4a — o que o tick precisa fazer (medido em 11/12, só leitura)
+
+- **Conta bancária do movimento:** 61.671 movimentos desde 2024 sem o detalhe lido — todos LIGADOS a uma conta. A fila
+  que a v6.6.2 já tem (`monde_ct_movimentos_sem_detalhe`) só devolve os **soltos**; os ligados nunca eram lidos.
+- **Nomes de pessoa (D6):** 7.986 pessoas citadas pelas contas; 1.793 têm nome no espelho de vendas (`monde.pessoa`);
+  **6.193 sem nome** (6.070 com conta desde 2024). O `raw` guardado da conta só tem ids; o nome vem do **detalhe da conta**
+  (`person {id, name}`), que o transform hoje descarta.
+- **Orçamento:** o tick de contas usa 30–52 chamadas (p50 85 s de 230 s) ⇒ ~120 chamadas livres por tick ⇒ os ~68 mil
+  detalhes levam **~6 dias**, sem cron novo e sem linha no Histórico. Até lá a linha da sombra segue **provisória** e a
+  conferência não a conta como divergência real.
+- **Nomes:** o detalhe da conta traz `{id, name}` de pessoa, conta bancária, operação e centro de custo; o detalhe do
+  movimento, da conta bancária. O **tipo** da conta bancária (`card_account`, usado na regra do cartão) só vem da lista
+  `/accounts` ⇒ lista `/accounts` e `/cost_centers` **1×/dia** (~3 linhas no Histórico por dia). Operações: do relatório
+  de vendas por produto (`own_operation`), por SQL. Grupo de categoria: as 135 categorias casam com a dimensão (aviso
+  `categorias_sem_dim` = 0) — o grupo pela API fica para quando aparecer categoria nova (o aviso já acusa).
+- **Achado:** `monde_sb_nomes_upsert` grava `extra = '{}'` quando o item não traz `extra` — um nome vindo do detalhe
+  apagaria o tipo `card_account` vindo de `/accounts`. A 0320 corrige: sem a chave `extra`, o `extra` atual fica.
+
+### 10.2 Migration `0320` (aditiva) — contrato
+
+- `monde.sb_pendencia_tentativa (tipo, id)` — memória de tentativa (`movimento_detalhe` | `pessoa_nome`; motivo
+  `nao_encontrado` | `sem_nome` | `erro`): o pendente tentado espera 6 h; com 5 tentativas sai da fila e é contado.
+- Índice parcial em `monde.movimentacao (data DESC, id)` onde `detalhe_lido_em IS NULL AND excluida_em IS NULL`.
+- `monde_sb_movimentos_pendentes(p_limite)` — movimentos ligados sem detalhe desde 2024 (o início da regeneração), mais
+  novos primeiro, fora da espera; devolve também o total pendente e os travados.
+- `monde_sb_pessoas_pendentes(p_limite)` — uma conta por pessoa que a **sombra** cita sem nome; idem. Lê a sombra
+  (não `monde.conta`): pela conta inteira a fila custava ~18 s por chamada (medido no ensaio, 11/12); pela sombra,
+  ~0,1–2,5 s. Como a sombra é refeita por `TRUNCATE`, lê sob o lock compartilhado 4017090 **sem esperar**: com a
+  regeneração em curso devolve fila vazia e `ocupada: true` (o tick segue).
+- `monde_sb_pendencia_falha(p_tipo, p_ids, p_motivo)` — marca a tentativa.
+- `monde_sb_nomes_upsert` (REPLACE, mesma assinatura) — item sem a chave `extra` preserva o `extra` gravado.
+- `monde_sb_nomes_operacao_relatorio()` — nomes de operação a partir de `monde.vendas_produto_linha`.
+
+- **Ensaio revertido contra produção (11/12): 24/24** — fila de movimentos 0,8 s (61.672 pendentes); fila de pessoas
+  2,5 s a frio (6.017); `ocupada` em 31 ms com a regeneração simulada; `extra` preservado; operações 410, idempotente.
+
+### 10.3 Código (tick de contas, `src/lib/monde/contas/`)
+
+Três passos novos, DEPOIS dos que existem (nunca disputam com a fila de contas nem com os avisos do webhook): **nomes do
+dia** (1×/dia SP: `/accounts`, `/cost_centers`, operações) → **pessoas** (até 40 contas por tick) → **detalhe de
+movimentos** (até 150 por tick, com o saldo que sobrar). A extração de nomes acontece em todo detalhe de conta e de
+movimento lido (também nos passos que já existem). Nome nunca vai a `raw`, erro, log ou `resultado` — só contagens.
+Falha em "nomes do dia" espera 2 h antes de tentar de novo (cada página de lista é uma linha no Histórico do Monde). A
+conferência (`contas-conferencia`) não grava nomes. Conta que dá 404 no passo de pessoas só marca a pendência; quem
+marca a conta como excluída continua sendo a varredura.
