@@ -115,15 +115,17 @@ APLICADAS em 11/12** (todas aditivas) e **0324 APLICADA em 11/12** (M6a). Banco 
     corrigidos). Unit 528/528, tsc/lint ok. **Até a 0325 ser aplicada:** o caso `fonte_bases` do `rpc-contrato` reprova
     e as telas logam `[RPC fonte_bases]` e caem em upload (render idêntico) — **aplicar a 0325 ANTES do merge**.
 - **RETOMADA (próxima sessão), nesta ordem:**
-  0. 🔴 **INCIDENTE de 11/12 ~20:00 UTC — conferir PRIMEIRO:** a sessão do ensaio v2 no servidor (pid **887482**, query
-     `monde_sb_fonte_definir(... 'ensaio 0325 (transação revertida)' ...)`) ficou presa: `pg_cancel_backend` (20:03) e
-     `pg_terminate_backend` (20:12, sinal enviado, não saiu em 30 s) não a derrubaram; o banco estava lento (conexão 9 s,
-     pooler de sessão esgotado). Enquanto viva, ela segura o 4017090 (ciclo `pulado`), linhas de `fato_fluxo`, a sequência
-     e ACCESS SHARE nas cruas ⇒ **upload de Movimentação/Em aberto/Operação/Vendas falha com 55P03**. Nada dela é gravado
-     (a transação só pode terminar em ROLLBACK). Conferir: `node ~/projects/relatorios-janus/sonda-v6-6-3/m6y-ensaio-sumiu.mjs`
-     (`ensaio_vivo` tem de ser 0) e `monde.sb_ciclo` (ciclos `pulado` desde 20:14 UTC). Se ainda viva: decisão do Yan —
-     reiniciar o banco pelo painel do Supabase.
-  1. **Antes de tudo, a lentidão do ensaio v2:** conferir no painel do Supabase (Reports → Database/Disk IO) se o I/O
+  0. ✅ **INCIDENTE de 11/12 — PRODUÇÃO FORA DO AR ~20:00→21:48 UTC, causado pelo ensaio v2 da 0325 (RESOLVIDO):** a
+     sessão do ensaio (pid 887482) ficou presa no ROLLBACK e não caiu nem com `pg_cancel_backend`/`pg_terminate_backend`;
+     o banco degradou até parar de atender (PostgREST `PGRST002`, pooler de sessão esgotado, `pg_cron` com
+     `job startup timeout` em 36 execuções de 20:00 a 21:45). **O Yan reiniciou o banco às 21:48 UTC**; às 21:57 tudo
+     normal (Auth 200 em 0,45 s, RPC 200 em 0,15 s, conexão direta 0,3 s, `ensaio_vivo` 0, lock 4017090 livre; ticks de
+     21:52/21:55 ok). Disco NÃO encheu (banco 991 MB, WAL 1 GB) ⇒ causa provável: **orçamento de I/O de disco esgotado**
+     por dois ensaios revertidos pesados seguidos (~800 MB de WAL cada, transação de 20+ min). Ninguém gravou nada.
+     **Consequência para o método:** ensaio da 0325 NUNCA mais numa transação única com as 5 bases — dividir por base,
+     uma transação curta por vez, à noite, conferindo o I/O no painel antes e depois; e registrar no out-briefing + skill
+     `banco-e-rpc` (§6, contrato do ensaio revertido ganha teto de tamanho) no fechamento.
+  1. **Antes de reensaiar, a lentidão do ensaio v2:** conferir no painel do Supabase (Reports → Database/Disk IO) se o I/O
      esgotou o crédito de burst às ~19:50 UTC de 11/12 e se o pooler voltou ao normal; medir a cópia isolada
      (`INSERT ... SELECT` de `sb_movimentacao` numa tabela temporária, transação revertida) com o banco quieto. Só então
      rodar o ensaio v2 INTEIRO de novo (`ensaio-0325.mjs`), em horário sem uso (noite), e ler: M1, M2, ANALYZE, M3 e a
