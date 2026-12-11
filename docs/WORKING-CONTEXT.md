@@ -62,10 +62,9 @@ Migration livre **0319**, ADR livre **0188**.
   desnecessária (chave antiga `operation_id`); linhas sem número do robô = pagamento direto ao fornecedor (96%
   reconstruível); conferências novas em tabelas próprias (sem destrutiva).
 - **D9 respondida (11/12): estender** o espelho a 10/2022–12/2023 para as contas que o robô cita.
-- 🔴 **Checkpoint com o Yan (aberto 11/12): comissões** (274 contas, Σ ≈ R$ 665 mil desde 2024). O robô copiava a tela do
-  Monde; a API traz a lista de comissões da conta, mas sem a venda — casar pela descrição bate em 76% e é ambíguo em 27
-  casos (briefing §8, item 8). Opções: "Sem operação" (D7), casamento aproximado, ou pedir ao Monde a venda na comissão.
-  A M3 só começa com a resposta.
+- **D11 (11/12): comissões em "Sem operação"** (contadas, sem alarme) até o Monde trazer a venda em cada comissão da conta
+  (briefing §8, item 8). 🔴 **Yan:** enviar ao Monde o pedido (texto redigido na sessão de 11/12).
+- Próximo: **M3** (desenho + migration aditiva da sombra).
 - Achados de 10/12: Movimentação no grão número×dia×categoria 99,3% igual; Centro de custo 98,5%; Operação depende de reler
   o detalhe das vendas antigas (a carga inicial do espelho de vendas não tem `operation`); Aberto + Movimentação alimentam
   juntas o `fato_fluxo` e as junções são por NOME. A 0318 da v6.6.2 já dá a regra da fatura paga em mais de um movimento.

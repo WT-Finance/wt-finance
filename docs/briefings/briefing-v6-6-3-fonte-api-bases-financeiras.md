@@ -187,6 +187,9 @@ de Operação). Voltar a `upload` é a mesma chave, sem migration.
 - **D10 (nova) — Desempate das 69 contas com itens de operações diferentes: reproduzir o que o arquivo do ROBÔ faz**
   (medir na M2, conta a conta, contra a última carga do robô). Sem regra clara → **volta ao Yan** (checkpoint).
   *Medido em 11/12 (§8, itens 3 e 6): não há desempate — o robô reparte por venda; as comissões não têm regra pela API.*
+- **D11 (nova, 11/12) — Comissões: pedir ao Monde** que a API traga a venda em cada comissão da conta (a mensagem é do
+  Yan); **até lá, "Sem operação"** — contadas, sem alarme, como na D7. (Nenhuma repartição aproximada; quando a API
+  trouxer o vínculo, a regra passa a ser a da tela — §8, item 8.)
 
 **Fato novo (11/12):** a migration **0318** da v6.6.2 já expande a fatura paga em mais de um movimento nas compras, na
 data de liquidação (379 de 380 na conferência real). O resíduo "fatura multi-movimento" do §2 e do §5 (item 8) deixa de
@@ -213,7 +216,7 @@ deslocar dinheiro entre categorias, e o fato-sombra **reusa a regra da 0318** em
 | # | Missão | Saída |
 |---|---|---|
 | M1 | Briefing aprovado (D1–D10 respondidas — §4-bis) | ✅ 11/12 |
-| M2 | Sondagem só `GET`: as duas contas de mesmo nome (qual o upload usa); nome da operação no detalhe da venda; **D10** — o que o arquivo do robô faz com as 69 contas de itens em mais de uma operação; a regra da 0318 aplicada ao grão número × dia × categoria do fato-sombra; custo da releitura das vendas antigas e **D9** — custo de 2022–2023 só com operação | ✅ 11/12 (§8); **checkpoint D9 + comissões com o Yan** |
+| M2 | Sondagem só `GET`: as duas contas de mesmo nome (qual o upload usa); nome da operação no detalhe da venda; **D10** — o que o arquivo do robô faz com as 69 contas de itens em mais de uma operação; a regra da 0318 aplicada ao grão número × dia × categoria do fato-sombra; custo da releitura das vendas antigas e **D9** — custo de 2022–2023 só com operação | ✅ 11/12 (§8); checkpoint respondido em 11/12: D9 = estender, D11 = comissões em "Sem operação" até o Monde |
 | M3 | Migration aditiva: caches de nomes (grupo, conta bancária, centro, operação e nome de pessoa — D6), tabelas-sombra (inclusive a foto diária de Contas a receber — D5), lista nominal dos 12 permanentes (D2), RPCs de regeneração-sombra (sem escrever nas dimensões, lock próprio) e de conferência fato × sombra; conferências novas em **tabelas próprias** (§8: sem patch destrutivo) | banco |
 | M4 | Carga: nomes (operação pelo relatório de vendas por produto), operação da venda pela chave nova ou antiga (sem releitura), Operação por lançamento × venda (§8 item 3), pagamentos direto ao fornecedor (§8 item 5), comissões e Operação antiga conforme o checkpoint | código |
 | M5 | Conferência de Centro de custo e Operação + conferência fato × sombra (real nova separada da lista nominal — D2) + "Sem operação" contada, sem alarme (D7) + alarmes + vigia | código |
@@ -288,4 +291,5 @@ estender.** Comissões: o Yan perguntou "como a RPA fazia?" — item 8.
    também não cita a conta. Casar pela venda só é possível onde a venda traz a lista de comissões (formato novo: 496 de
    3.686 pares): por pessoa + descrição, a soma bate com o robô em **377 de 496 (76%)**; respeitando repetições, 345; e em
    **27 casos a mesma descrição aparece em vendas de operações diferentes** (ambíguo por construção). ⇒ **A API não expõe
-   a ligação comissão → venda que a tela usa; a reprodução seria só aproximada.** Scripts `m2s`–`m2v`.
+   a ligação comissão → venda que a tela usa; a reprodução seria só aproximada.** Scripts `m2s`–`m2v`. ✅ Decidido em
+   11/12 (D11): pedir ao Monde + "Sem operação" até lá.
