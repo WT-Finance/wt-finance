@@ -1,6 +1,7 @@
 import type { MondeDb } from '../ingest'
 import type { DependenciasAlarme } from '../vendas-produto/conferencia'
 import type { AlarmeSombraApi, BaseSombra, TipoRegeneracaoSombra } from '@/lib/email/template'
+import { dataEmSP } from '@/lib/ingestao/grafo'
 import { abrirIncidente, resolverIncidente, marcarNotificado, comoAlarmeIngestao } from '@/lib/ingestao/alarme'
 import { enviarAlarmeIngestao } from '@/lib/email/alarme-ingestao'
 import {
@@ -14,7 +15,8 @@ import {
 // espelho (v6.6.2) e isolado dela. Dois tempos:
 //   1. SAÚDE (toda execução, só banco): regeneração parada (> 28 h ou inexistente) e sombra que ENCOLHEU viram alarme de
 //      estado; condição que sumiu resolve. Sombra que encolheu NÃO é conferida nesta execução.
-//   2. CONFERÊNCIA (só quando há regeneração mais nova que a última conferência da base): `monde_sb_conferir*`,
+//   2. CONFERÊNCIA (DIÁRIA: base sem conferência hoje (SP) e com regeneração do seu tipo concluída hoje (SP) — a regeneração
+//      roda pelo ciclo da 0324 (horário; mais de uma vez por dia), a conferência não): `monde_sb_conferir*`,
 //      classificação item a item (lista nominal, provisória, agregado, sem operação, em trânsito pela PROVA no banco;
 //      o resto passa pela Fase B sob o lock da API — releitura do detalhe e /logs, a mesma decisão da v6.6.2),
 //      gravação (`monde_sb_conferencia_gravar`) e alarme de estado por base (`reais > 0` abre; execução completa com
@@ -290,6 +292,9 @@ export function tabelasSemContagem(tipo: TipoRegeneracaoSombra, atual: Regenerac
     .filter((t) => contagemDe(atual.contagens, t.chaves) === null).map((t) => t.rotulo)
 }
 
+/** Dia ('YYYY-MM-DD') de um instante (ms) no fuso de São Paulo — o helper único `dataEmSP`, sem fatiar string ISO. */
+const diaSP = (ms: number): string => dataEmSP(new Date(ms).toISOString())
+
 function dataHoraSP(ms: number): string {
   const partes = new Intl.DateTimeFormat('pt-BR', {
     timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric',
@@ -303,7 +308,7 @@ export interface AvaliacaoSaude {
   /** Todas as condições de saúde PRESENTES agora; as ausentes resolvem. */
   parada: Partial<Record<TipoRegeneracaoSombra, Extract<AlarmeSombraApi, { motivo: 'parada' }>>>
   encolheu: Partial<Record<TipoRegeneracaoSombra, Extract<AlarmeSombraApi, { motivo: 'encolheu' }>>>
-  /** Bases cuja última conferência é anterior à regeneração mais recente do tipo e que NÃO estão bloqueadas. */
+  /** Bases sem conferência hoje (SP) e com regeneração do seu tipo concluída hoje (SP), que NÃO estão bloqueadas. */
   devidas: BaseSombra[]
   /** Bases cujo tipo de regeneração encolheu: não são conferidas nesta execução. */
   bloqueadas: BaseSombra[]
@@ -334,10 +339,12 @@ export function avaliarSaude(s: SaudeLida): AvaliacaoSaude {
   for (const base of BASES_SOMBRA) {
     const tipo = REGENERACAO_DA_BASE[base]
     if (encolheu[tipo]) { bloqueadas.push(base); continue }
-    const ultima = s.regeneracao[tipo][0]
-    if (!ultima) continue
+    // v6.6.3/M6a: a regeneração roda pelo ciclo (várias vezes por dia); a conferência segue DIÁRIA. Devida = sem conferência hoje (SP) E
+    // com regeneração do tipo da base concluída hoje (SP). "Hoje" = o dia SP do relógio do BANCO (`s.agora`).
+    const hoje = diaSP(s.agora)
+    if (!s.regeneracao[tipo].some((r) => diaSP(r.concluidaEm) === hoje)) continue
     const conf = s.conferencias[base]
-    if (conf === null || conf < ultima.concluidaEm) devidas.push(base)
+    if (conf === null || diaSP(conf) !== hoje) devidas.push(base)
   }
   const sem = s.regeneracao.operacao[0]?.avisos.linhas_venda_sem_operacao
   return { parada, encolheu, devidas, bloqueadas, linhasVendaSemOperacao: typeof sem === 'number' ? sem : null }

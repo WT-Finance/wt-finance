@@ -247,12 +247,32 @@ describe('saúde — parada e encolheu (puro)', () => {
     expect(t(o(899, 100))).toEqual(['Linhas da Operação: 1.000 → 899'])
     expect(t(o(0, 100))).toEqual(['Linhas da Operação: 1.000 → 0'])
   })
-  it('quando conferir: só a base cuja última conferência é anterior à regeneração do SEU tipo', () => {
+  it('M6a — conferência DIÁRIA: devida = sem conferência hoje (SP) E regeneração do tipo concluída hoje (SP)', () => {
+    const TODAS = ['fluxo', 'centro', 'contas-receber', 'operacao']
+    const todas = (t: string | null) => ({ fluxo: t, centro: t, 'contas-receber': t, operacao: t })
+    // conferência de ontem + regeneração de hoje ⇒ devida
+    expect(av({ conf: todas(CONF_ANT) }).devidas).toEqual(TODAS)
+    // conferência de hoje (03:59) + regeneração MAIS NOVA de hoje (tick das 04:02, depois da conferência) ⇒ NÃO devida
+    // (pela regra antiga — conferência anterior à última regeneração — seria devida)
+    const nova = reg('2026-12-11T04:02:00+00:00', CONT_P)
+    const novaO = reg('2026-12-11T04:02:00+00:00', CONT_O, { linhas_venda_sem_operacao: 100 })
+    expect(av({ principal: [nova, reg(REG_NOVA, CONT_P)], operacao: [novaO, reg(REG_NOVA, CONT_O)], conf: todas(CONF_NOVA) }).devidas).toEqual([])
+    // sem regeneração hoje (só a de ontem) ⇒ não devida, mesmo sem conferência hoje
+    const ontem = av({ principal: [reg(REG_ANT, CONT_P)], operacao: [reg(REG_ANT, CONT_O)], conf: todas(CONF_ANT) })
+    expect(ontem.devidas).toEqual([])
+    expect(av({ principal: [reg(REG_ANT, CONT_P)], operacao: [reg(REG_ANT, CONT_O)], conf: todas(null) }).devidas).toEqual([])
+    // o dia é o de SP: 02:30 UTC de 11/12 ainda é 10/12 em SP (regeneração de ontem), 03:00 UTC já é 11/12
+    expect(av({ principal: [reg('2026-12-11T02:30:00+00:00', CONT_P)], conf: todas(null) }).devidas).toEqual(['operacao'])
+    expect(av({ principal: [reg('2026-12-11T03:00:00+00:00', CONT_P)], conf: todas(null) }).devidas).toEqual(TODAS)
+    // a conferência de 02:30 UTC de 11/12 é de ONTEM em SP ⇒ continua devida
+    expect(av({ conf: todas('2026-12-11T02:30:00+00:00') }).devidas).toEqual(TODAS)
+  })
+  it('quando conferir: a regeneração é do SEU tipo (por base) e o dia é o critério', () => {
     expect(av().devidas).toEqual(['fluxo', 'centro', 'contas-receber', 'operacao'])
     expect(av({ conf: { fluxo: CONF_NOVA, centro: CONF_NOVA, 'contas-receber': CONF_NOVA, operacao: CONF_NOVA } }).devidas).toEqual([])
     expect(av({ conf: { fluxo: null, centro: CONF_NOVA, 'contas-receber': CONF_NOVA, operacao: CONF_NOVA } }).devidas).toEqual(['fluxo'])
     expect(av({ conf: { fluxo: CONF_NOVA, centro: CONF_NOVA, 'contas-receber': CONF_NOVA } }).devidas).toEqual(['operacao'])
-    // a regeneração da Operação mais velha que a conferência da Operação não a torna devida
+    // a Operação só tem regeneração de ontem (nenhuma hoje) ⇒ não devida
     const so = av({ operacao: [reg(REG_ANT, CONT_O)], conf: { fluxo: CONF_NOVA, centro: CONF_NOVA, 'contas-receber': CONF_NOVA, operacao: CONF_NOVA } })
     expect(so.devidas).toEqual([])
   })

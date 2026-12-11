@@ -1021,6 +1021,7 @@ export type Database = {
       monde_pessoa_obter: { Args: { p_ids: string[] }; Returns: Json }
       monde_pessoa_registrar: { Args: { p_pessoas: Json }; Returns: number }
       monde_refresh_mv: { Args: never; Returns: undefined }
+      monde_sb_ciclo: { Args: never; Returns: Json }
       monde_sb_conferencia_gravar: {
         Args: { p_base: string; p_resultado: Json }
         Returns: Json
@@ -1045,6 +1046,10 @@ export type Database = {
         Returns: number
       }
       monde_sb_pessoas_pendentes: { Args: { p_limite: number }; Returns: Json }
+      monde_sb_projecao_sincronizar: {
+        Args: { p_completa?: boolean }
+        Returns: Json
+      }
       monde_sb_prova: {
         Args: { p_base: string; p_numeros: string[] }
         Returns: Json
