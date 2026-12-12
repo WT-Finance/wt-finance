@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { ZodType } from 'zod'
 import { toCentavos, toNum, toStr } from '@/lib/carga/coercao'
 import {
-  zContaLista, zContaDetalhe, zMovimentacao, zCategoria,
+  zContaLista, zContaDetalhe, zMovimentacao, zCategoria, RE_UUID,
   type ContaListaApi, type ContaDetalheApi, type MovimentacaoApi,
 } from './schemas'
 
@@ -160,6 +160,72 @@ export function transformarListaContas(itens: readonly unknown[]): ContaListaPay
     vistos.add(p.id)
     return p
   })
+}
+
+// ── Nomes da sombra das bases financeiras (v6.6.3) ──────────────────────────────────────────
+// Os detalhes trazem `{id, name}` nas referências. O `raw` continua sem nome (allowlist); os nomes saem por aqui,
+// vão para `monde.sb_*` por `monde_sb_nomes_upsert` e NUNCA para erro, log, resumo ou resposta da rota.
+export type TipoNome = 'conta_bancaria' | 'centro_custo' | 'operacao' | 'pessoa'
+export const TIPOS_NOME: readonly TipoNome[] = ['conta_bancaria', 'centro_custo', 'operacao', 'pessoa']
+export interface ItemNome { id: string; nome: string }
+/** Nomes acumulados e deduplicados por tipo (id → nome; o último vence). */
+export type NomesAcumulados = Record<TipoNome, Map<string, string>>
+
+export function novosNomes(): NomesAcumulados {
+  return { conta_bancaria: new Map(), centro_custo: new Map(), operacao: new Map(), pessoa: new Map() }
+}
+
+/** `{id, name}` só se o id é uuid e o nome é texto não vazio (depois do trim). Qualquer outra forma = null. */
+function refComNome(v: unknown): { id: string; nome: string } | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  if (typeof o.id !== 'string' || !RE_UUID.test(o.id)) return null
+  if (typeof o.name !== 'string') return null
+  const nome = o.name.trim()
+  return nome === '' ? null : { id: o.id.toLowerCase(), nome }
+}
+
+function somar(acum: NomesAcumulados, tipo: TipoNome, v: unknown): void {
+  const r = refComNome(v)
+  if (r) acum[tipo].set(r.id, r.nome)
+}
+
+/** Nomes de um corpo de `/bills/{id}` (corpo CRU da API, antes do schema): pessoa, conta bancária, operação e centros de custo. */
+export function nomesDoDetalheConta(corpo: unknown, acum: NomesAcumulados = novosNomes()): NomesAcumulados {
+  if (typeof corpo !== 'object' || corpo === null) return acum
+  const c = corpo as Record<string, unknown>
+  somar(acum, 'pessoa', c.person)
+  somar(acum, 'conta_bancaria', c.account)
+  somar(acum, 'operacao', c.operation)
+  const ap = c.apportionments
+  const rateios = typeof ap === 'object' && ap !== null ? (ap as Record<string, unknown>).per_cost_center : null
+  if (Array.isArray(rateios)) {
+    for (const r of rateios) {
+      if (typeof r === 'object' && r !== null) somar(acum, 'centro_custo', (r as Record<string, unknown>).cost_center)
+    }
+  }
+  return acum
+}
+
+/** Nomes de um corpo de `/account_movements/{id}`: só a conta bancária. */
+export function nomesDoDetalheMovimento(corpo: unknown, acum: NomesAcumulados = novosNomes()): NomesAcumulados {
+  if (typeof corpo === 'object' && corpo !== null) somar(acum, 'conta_bancaria', (corpo as Record<string, unknown>).account)
+  return acum
+}
+
+export interface ItemNomeConta { id: string; nome: string; extra: { tipo: string | null; ativa: boolean | null } }
+
+/** Item de `/accounts` (já projetado em id/description/kind/active) → item de nome com `extra`; inválido = null. */
+export function itemNomeContaBancaria(item: unknown): ItemNomeConta | null {
+  const r = refComNome(typeof item === 'object' && item !== null ? { ...(item as Record<string, unknown>), name: (item as Record<string, unknown>).description } : null)
+  if (!r) return null
+  const o = item as Record<string, unknown>
+  return { id: r.id, nome: r.nome, extra: { tipo: typeof o.kind === 'string' ? o.kind : null, ativa: typeof o.active === 'boolean' ? o.active : null } }
+}
+
+/** Item de `/cost_centers` (id/description) → `{id, nome}`; inválido = null. */
+export function itemNomeCentroCusto(item: unknown): ItemNome | null {
+  return refComNome(typeof item === 'object' && item !== null ? { ...(item as Record<string, unknown>), name: (item as Record<string, unknown>).description } : null)
 }
 
 // ── Detalhe de conta ────────────────────────────────────────────────────────────────────────

@@ -376,6 +376,7 @@ export type Database = {
       estante_remover_livro: { Args: { p_id: number }; Returns: Json }
       excluir_cliente_corp: { Args: { p_id: number }; Returns: Json }
       fatura_emissao_existentes: { Args: { p_refs: string[] }; Returns: Json }
+      fonte_bases: { Args: never; Returns: Json }
       gerencial_desfazer_linha: { Args: { p_diario_id: number }; Returns: Json }
       gerencial_desfazer_lote: { Args: { p_lote: number }; Returns: Json }
       gerencial_historico_lote: { Args: { p_lote: number }; Returns: Json }
@@ -1021,6 +1022,50 @@ export type Database = {
       monde_pessoa_obter: { Args: { p_ids: string[] }; Returns: Json }
       monde_pessoa_registrar: { Args: { p_pessoas: Json }; Returns: number }
       monde_refresh_mv: { Args: never; Returns: undefined }
+      monde_sb_ciclo: { Args: never; Returns: Json }
+      monde_sb_conferencia_gravar: {
+        Args: { p_base: string; p_resultado: Json }
+        Returns: Json
+      }
+      monde_sb_conferir: { Args: { p_base: string }; Returns: Json }
+      monde_sb_conferir_operacao: { Args: never; Returns: Json }
+      monde_sb_movimentos_pendentes: {
+        Args: { p_limite: number }
+        Returns: Json
+      }
+      monde_sb_nomes_operacao_relatorio: { Args: never; Returns: Json }
+      monde_sb_nomes_upsert: {
+        Args: { p_itens: Json; p_tipo: string }
+        Returns: Json
+      }
+      monde_sb_operacao_numeros: {
+        Args: { p_ate: string; p_de: string }
+        Returns: Json
+      }
+      monde_sb_pendencia_falha: {
+        Args: { p_ids: string[]; p_motivo: string; p_tipo: string }
+        Returns: number
+      }
+      monde_sb_pessoas_pendentes: { Args: { p_limite: number }; Returns: Json }
+      monde_sb_projecao_sincronizar: {
+        Args: { p_completa?: boolean }
+        Returns: Json
+      }
+      monde_sb_prova: {
+        Args: { p_base: string; p_numeros: string[] }
+        Returns: Json
+      }
+      monde_sb_regenerar: { Args: never; Returns: Json }
+      monde_sb_regenerar_operacao: { Args: never; Returns: Json }
+      monde_sb_saude: { Args: never; Returns: Json }
+      monde_sb_vendas_ausentes_pendentes: {
+        Args: { p_limite: number }
+        Returns: Json
+      }
+      monde_sb_vendas_operacao_upsert: {
+        Args: { p_itens: Json }
+        Returns: Json
+      }
       monde_vendas_ausentes: {
         Args: { p_from: string; p_numeros: string[]; p_to: string }
         Returns: Json

@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('server-only', () => ({}))
 
 import {
-  queryListaContas, queryMovimentacoes, queryCategorias, queryLogsRecurso,
+  queryListaContas, queryMovimentacoes, queryCategorias, queryLogsRecurso, queryContasBancarias, queryCentrosCusto,
   criarClienteMonde, queryListaVendas, queryAlteradasDesde, queryRelatorioVendasPorProduto, OrcamentoEsgotado, ErroMonde, ErroTransitorio, STATUS_LISTA, INTERVALO_MS, BASE_URL_V3,
 } from './client'
 
@@ -218,6 +218,57 @@ describe('criarClienteMonde — métodos da v6.6.2', () => {
     const p1 = await c.listarMovimentacoes('2026-12-04', '2026-12-04', null)
     await c.listarMovimentacoes('2026-12-04', '2026-12-04', p1.pagination.next_cursor ?? null)
     expect(amb.chamadas[1].url).toBe(`${BASE_URL_V3}/account_movements?date_field=movement_date&date_from=2026-12-04&date_to=2026-12-04&size=50&cursor=cur`)
+  })
+})
+
+// ── v6.6.3: nomes da sombra (/accounts e /cost_centers) ────────────────────────────────────────
+describe('criarClienteMonde — nomes da v6.6.3', () => {
+  const conta = (n: string) => ({
+    id: `00000000-0000-4000-8000-00000000000${n}`, description: `Banco ${n}`, kind: 'checking', active: true,
+    agency: 'AGENCIA-SECRETA', account_number: 'NUMERO-SECRETO', pix_key: 'PIX-SECRETO',
+  })
+
+  it('queries: só size e cursor', () => {
+    expect(queryContasBancarias(null)).toBe('size=50')
+    expect(queryContasBancarias('c')).toBe('size=50&cursor=c')
+    expect(queryCentrosCusto(null)).toBe('size=50')
+    expect(queryCentrosCusto('c')).toBe('size=50&cursor=c')
+  })
+
+  it('listarContasBancarias: /accounts paginado por cursor, conta a página de LISTA e devolve SÓ id/description/kind/active', async () => {
+    const amb = ambiente([
+      { status: 200, body: { data: [conta('1')], pagination: { has_next_page: true, next_cursor: 'cur' } } },
+      { status: 200, body: { data: [conta('2')], pagination: { has_next_page: false, next_cursor: null } } },
+    ])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    const p1 = await c.listarContasBancarias(null)
+    const p2 = await c.listarContasBancarias(p1.pagination.next_cursor ?? null)
+    expect(amb.chamadas[0].url).toBe(`${BASE_URL_V3}/accounts?size=50`)
+    expect(amb.chamadas[1].url).toBe(`${BASE_URL_V3}/accounts?size=50&cursor=cur`)
+    expect(p1.pagination.next_cursor).toBe('cur')
+    expect(p1.data).toEqual([{ id: conta('1').id, description: 'Banco 1', kind: 'checking', active: true }])
+    expect(JSON.stringify([p1, p2])).not.toContain('SECRET')
+    expect(c.paginasLista).toBe(2)
+  })
+
+  it('listarCentrosCusto: /cost_centers, só id/description, conta a página de LISTA', async () => {
+    const amb = ambiente([{ status: 200, body: { data: [{ id: 'a', description: 'Centro', color: 'x', extra: 'SECRETO' }], pagination: { has_next_page: false } } }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    const p = await c.listarCentrosCusto(null)
+    expect(amb.chamadas[0].url).toBe(`${BASE_URL_V3}/cost_centers?size=50`)
+    expect(p.data).toEqual([{ id: 'a', description: 'Centro' }])
+    expect(c.paginasLista).toBe(1)
+  })
+
+  it('404 e envelope malformado lançam; orçamento esgotado não chama a rede', async () => {
+    const amb = ambiente([{ status: 404 }, { status: 200, body: { data: 'oops' } }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    await expect(c.listarContasBancarias(null)).rejects.toMatchObject({ status: 404 })
+    await expect(c.listarCentrosCusto(null)).rejects.toThrow(/formato inesperado/)
+    const amb2 = ambiente([{ status: 200, body: PAGINA }])
+    const c2 = criarClienteMonde({ fetchImpl: amb2.fetchImpl, agora: amb2.agora, dormir: amb2.dormir, prazo: amb2.agora() - 1 })
+    await expect(c2.listarContasBancarias(null)).rejects.toBeInstanceOf(OrcamentoEsgotado)
+    expect(amb2.chamadas).toHaveLength(0)
   })
 })
 

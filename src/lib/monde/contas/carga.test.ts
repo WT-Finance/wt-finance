@@ -12,6 +12,8 @@ import {
   CT_PEDIDO_MOVIMENTOS_PROX, CT_PEDIDO_ABERTAS, CT_VARREDURA_INICIO, CT_VARREDURA_ABERTA, CT_HISTORICO, CT_PODA_DIA,
   TETO_PAGINAS_VARREDURA, TETO_PAGINAS_DIA, CT_HISTORICO_CONCLUIDO_EM, CT_DESCOBERTA_DIAS, FILA_FORMATO_CONSECUTIVOS_MAX, RESERVA_RELEITURA_DIA_MS, lerDetalhesDeContas, buscarContasPorNumero,
   REFERENCIAS_MAX, REFERENCIAS_MARGEM_MS, RESERVA_PARA_FILA_MS, SOLTOS_LOTE, HISTORICO_INICIO_MES,
+  CT_NOMES_DIA, CT_NOMES_FALHA_EM, PESSOAS_MAX, MOVIMENTOS_SOMBRA_MAX, RESERVA_SOMBRA_MS, VENDAS_AUSENTES_MAX,
+  executarCargaContasAnterior, CT_ANTERIOR,
   type ResumoCargaContas,
 } from './carga'
 
@@ -29,6 +31,7 @@ const BASE: Record<string, string> = {
   [CT_VARREDURA_ABERTA]: '',
   [CT_HISTORICO]: 'concluido',
   [CT_PODA_DIA]: HOJE,
+  [CT_NOMES_DIA]: HOJE,
 }
 const sem = (...chaves: string[]) => Object.fromEntries(Object.entries(BASE).filter(([k]) => !chaves.includes(k)))
 
@@ -92,6 +95,13 @@ function criarDb(inicial: Record<string, string> = BASE, handlers: Record<string
         case 'monde_ct_referencias_tentadas': return { data: (args.p_ids as unknown[]).length, error: null }
         case 'monde_ct_fila_enfileirar': return { data: (args.p_ids as unknown[]).length, error: null }
         case 'monde_ct_podar': return { data: {}, error: null }
+        case 'monde_sb_nomes_upsert': return { data: { tipo: args.p_tipo, recebidos: (args.p_itens as unknown[]).length, inseridos: 0, atualizados: 0, inalterados: 0 }, error: null }
+        case 'monde_sb_nomes_operacao_relatorio': return { data: { recebidos: 0, inseridos: 0, atualizados: 0, inalterados: 0 }, error: null }
+        case 'monde_sb_pessoas_pendentes': return { data: { itens: [], pendentes: 0, travados: 0 }, error: null }
+        case 'monde_sb_movimentos_pendentes': return { data: { itens: [], pendentes: 0, travados: 0 }, error: null }
+        case 'monde_sb_vendas_ausentes_pendentes': return { data: { itens: [], pendentes: 0, travados: 0 }, error: null }
+        case 'monde_sb_vendas_operacao_upsert': return { data: { recebidos: (args.p_itens as unknown[]).length, inseridos: 0, atualizados: 0, inalterados: 0 }, error: null }
+        case 'monde_sb_pendencia_falha': return { data: (args.p_ids as unknown[]).length, error: null }
         default: return { data: null, error: { message: `rpc inesperada ${fn}` } }
       }
     },
@@ -106,6 +116,9 @@ interface ClienteFalso {
   categorias?: (cursor: string | null) => Pagina | Error
   detalheConta?: (id: string) => Record<string, unknown> | null | Error
   detalheMov?: (id: string) => Record<string, unknown> | null | Error
+  detalheVenda?: (id: string) => { detalhe: Record<string, unknown>; raw: unknown } | Error
+  contasBancarias?: (cursor: string | null) => Pagina | Error
+  centrosCusto?: (cursor: string | null) => Pagina | Error
   resta?: () => number
 }
 function criarCliente(f: ClienteFalso = {}) {
@@ -116,11 +129,14 @@ function criarCliente(f: ClienteFalso = {}) {
   const listarCategorias = dec(f.categorias, pag([]))
   const detalheConta = dec(f.detalheConta, null as Record<string, unknown> | null)
   const detalheMovimentacao = dec(f.detalheMov, null as Record<string, unknown> | null)
+  const detalheVenda = dec(f.detalheVenda, { detalhe: {}, raw: {} } as { detalhe: Record<string, unknown>; raw: unknown })
+  const listarContasBancarias = dec(f.contasBancarias, pag([]))
+  const listarCentrosCusto = dec(f.centrosCusto, pag([]))
   const cliente = {
-    listarContas, listarMovimentacoes, listarCategorias, detalheConta, detalheMovimentacao,
+    listarContas, listarMovimentacoes, listarCategorias, detalheConta, detalheMovimentacao, detalheVenda, listarContasBancarias, listarCentrosCusto,
     restaMs: f.resta ?? (() => 120_000),
   } as unknown as ClienteMonde
-  return { cliente, listarContas, listarMovimentacoes, listarCategorias, detalheConta, detalheMovimentacao }
+  return { cliente, listarContas, listarMovimentacoes, listarCategorias, detalheConta, detalheMovimentacao, detalheVenda, listarContasBancarias, listarCentrosCusto }
 }
 
 const rodar = (db: MondeDb, cliente: ClienteMonde, extra: { historicoPaginas?: number } = {}): Promise<ResumoCargaContas> =>
@@ -1105,5 +1121,842 @@ describe('janela das referências (0317) × início do histórico', () => {
     )
     const m = sql.match(/v_desde\s+CONSTANT\s+date\s*:=\s*DATE\s+'(\d{4}-\d{2}-\d{2})'/)
     expect(m?.[1]).toBe(`${HISTORICO_INICIO_MES}-01`)
+  })
+})
+
+// ── v6.6.3: sombra das bases financeiras ───────────────────────────────────────────────────────
+const U_PESSOA = uid(900)
+const U_BANCO = uid(901)
+const U_OPER = uid(902)
+const U_CC = uid(903)
+
+const detalheComNomes = (id: string, extra: Record<string, unknown> = {}) => ({
+  ...detalheApi(id),
+  person: { id: U_PESSOA, name: ' PESSOA-SECRETA ' },
+  account: { id: U_BANCO, name: 'BANCO-SECRETO' },
+  operation: { id: U_OPER, name: 'OPERACAO-SECRETA' },
+  apportionments: { per_cost_center: [{ percentage: 100, amount: 10, cost_center: { id: U_CC, name: 'CENTRO-SECRETO' } }] },
+  ...extra,
+})
+const movComConta = (id: string) => ({ id, date: HOJE, amount: -10, transaction_kind: 'debit', description: 'x', account: { id: U_BANCO, name: 'BANCO-SECRETO' } })
+const pendPessoas = (itens: [string, string][]) => () => ({ itens: itens.map(([p, c]) => ({ pessoa_id: p, conta_id: c })), pendentes: itens.length + 5, travados: 2 })
+const pendMovs = (ids: string[]) => () => ({ itens: ids.map((id) => ({ id, data: HOJE })), pendentes: ids.length + 7, travados: 1 })
+const falhasMarcadas = (t: ReturnType<typeof criarDb>) =>
+  t.de('monde_sb_pendencia_falha').map((x) => [x.args.p_tipo, x.args.p_motivo, x.args.p_ids] as const)
+const nomesGravados = (t: ReturnType<typeof criarDb>, tipo: string) =>
+  t.de('monde_sb_nomes_upsert').filter((x) => x.args.p_tipo === tipo).map((x) => x.args.p_itens)
+
+describe('sombra — extração de nomes dos detalhes lidos', () => {
+  it('fila: 1 chamada de nomes por tipo, deduplicada, SEM `extra`, com trim; o raw continua sem nome', async () => {
+    const t = criarDb(BASE, {}, fila([1], [2]))
+    const c = criarCliente({ detalheConta: (id) => detalheComNomes(id) })
+    const r = await rodar(t.db, c.cliente)
+    const chamadas = t.de('monde_sb_nomes_upsert')
+    expect(chamadas.map((x) => x.args.p_tipo)).toEqual(['conta_bancaria', 'centro_custo', 'operacao', 'pessoa'])
+    expect(nomesGravados(t, 'pessoa')).toEqual([[{ id: U_PESSOA, nome: 'PESSOA-SECRETA' }]])
+    expect(nomesGravados(t, 'conta_bancaria')).toEqual([[{ id: U_BANCO, nome: 'BANCO-SECRETO' }]])
+    expect(nomesGravados(t, 'centro_custo')).toEqual([[{ id: U_CC, nome: 'CENTRO-SECRETO' }]])
+    expect(nomesGravados(t, 'operacao')).toEqual([[{ id: U_OPER, nome: 'OPERACAO-SECRETA' }]])
+    expect(r.sombra.nomes).toEqual({ conta_bancaria: 1, centro_custo: 1, operacao: 1, pessoa: 1 })
+    // o `raw` guardado nunca leva nome
+    expect(JSON.stringify(t.de('monde_ct_contas_detalhe_upsert').map((x) => x.args))).not.toContain('SECRET')
+    expect(r.erros).toEqual([])
+  })
+
+  it('objeto sem `name`, com name vazio ou sem objeto não gera nome nem chamada', async () => {
+    const t = criarDb(BASE, {}, fila([1]))
+    const c = criarCliente({
+      detalheConta: (id) => ({
+        ...detalheApi(id), person: { id: U_PESSOA }, account: { id: U_BANCO, name: '   ' }, operation: null,
+        apportionments: { per_cost_center: [{ percentage: 100, amount: 10, cost_center: { id: U_CC, name: 5 } }] },
+      }),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_sb_nomes_upsert')).toHaveLength(0)
+    expect(r.detalhes).toBe(1)
+  })
+
+  it('falha do upsert de nomes NÃO derruba o lote nem o passo: vira contagem tipo:CÓDIGO, sem o nome', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_nomes_upsert: (a) => (a.p_tipo === 'pessoa' ? erroBanco('NOME_INVALIDO: PESSOA-SECRETA', '22023') : { recebidos: 1 }),
+    }, fila([1]))
+    const c = criarCliente({ detalheConta: (id) => detalheComNomes(id) })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.detalhes).toBe(1)
+    expect(r.erros).toEqual([])
+    expect(r.sombra.erros_nome).toEqual({ 'pessoa:NOME_INVALIDO': 1 })
+    expect(r.sombra.nomes.pessoa).toBe(0)
+    expect(r.sombra.nomes.conta_bancaria).toBe(1)
+    expect(JSON.stringify(r)).not.toContain('SECRET')
+  })
+
+  it('movimento solto: a conta bancária do detalhe vai para os nomes', async () => {
+    const t = criarDb(BASE, {
+      monde_ct_movimentos_sem_detalhe: () => [{ id: uid(5), data: HOJE }],
+    })
+    const c = criarCliente({ detalheMov: (id) => movComConta(id) })
+    const r = await rodar(t.db, c.cliente)
+    expect(nomesGravados(t, 'conta_bancaria')).toEqual([[{ id: U_BANCO, nome: 'BANCO-SECRETO' }]])
+    expect(r.movimentos_soltos).toBe(1)
+  })
+
+  it('movimento de referência (passoReferencias): a conta bancária do detalhe vai para os nomes', async () => {
+    const t = criarDb(BASE, {
+      monde_ct_referencias_pendentes: () => ({ contas: [], movimentos: [uid(6)], ausentes: { contas: 0, movimentos: 1 } }),
+    })
+    const c = criarCliente({ detalheMov: (id) => movComConta(id) })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.referencias.movimentos).toBe(1)
+    expect(nomesGravados(t, 'conta_bancaria')).toEqual([[{ id: U_BANCO, nome: 'BANCO-SECRETO' }]])
+  })
+
+  it('a conferência (lerDetalhesDeContas) NÃO grava nomes: a extração é só do tick', async () => {
+    const t = criarDb(BASE)
+    const c = criarCliente({ detalheConta: (id) => detalheComNomes(id) })
+    const r = await lerDetalhesDeContas({ db: t.db, cliente: c.cliente, ids: [uid(1)], agora })
+    expect(r.lidas).toBe(1)
+    expect(t.de('monde_sb_nomes_upsert')).toHaveLength(0)
+  })
+})
+
+describe('sombra — privacidade (D6)', () => {
+  it('resumo, erros, log e chamadas de falha nunca carregam nome', async () => {
+    const logs: string[] = []
+    const t = criarDb(BASE, {
+      monde_sb_nomes_upsert: () => erroBanco('NOME_INVALIDO: BANCO-SECRETO PESSOA-SECRETA', '22023'),
+      monde_sb_pessoas_pendentes: pendPessoas([[U_PESSOA, uid(1)], [uid(910), uid(2)]]),
+      monde_sb_movimentos_pendentes: pendMovs([uid(5)]),
+    }, fila([3, 0, 0]))
+    const c = criarCliente({
+      detalheConta: (id) => id === uid(3) ? detalheComNomes(id, { transaction_kind: 'NOME-SECRETO' })
+        : id === uid(2) ? new ErroMonde(500, 'bill') : detalheComNomes(id),
+      detalheMov: (id) => movComConta(id),
+    })
+    const r = await executarCargaContas({ db: t.db, cliente: c.cliente, agora, onLog: (m) => logs.push(m) })
+    const tudo = JSON.stringify({ r, logs, falhas: t.de('monde_ct_fila_falha'), pend: t.de('monde_sb_pendencia_falha') })
+    expect(tudo).not.toContain('SECRET')
+    expect(Object.keys(r.sombra.erros_nome).length).toBeGreaterThan(0)
+  })
+
+  it('pessoa só vai a `monde_sb_nomes_upsert` como {id, nome}', async () => {
+    const t = criarDb(BASE, { monde_sb_pessoas_pendentes: pendPessoas([[U_PESSOA, uid(1)]]) })
+    const c = criarCliente({ detalheConta: (id) => detalheComNomes(id, { person: { id: U_PESSOA, name: 'Fulano', email: 'f@x.com', document: '1' } }) })
+    await rodar(t.db, c.cliente)
+    expect(nomesGravados(t, 'pessoa')).toEqual([[{ id: U_PESSOA, nome: 'Fulano' }]])
+  })
+})
+
+describe('sombra — nomes do dia', () => {
+  const lista = (id: number, descricao: string, kind = 'checking', active = true) => ({ id: uid(id), description: descricao, kind, active })
+
+  it('lista /accounts e /cost_centers (todas as páginas), grava com extra só nas contas, chama o relatório de operações e marca o dia', async () => {
+    const t = criarDb(sem(CT_NOMES_DIA), { monde_sb_nomes_operacao_relatorio: () => ({ recebidos: 12, inseridos: 0, atualizados: 0, inalterados: 12 }) })
+    const c = criarCliente({
+      contasBancarias: (cur) => (cur === null ? pag([lista(1, 'Banco A')], 'p2') : pag([lista(2, 'Caixa', 'cash', false), { id: 'x', description: 'id ruim' }, { id: uid(7), description: '  ' }])),
+      centrosCusto: () => pag([{ id: uid(3), description: 'Centro Y' }]),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(c.listarContasBancarias).toHaveBeenCalledTimes(2)
+    expect(c.listarCentrosCusto).toHaveBeenCalledTimes(1)
+    // as 3 páginas entram no contador de páginas de lista (as outras vêm da descoberta, igual nas duas execuções)
+    const semNomes = await rodar(criarDb(BASE).db, criarCliente().cliente)
+    expect(r.paginas_lista - semNomes.paginas_lista).toBe(3)
+    expect(nomesGravados(t, 'conta_bancaria')).toEqual([[
+      { id: uid(1), nome: 'Banco A', extra: { tipo: 'checking', ativa: true } },
+      { id: uid(2), nome: 'Caixa', extra: { tipo: 'cash', ativa: false } },
+    ]])
+    expect(nomesGravados(t, 'centro_custo')).toEqual([[{ id: uid(3), nome: 'Centro Y' }]])
+    expect(t.de('monde_sb_nomes_operacao_relatorio')).toHaveLength(1)
+    expect(t.ctl.get(CT_NOMES_DIA)).toBe(HOJE)
+    expect(r.sombra.nomes_do_dia).toEqual({ feito: true, contas_bancarias: 2, centros_custo: 1, operacoes: 12, descartados: 2, em_espera: false })
+    expect(r.erros).toEqual([])
+  })
+
+  it('lista com itens mas nenhum válido (a forma da API mudou): erro do passo, nada gravado, dia não marcado', async () => {
+    const t = criarDb(sem(CT_NOMES_DIA))
+    const c = criarCliente({ contasBancarias: () => pag([{ id: uid(1), name: 'campo errado' }, { id: uid(2) }]) })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.ctl.has(CT_NOMES_DIA)).toBe(false)
+    expect(t.de('monde_sb_nomes_upsert')).toHaveLength(0)
+    expect(t.de('monde_sb_nomes_operacao_relatorio')).toHaveLength(0)
+    expect(r.sombra.nomes_do_dia.descartados).toBe(2)
+    expect(r.erros.join(' ')).toContain('nomes do dia')
+    expect(JSON.stringify(r)).not.toContain('campo errado')
+  })
+
+  it('falha ⇒ espera de 2 h: +15 min não relista, +2 h tenta de novo e o sucesso marca o dia', async () => {
+    const t = criarDb(sem(CT_NOMES_DIA))
+    let falhar = true
+    const c = criarCliente({ contasBancarias: () => (falhar ? new ErroMonde(500, 'accounts') : pag([{ id: uid(1), description: 'Banco A', kind: 'checking', active: true }])) })
+    const em = (min: number) => () => new Date(AGORA.getTime() + min * 60_000)
+    const r0 = await executarCargaContas({ db: t.db, cliente: c.cliente, agora })
+    expect(c.listarContasBancarias).toHaveBeenCalledTimes(1)
+    expect(r0.sombra.nomes_do_dia.em_espera).toBe(false)
+    expect(t.ctl.get(CT_NOMES_FALHA_EM)).toBe(AGORA.toISOString())
+    expect(t.ctl.has(CT_NOMES_DIA)).toBe(false)
+
+    const r1 = await executarCargaContas({ db: t.db, cliente: c.cliente, agora: em(15) })
+    expect(c.listarContasBancarias).toHaveBeenCalledTimes(1)
+    expect(r1.sombra.nomes_do_dia.em_espera).toBe(true)
+
+    falhar = false
+    const r2 = await executarCargaContas({ db: t.db, cliente: c.cliente, agora: em(120) })
+    expect(c.listarContasBancarias).toHaveBeenCalledTimes(2)
+    expect(r2.sombra.nomes_do_dia.feito).toBe(true)
+    expect(t.ctl.get(CT_NOMES_DIA)).toBe(HOJE)
+  })
+
+  it('falha de gravação e lista sem item válido também entram na espera', async () => {
+    const t = criarDb(sem(CT_NOMES_DIA), { monde_sb_nomes_upsert: () => erroBanco('X_ERRO: y', '22023') })
+    const c = criarCliente({ contasBancarias: () => pag([{ id: uid(1), description: 'Banco A' }]) })
+    await rodar(t.db, c.cliente)
+    expect(t.ctl.get(CT_NOMES_FALHA_EM)).toBe(AGORA.toISOString())
+    const t2 = criarDb(sem(CT_NOMES_DIA))
+    await rodar(t2.db, criarCliente({ contasBancarias: () => pag([{ id: uid(1) }]) }).cliente)
+    expect(t2.ctl.get(CT_NOMES_FALHA_EM)).toBe(AGORA.toISOString())
+  })
+
+  it('lista vazia é legítima: marca o dia', async () => {
+    const t = criarDb(sem(CT_NOMES_DIA))
+    await rodar(t.db, criarCliente().cliente)
+    expect(t.ctl.get(CT_NOMES_DIA)).toBe(HOJE)
+  })
+
+  it('1×/dia no fuso de São Paulo: 23:30 de 04/12 (02:30Z de 05/12) ainda é o mesmo dia; 00:30 de 05/12 lista de novo', async () => {
+    const a = criarCliente()
+    const antes = new Date('2026-12-05T02:30:00Z') // 23:30 em SP de 04/12
+    await executarCargaContas({ db: criarDb({ ...BASE, [CT_NOMES_DIA]: HOJE }).db, cliente: a.cliente, agora: () => antes })
+    expect(a.listarContasBancarias).not.toHaveBeenCalled()
+    const b = criarCliente()
+    const depois = new Date('2026-12-05T03:30:00Z') // 00:30 em SP de 05/12
+    const t = criarDb({ ...BASE, [CT_NOMES_DIA]: HOJE })
+    await executarCargaContas({ db: t.db, cliente: b.cliente, agora: () => depois })
+    expect(b.listarContasBancarias).toHaveBeenCalledTimes(1)
+    expect(t.ctl.get(CT_NOMES_DIA)).toBe('2026-12-05')
+  })
+
+  it('segunda execução no mesmo dia não lista de novo', async () => {
+    const t = criarDb(sem(CT_NOMES_DIA))
+    const c = criarCliente({ contasBancarias: () => pag([lista(1, 'Banco A')]) })
+    await rodar(t.db, c.cliente)
+    await rodar(t.db, c.cliente)
+    expect(c.listarContasBancarias).toHaveBeenCalledTimes(1)
+  })
+
+  it('sem saldo de tempo: não lista e NÃO marca o dia', async () => {
+    const t = criarDb(sem(CT_NOMES_DIA))
+    const c = criarCliente({ resta: () => RESERVA_SOMBRA_MS })
+    await rodar(t.db, c.cliente)
+    expect(c.listarContasBancarias).not.toHaveBeenCalled()
+    expect(t.ctl.has(CT_NOMES_DIA)).toBe(false)
+  })
+
+  it('falha na gravação dos nomes: não chama o relatório, não marca o dia e vira erro do passo (sem nome)', async () => {
+    const t = criarDb(sem(CT_NOMES_DIA), { monde_sb_nomes_upsert: () => erroBanco('X_ERRO: Banco A', '22023') })
+    const c = criarCliente({ contasBancarias: () => pag([lista(1, 'Banco A')]) })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_sb_nomes_operacao_relatorio')).toHaveLength(0)
+    expect(t.ctl.has(CT_NOMES_DIA)).toBe(false)
+    expect(r.erros.join(' ')).toContain('nomes do dia')
+    expect(JSON.stringify(r)).not.toContain('Banco A')
+  })
+
+  it('falha do relatório de operações ou da API: o dia não é marcado', async () => {
+    const t = criarDb(sem(CT_NOMES_DIA), { monde_sb_nomes_operacao_relatorio: () => erroBanco('RELATORIO_FALHOU: x', '22023') })
+    await rodar(t.db, criarCliente({ contasBancarias: () => pag([lista(1, 'Banco A')]) }).cliente)
+    expect(t.ctl.has(CT_NOMES_DIA)).toBe(false)
+    const t2 = criarDb(sem(CT_NOMES_DIA))
+    const r2 = await rodar(t2.db, criarCliente({ centrosCusto: () => new ErroMonde(500, 'cost_centers') }).cliente)
+    expect(t2.ctl.has(CT_NOMES_DIA)).toBe(false)
+    expect(r2.erros.join(' ')).toContain('nomes do dia')
+  })
+})
+
+describe('sombra — pessoas', () => {
+  it('pede PESSOAS_MAX; sem nome ⇒ sem_nome, 404 ⇒ nao_encontrado, outro erro ⇒ erro; nada entra na fila de contas', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_pessoas_pendentes: pendPessoas([[U_PESSOA, uid(1)], [uid(911), uid(2)], [uid(912), uid(3)], [uid(913), uid(4)]]),
+    })
+    const c = criarCliente({
+      detalheConta: (id) => id === uid(1) ? detalheComNomes(id) : id === uid(2) ? detalheApi(id) : id === uid(3) ? null : new ErroMonde(500, 'bill'),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(PESSOAS_MAX).toBe(40)
+    expect(t.de('monde_sb_pessoas_pendentes')[0].args).toEqual({ p_limite: 40 })
+    expect(falhasMarcadas(t)).toEqual([
+      ['pessoa_nome', 'sem_nome', [uid(911)]],
+      ['pessoa_nome', 'nao_encontrado', [uid(912)]],
+      ['pessoa_nome', 'erro', [uid(913)]],
+    ])
+    expect(nomesGravados(t, 'pessoa')).toEqual([[{ id: U_PESSOA, nome: 'PESSOA-SECRETA' }]])
+    // gravou como a fila: mesma RPC de upsert do espelho, instante tomado antes do 1º GET, sem excluir a conta do 404
+    const up = t.de('monde_ct_contas_detalhe_upsert')
+    expect(up).toHaveLength(1)
+    expect((up[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(1), uid(2)])
+    expect(up[0].args.p_excluidas).toEqual([])
+    expect(up[0].args.p_lido_antes_de).toBe(AGORA.toISOString())
+    expect(t.de('monde_ct_fila_falha')).toHaveLength(0)
+    expect(t.de('monde_ct_fila_enfileirar')).toHaveLength(0)
+    expect(r.sombra.pessoas).toEqual({ lidas: 1, sem_nome: 1, nao_encontradas: 1, erros: 1, pendentes: 9, travadas: 2 })
+    expect(JSON.stringify(r)).not.toContain('SECRET')
+  })
+
+  it('nome que não conseguiu gravar NÃO vira sem_nome nem lida: a pessoa continua pendente', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_pessoas_pendentes: pendPessoas([[U_PESSOA, uid(1)]]),
+      monde_sb_nomes_upsert: (a) => (a.p_tipo === 'pessoa' ? erroBanco('FALHOU_X: y', '22023') : { recebidos: 1 }),
+    })
+    const c = criarCliente({ detalheConta: (id) => detalheComNomes(id) })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_sb_pendencia_falha')).toHaveLength(0)
+    expect(r.sombra.pessoas.lidas).toBe(0)
+    expect(r.sombra.pessoas.sem_nome).toBe(0)
+    expect(r.sombra.erros_nome).toEqual({ 'pessoa:FALHOU_X': 1 })
+  })
+
+  it('item recusado sozinho pela validação do lote vira erro da PESSOA, nunca fila_falha', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_pessoas_pendentes: pendPessoas([[U_PESSOA, uid(1)], [uid(911), uid(2)]]),
+      monde_ct_contas_detalhe_upsert: (a) => ((a.p_itens as { id: string }[]).some((i) => i.id === uid(1))
+        ? erroBanco('CHAVE_DESCONHECIDA: x', '22023') : { atualizadas: 1, excluidas: 0 }),
+    })
+    const c = criarCliente({
+      detalheConta: (id) => (id === uid(2) ? detalheComNomes(id, { person: { id: uid(911), name: 'Outra' } }) : detalheComNomes(id)),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_ct_fila_falha')).toHaveLength(0)
+    expect(falhasMarcadas(t)).toEqual([['pessoa_nome', 'erro', [U_PESSOA]]])
+    expect(r.sombra.pessoas.erros).toBe(1)
+  })
+
+  it('sem saldo de tempo não roda; orçamento esgotado antes (fila) também não', async () => {
+    const t = criarDb(BASE, { monde_sb_pessoas_pendentes: pendPessoas([[U_PESSOA, uid(1)]]) })
+    await rodar(t.db, criarCliente({ resta: () => RESERVA_SOMBRA_MS }).cliente)
+    expect(t.de('monde_sb_pessoas_pendentes')).toHaveLength(0)
+
+    const t2 = criarDb(BASE, { monde_sb_pessoas_pendentes: pendPessoas([[U_PESSOA, uid(1)]]) }, fila([1]))
+    const r2 = await rodar(t2.db, criarCliente({ detalheConta: () => new OrcamentoEsgotado() }).cliente)
+    expect(r2.orcamento_esgotado).toBe(true)
+    expect(t2.chamadas.filter((x) => x.fn.startsWith('monde_sb_'))).toHaveLength(0)
+  })
+
+  it('gravarLote lançando CONFLITO: as pessoas do lote ganham `erro` e o passo segue sem relançar', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_pessoas_pendentes: pendPessoas([[U_PESSOA, uid(1)], [uid(911), uid(2)]]),
+      monde_ct_contas_detalhe_upsert: () => erroBanco('CONFLITO: x', '22023'),
+    })
+    const c = criarCliente({
+      detalheConta: (id) => (id === uid(2) ? detalheComNomes(id, { person: { id: uid(911), name: 'Outra' } }) : detalheComNomes(id)),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(falhasMarcadas(t)).toEqual([['pessoa_nome', 'erro', [U_PESSOA, uid(911)]]])
+    expect(r.sombra.pessoas.erros).toBe(2)
+    expect(r.sombra.pessoas.lidas).toBe(0)
+    expect(nomesGravados(t, 'pessoa')).toHaveLength(0)
+    expect(t.de('monde_ct_fila_falha')).toHaveLength(0)
+    expect(r.erros.join(' ')).toContain('pessoas')
+  })
+
+  it('teto por tick: 41 pendentes devolvidos ⇒ só 40 GETs', async () => {
+    const itens: [string, string][] = Array.from({ length: PESSOAS_MAX + 1 }, (_, i) => [uid(2000 + i), uid(3000 + i)])
+    const t = criarDb(BASE, { monde_sb_pessoas_pendentes: pendPessoas(itens) })
+    const c = criarCliente({ detalheConta: (id) => detalheApi(id) })
+    await rodar(t.db, c.cliente)
+    expect(c.detalheConta).toHaveBeenCalledTimes(PESSOAS_MAX)
+  })
+
+  it('sombra em regeneração (ocupada, contagens NULL): fila vazia neste tick, sem erro', async () => {
+    const t = criarDb(BASE, { monde_sb_pessoas_pendentes: () => ({ itens: [], pendentes: null, travados: null, ocupada: true }) })
+    const c = criarCliente()
+    const r = await rodar(t.db, c.cliente)
+    expect(r.erros).toEqual([])
+    expect(c.detalheConta).not.toHaveBeenCalled()
+    expect(r.sombra.pessoas.pendentes).toBeNull()
+  })
+
+  it('formato inesperado da RPC vira erro do passo e nada é lido', async () => {
+    const t = criarDb(BASE, { monde_sb_pessoas_pendentes: () => ({ itens: [{ pessoa_id: 'x', conta_id: 'y' }], pendentes: 1, travados: 0 }) })
+    const c = criarCliente()
+    const r = await rodar(t.db, c.cliente)
+    expect(r.erros.join(' ')).toContain('pessoas')
+    expect(c.detalheConta).not.toHaveBeenCalled()
+  })
+})
+
+describe('sombra — detalhe de movimentos', () => {
+  it('pede MOVIMENTOS_SOMBRA_MAX; grava como as referências (sem dias completos) + nomes; 404 ⇒ nao_encontrado; erro ⇒ erro', async () => {
+    const t = criarDb(BASE, { monde_sb_movimentos_pendentes: pendMovs([uid(1), uid(2), uid(3), uid(4)]) })
+    const c = criarCliente({
+      detalheMov: (id) => id === uid(1) ? movComConta(id) : id === uid(2) ? null : id === uid(3) ? new ErroMonde(500, 'account_movement')
+        : { ...movComConta(id), amount: null },
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(MOVIMENTOS_SOMBRA_MAX).toBe(150)
+    expect(t.de('monde_sb_movimentos_pendentes')[0].args).toEqual({ p_limite: 150 })
+    const up = t.de('monde_ct_movimentacoes_upsert')
+    expect(up).toHaveLength(1)
+    expect(up[0].args.p_dias_completos).toBeUndefined()
+    expect(up[0].args.p_itens).toEqual([expect.objectContaining({ id: uid(1), conta_bancaria_id: U_BANCO })])
+    expect(nomesGravados(t, 'conta_bancaria')).toEqual([[{ id: U_BANCO, nome: 'BANCO-SECRETO' }]])
+    expect(falhasMarcadas(t)).toEqual([
+      ['movimento_detalhe', 'nao_encontrado', [uid(2)]],
+      ['movimento_detalhe', 'erro', [uid(3), uid(4)]],
+    ])
+    expect(r.sombra.movimentos).toEqual({ lidos: 1, nao_encontrados: 1, erros: 2, pendentes: 11, travados: 1 })
+    expect(JSON.stringify(r)).not.toContain('SECRET')
+  })
+
+  it('lote recusado pela validação: regrava item a item; só o item ruim ganha `erro`, os demais são gravados', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_movimentos_pendentes: pendMovs([uid(1), uid(2), uid(3)]),
+      monde_ct_movimentacoes_upsert: (a) => ((a.p_itens as { id: string }[]).some((i) => i.id === uid(2))
+        ? erroBanco('CHAVE_DESCONHECIDA: x', '22023') : { inseridas: 1 }),
+    })
+    const c = criarCliente({ detalheMov: (id) => movComConta(id) })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_ct_movimentacoes_upsert').map((x) => (x.args.p_itens as { id: string }[]).map((i) => i.id)))
+      .toEqual([[uid(1), uid(2), uid(3)], [uid(1)], [uid(2)], [uid(3)]])
+    expect(falhasMarcadas(t)).toEqual([['movimento_detalhe', 'erro', [uid(2)]]])
+    expect(r.sombra.movimentos.lidos).toBe(2)
+    expect(r.sombra.movimentos.erros).toBe(1)
+    expect(nomesGravados(t, 'conta_bancaria')).toHaveLength(1)
+  })
+
+  it('lote recusado por erro que não é de validação (CONFLITO): todos os ids do lote ganham `erro` e o passo encerra sem lançar', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_movimentos_pendentes: pendMovs([uid(1), uid(2), uid(3)]),
+      monde_ct_movimentacoes_upsert: () => erroBanco('CONFLITO: x', '22023'),
+    })
+    const c = criarCliente({ detalheMov: (id) => movComConta(id) })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_ct_movimentacoes_upsert')).toHaveLength(1)
+    expect(falhasMarcadas(t)).toEqual([['movimento_detalhe', 'erro', [uid(1), uid(2), uid(3)]]])
+    expect(r.sombra.movimentos.lidos).toBe(0)
+    expect(r.erros.join(' ')).toContain('movimentos da sombra')
+  })
+
+  it('teto por tick: 151 pendentes devolvidos ⇒ só 150 GETs', async () => {
+    const ids = Array.from({ length: MOVIMENTOS_SOMBRA_MAX + 1 }, (_, i) => uid(4000 + i))
+    const t = criarDb(BASE, { monde_sb_movimentos_pendentes: pendMovs(ids) })
+    const c = criarCliente({ detalheMov: (id) => movComConta(id) })
+    await rodar(t.db, c.cliente)
+    expect(c.detalheMovimentacao).toHaveBeenCalledTimes(MOVIMENTOS_SOMBRA_MAX)
+  })
+
+  it('respeita a reserva final: para (sem marcar orçamento esgotado) quando o saldo chega em RESERVA_SOMBRA_MS', async () => {
+    const t = criarDb(BASE, { monde_sb_movimentos_pendentes: pendMovs([uid(1), uid(2), uid(3), uid(4), uid(5)]) })
+    let gets = 0
+    const c = criarCliente({ detalheMov: (id) => { gets++; return movComConta(id) }, resta: () => (gets >= 2 ? RESERVA_SOMBRA_MS : 120_000) })
+    const r = await rodar(t.db, c.cliente)
+    expect(c.detalheMovimentacao).toHaveBeenCalledTimes(2)
+    expect(r.orcamento_esgotado).toBe(false)
+    expect((t.de('monde_ct_movimentacoes_upsert')[0].args.p_itens as unknown[]).length).toBe(2)
+  })
+
+  it('sem saldo de tempo não roda', async () => {
+    const t = criarDb(BASE, { monde_sb_movimentos_pendentes: pendMovs([uid(1)]) })
+    await rodar(t.db, criarCliente({ resta: () => RESERVA_SOMBRA_MS }).cliente)
+    expect(t.de('monde_sb_movimentos_pendentes')).toHaveLength(0)
+  })
+
+  it('OrcamentoEsgotado no meio: grava o que já baixou e marca as falhas conhecidas antes de sair', async () => {
+    const t = criarDb(BASE, { monde_sb_movimentos_pendentes: pendMovs([uid(1), uid(2), uid(3)]) })
+    const c = criarCliente({ detalheMov: (id) => id === uid(1) ? movComConta(id) : id === uid(2) ? null : new OrcamentoEsgotado() })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.orcamento_esgotado).toBe(true)
+    expect(t.de('monde_ct_movimentacoes_upsert')).toHaveLength(1)
+    expect(falhasMarcadas(t)).toEqual([['movimento_detalhe', 'nao_encontrado', [uid(2)]]])
+  })
+})
+
+describe('sombra — vendas ausentes (operação da venda)', () => {
+  const pendVendas = (ids: string[]) => () => ({ itens: ids.map((id) => ({ sale_id: id })), pendentes: ids.length + 3, travados: 2 })
+  const vendaApi = (id: string, numero: unknown, operation?: unknown) => ({
+    detalhe: { id, sale_number: numero },
+    raw: { id, sale_number: numero, ...(operation === undefined ? {} : { operation }) },
+  })
+  const OP = { id: U_OPER, name: 'OPERACAO-SECRETA' }
+  const itensUpsert = (t: ReturnType<typeof criarDb>) => t.de('monde_sb_vendas_operacao_upsert').map((x) => x.args.p_itens)
+
+  it('caminho feliz: pede VENDAS_AUSENTES_MAX; grava {sale_id, venda_numero, operacao_id} (objeto ou id puro), nomeia a operação e resume só contagens', async () => {
+    const t = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1), uid(2)]) })
+    const c = criarCliente({
+      detalheVenda: (id) => id === uid(1) ? vendaApi(id, '12345', OP) : vendaApi(id, '678', U_OPER),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(VENDAS_AUSENTES_MAX).toBe(20)
+    expect(t.de('monde_sb_vendas_ausentes_pendentes')[0].args).toEqual({ p_limite: 20 })
+    expect(c.detalheVenda).toHaveBeenCalledTimes(2)
+    expect(itensUpsert(t)).toEqual([[
+      { sale_id: uid(1), venda_numero: '12345', operacao_id: U_OPER },
+      { sale_id: uid(2), venda_numero: '678', operacao_id: U_OPER },
+    ]])
+    expect(nomesGravados(t, 'operacao')).toEqual([[{ id: U_OPER, nome: 'OPERACAO-SECRETA' }]])
+    expect(falhasMarcadas(t)).toEqual([])
+    expect(r.sombra.vendas).toEqual({ lidas: 2, sem_operacao: 0, nao_encontradas: 0, erros: 0, pendentes: 5, travadas: 2 })
+    expect(JSON.stringify(r)).not.toContain('SECRET')
+  })
+
+  it('venda sem operação no detalhe (ausente, null ou {id: null}) é gravada com operacao_id null — dado, não erro', async () => {
+    const t = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1), uid(2), uid(3)]) })
+    const c = criarCliente({
+      detalheVenda: (id) => id === uid(1) ? vendaApi(id, '1') : id === uid(2) ? vendaApi(id, '2', null) : vendaApi(id, '3', { id: null, name: null }),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(itensUpsert(t)).toEqual([[
+      { sale_id: uid(1), venda_numero: '1', operacao_id: null },
+      { sale_id: uid(2), venda_numero: '2', operacao_id: null },
+      { sale_id: uid(3), venda_numero: '3', operacao_id: null },
+    ]])
+    expect(nomesGravados(t, 'operacao')).toEqual([])
+    expect(falhasMarcadas(t)).toEqual([])
+    expect(r.sombra.vendas).toMatchObject({ lidas: 3, sem_operacao: 3, erros: 0, nao_encontradas: 0 })
+    expect(r.erros).toEqual([])
+  })
+
+  it('404 ⇒ nao_encontrado; erro HTTP persistente, corpo fora da forma, sale_number vazio e operation inválida ⇒ erro; as boas são gravadas', async () => {
+    const t = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1), uid(2), uid(3), uid(4), uid(5), uid(6)]) })
+    const c = criarCliente({
+      detalheVenda: (id) => id === uid(1) ? vendaApi(id, '1', OP)
+        : id === uid(2) ? new ErroMonde(404, 'sale')
+          : id === uid(3) ? new ErroMonde(400, 'sale')
+            : id === uid(4) ? new ErroFormato('[monde:sale] formato inesperado')
+              : id === uid(5) ? vendaApi(id, '  ', OP)
+                : vendaApi(id, '6', { id: 'nao-e-uuid', name: 'OPERACAO-SECRETA' }),
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(itensUpsert(t)).toEqual([[{ sale_id: uid(1), venda_numero: '1', operacao_id: U_OPER }]])
+    expect(falhasMarcadas(t)).toEqual([
+      ['venda_operacao', 'nao_encontrado', [uid(2)]],
+      ['venda_operacao', 'erro', [uid(3), uid(4), uid(5), uid(6)]],
+    ])
+    expect(r.sombra.vendas).toMatchObject({ lidas: 1, nao_encontradas: 1, erros: 4 })
+    expect(JSON.stringify(r)).not.toContain('SECRET')
+  })
+
+  it('lote recusado pela validação: regrava item a item; só o item ruim ganha `erro`, os demais são gravados', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1), uid(2), uid(3)]),
+      monde_sb_vendas_operacao_upsert: (a) => ((a.p_itens as { sale_id: string }[]).some((i) => i.sale_id === uid(2))
+        ? erroBanco('CHAVE_DESCONHECIDA: x', '22023') : { recebidos: 1 }),
+    })
+    const c = criarCliente({ detalheVenda: (id) => vendaApi(id, id === uid(3) ? '3' : '1', id === uid(3) ? null : OP) })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_sb_vendas_operacao_upsert').map((x) => (x.args.p_itens as { sale_id: string }[]).map((i) => i.sale_id)))
+      .toEqual([[uid(1), uid(2), uid(3)], [uid(1)], [uid(2)], [uid(3)]])
+    expect(falhasMarcadas(t)).toEqual([['venda_operacao', 'erro', [uid(2)]]])
+    expect(r.sombra.vendas).toMatchObject({ lidas: 2, sem_operacao: 1, erros: 1 })
+    expect(nomesGravados(t, 'operacao')).toHaveLength(1)
+  })
+
+  it('erro geral do lote (CONFLITO): todas as vendas do lote ganham `erro`, o passo encerra sem lançar e não tenta item a item', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1), uid(2), uid(3)]),
+      monde_sb_vendas_operacao_upsert: () => erroBanco('CONFLITO: x', '22023'),
+    })
+    const c = criarCliente({ detalheVenda: (id) => vendaApi(id, '1', OP) })
+    const r = await rodar(t.db, c.cliente)
+    expect(t.de('monde_sb_vendas_operacao_upsert')).toHaveLength(1)
+    expect(falhasMarcadas(t)).toEqual([['venda_operacao', 'erro', [uid(1), uid(2), uid(3)]]])
+    expect(r.sombra.vendas).toMatchObject({ lidas: 0, erros: 3 })
+    expect(r.erros.join(' ')).toContain('vendas ausentes')
+    expect(JSON.stringify(r)).not.toContain('SECRET')
+  })
+
+  it('erro de conexão no upsert (sem SQLSTATE de validação): idem — `erro` para o lote e o passo encerra', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1), uid(2)]),
+      monde_sb_vendas_operacao_upsert: () => erroBanco('connection reset', '57P01'),
+    })
+    const r = await rodar(t.db, criarCliente({ detalheVenda: (id) => vendaApi(id, '1', OP) }).cliente)
+    expect(falhasMarcadas(t)).toEqual([['venda_operacao', 'erro', [uid(1), uid(2)]]])
+    expect(r.sombra.vendas.erros).toBe(2)
+  })
+
+  it('OrcamentoEsgotado no meio: grava o que já baixou, marca só as falhas conhecidas (a venda interrompida não ganha tentativa)', async () => {
+    const t = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1), uid(2), uid(3)]) })
+    const c = criarCliente({ detalheVenda: (id) => id === uid(1) ? vendaApi(id, '1', OP) : id === uid(2) ? new ErroMonde(404, 'sale') : new OrcamentoEsgotado() })
+    const r = await rodar(t.db, c.cliente)
+    expect(r.orcamento_esgotado).toBe(true)
+    expect(itensUpsert(t)).toEqual([[{ sale_id: uid(1), venda_numero: '1', operacao_id: U_OPER }]])
+    expect(falhasMarcadas(t)).toEqual([['venda_operacao', 'nao_encontrado', [uid(2)]]])
+  })
+
+  it('chave antiga `operation_id` (id puro) vale quando `operation` não vem; inválida ⇒ erro', async () => {
+    const t = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1), uid(2), uid(3)]) })
+    const c = criarCliente({
+      detalheVenda: (id) => {
+        const v = vendaApi(id, '1')
+        const extra = id === uid(1) ? { operation_id: U_OPER } : id === uid(2) ? { operation: null, operation_id: U_OPER } : { operation_id: 'nao-e-uuid' }
+        return { detalhe: v.detalhe, raw: { ...(v.raw as object), ...extra } }
+      },
+    })
+    const r = await rodar(t.db, c.cliente)
+    expect(itensUpsert(t)).toEqual([[
+      { sale_id: uid(1), venda_numero: '1', operacao_id: U_OPER },
+      { sale_id: uid(2), venda_numero: '1', operacao_id: U_OPER },
+    ]])
+    expect(falhasMarcadas(t)).toEqual([['venda_operacao', 'erro', [uid(3)]]])
+    expect(r.sombra.vendas).toMatchObject({ lidas: 2, sem_operacao: 0, erros: 1 })
+  })
+
+  it('nomes ANTES das vendas; nome da operação que não gravou ⇒ essas vendas NÃO são gravadas e ganham `erro` (as sem operação seguem)', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1), uid(2), uid(3)]),
+      monde_sb_nomes_upsert: (a) => (a.p_tipo === 'operacao' ? erroBanco('NOME_INVALIDO: OPERACAO-SECRETA', '22023') : { recebidos: 1 }),
+    })
+    const c = criarCliente({
+      detalheVenda: (id) => id === uid(1) ? vendaApi(id, '1', OP) : id === uid(2) ? vendaApi(id, '2', U_OPER) : vendaApi(id, '3'),
+    })
+    const r = await rodar(t.db, c.cliente)
+    // uid(1) e uid(2) apontam para a operação cujo nome não gravou ⇒ bloqueadas; uid(3) (sem operação) é gravada.
+    expect(itensUpsert(t)).toEqual([[{ sale_id: uid(3), venda_numero: '3', operacao_id: null }]])
+    expect(falhasMarcadas(t)).toEqual([['venda_operacao', 'erro', [uid(1), uid(2)]]])
+    expect(r.sombra.vendas).toMatchObject({ lidas: 1, sem_operacao: 1, erros: 2 })
+    expect(JSON.stringify(r)).not.toContain('SECRET')
+    const ordem = t.chamadas.map((x) => x.fn)
+    expect(ordem.indexOf('monde_sb_nomes_upsert')).toBeLessThan(ordem.indexOf('monde_sb_vendas_operacao_upsert'))
+  })
+
+  it('nome gravado: vendas gravadas depois dele (ordem nomes → vendas) e todas entram', async () => {
+    const t = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1)]) })
+    await rodar(t.db, criarCliente({ detalheVenda: (id) => vendaApi(id, '1', OP) }).cliente)
+    const ordem = t.chamadas.map((x) => x.fn)
+    expect(ordem.indexOf('monde_sb_nomes_upsert')).toBeGreaterThan(-1)
+    expect(ordem.indexOf('monde_sb_nomes_upsert')).toBeLessThan(ordem.indexOf('monde_sb_vendas_operacao_upsert'))
+    expect(itensUpsert(t)).toHaveLength(1)
+  })
+
+  it('respeita a reserva: para (sem marcar orçamento esgotado) ao chegar em RESERVA_SOMBRA_MS; sem saldo nem consulta a fila', async () => {
+    const t = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1), uid(2), uid(3), uid(4)]) })
+    let gets = 0
+    const c = criarCliente({ detalheVenda: (id) => { gets++; return vendaApi(id, '1', OP) }, resta: () => (gets >= 2 ? RESERVA_SOMBRA_MS : 120_000) })
+    const r = await rodar(t.db, c.cliente)
+    expect(c.detalheVenda).toHaveBeenCalledTimes(2)
+    expect(r.orcamento_esgotado).toBe(false)
+    expect((itensUpsert(t)[0] as unknown[]).length).toBe(2)
+
+    const t2 = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: pendVendas([uid(1)]) })
+    await rodar(t2.db, criarCliente({ resta: () => RESERVA_SOMBRA_MS }).cliente)
+    expect(t2.de('monde_sb_vendas_ausentes_pendentes')).toHaveLength(0)
+  })
+
+  it('teto por tick: mais que VENDAS_AUSENTES_MAX devolvidos ⇒ só VENDAS_AUSENTES_MAX GETs', async () => {
+    const ids = Array.from({ length: VENDAS_AUSENTES_MAX + 1 }, (_, i) => uid(5000 + i))
+    const t = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: pendVendas(ids) })
+    const c = criarCliente({ detalheVenda: (id) => vendaApi(id, '1', OP) })
+    await rodar(t.db, c.cliente)
+    expect(c.detalheVenda).toHaveBeenCalledTimes(VENDAS_AUSENTES_MAX)
+  })
+
+  it('formato inesperado da fila (itens sem uuid, pendentes não numérico, itens não-lista): erro, nenhum GET, nada marcado', async () => {
+    const formatos: unknown[] = [
+      { itens: [{ sale_id: 'x' }], pendentes: 1, travados: 0 },
+      { itens: [{ id: uid(1) }], pendentes: 1, travados: 0 },
+      { itens: [], pendentes: 'a', travados: 0 },
+      { itens: [], pendentes: 0 },
+      { itens: 'x', pendentes: 0, travados: 0 },
+      null,
+    ]
+    for (const f of formatos) {
+      const t = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: () => f })
+      const c = criarCliente()
+      const r = await rodar(t.db, c.cliente)
+      expect(r.erros.join(' ')).toContain('vendas ausentes: monde_sb_vendas_ausentes_pendentes devolveu formato inesperado')
+      expect(c.detalheVenda).not.toHaveBeenCalled()
+      expect(t.de('monde_sb_pendencia_falha')).toHaveLength(0)
+      expect(t.de('monde_sb_vendas_operacao_upsert')).toHaveLength(0)
+    }
+  })
+
+  it('banco ocupado (pendentes/travados null): fila vazia neste tick, sem erro', async () => {
+    const t = criarDb(BASE, { monde_sb_vendas_ausentes_pendentes: () => ({ itens: [], pendentes: null, travados: null, ocupada: true }) })
+    const r = await rodar(t.db, criarCliente().cliente)
+    expect(r.erros).toEqual([])
+    expect(r.sombra.vendas).toMatchObject({ lidas: 0, pendentes: null, travadas: null })
+  })
+
+  it('ordem: pessoas → vendas ausentes → movimentos da sombra', async () => {
+    const t = criarDb(BASE, {
+      monde_sb_pessoas_pendentes: pendPessoas([[U_PESSOA, uid(2)]]),
+      monde_sb_vendas_ausentes_pendentes: pendVendas([uid(7)]),
+      monde_sb_movimentos_pendentes: pendMovs([uid(5)]),
+    })
+    const c = criarCliente({ detalheConta: (id) => detalheComNomes(id), detalheVenda: (id) => vendaApi(id, '1', OP), detalheMov: (id) => movComConta(id) })
+    await rodar(t.db, c.cliente)
+    const ordem = t.chamadas.map((x) => x.fn)
+    const i = (fn: string) => ordem.indexOf(fn)
+    expect(i('monde_sb_pessoas_pendentes')).toBeLessThan(i('monde_sb_vendas_ausentes_pendentes'))
+    expect(i('monde_sb_vendas_ausentes_pendentes')).toBeLessThan(i('monde_sb_movimentos_pendentes'))
+  })
+})
+
+describe('sombra — ordem dos passos', () => {
+  it('depois da fila e dos soltos, antes da poda: nomes do dia → pessoas → movimentos', async () => {
+    const t = criarDb(sem(CT_NOMES_DIA, CT_PODA_DIA), {
+      monde_ct_movimentos_sem_detalhe: () => [{ id: uid(8), data: HOJE }],
+      monde_sb_pessoas_pendentes: pendPessoas([[U_PESSOA, uid(2)]]),
+      monde_sb_movimentos_pendentes: pendMovs([uid(5)]),
+    }, fila([1]))
+    const c = criarCliente({ detalheConta: (id) => detalheComNomes(id), detalheMov: (id) => movComConta(id) })
+    await rodar(t.db, c.cliente)
+    const ordem = t.chamadas.map((x) => x.fn)
+    const i = (fn: string) => ordem.indexOf(fn)
+    expect(i('monde_ct_fila_proximos')).toBeGreaterThan(-1)
+    expect(i('monde_ct_fila_proximos')).toBeLessThan(i('monde_ct_movimentos_sem_detalhe'))
+    expect(i('monde_ct_movimentos_sem_detalhe')).toBeLessThan(i('monde_sb_nomes_operacao_relatorio'))
+    expect(i('monde_sb_nomes_operacao_relatorio')).toBeLessThan(i('monde_sb_pessoas_pendentes'))
+    expect(i('monde_sb_pessoas_pendentes')).toBeLessThan(i('monde_sb_movimentos_pendentes'))
+    expect(i('monde_sb_movimentos_pendentes')).toBeLessThan(i('monde_ct_podar'))
+  })
+})
+
+describe('carga avulsa anterior a 2024-01 (contas-anterior, D9)', () => {
+  const numerosDo = (...n: string[]): Handler => () => ({ numeros: n, total: n.length })
+  const rodarAnterior = (db: MondeDb, cliente: ClienteMonde, paginas?: number) =>
+    executarCargaContasAnterior({ db, cliente, paginas, agora })
+  const comNome = (id: string) => ({ ...detalheApi(id), person: { id: uid(900), name: 'PESSOA-SECRETA' } })
+
+  it('filtra pelos números (trim), lê só o detalhe dos achados e NUNCA grava lista nem fila', async () => {
+    const t = criarDb({ ...BASE, [CT_ANTERIOR]: '' }, { monde_sb_operacao_numeros: numerosDo(' 2 ') })
+    const c = criarCliente({
+      contas: (f) => (f.dateFrom === '2022-10-01' ? pag([contaApi(1), contaApi(2, { number: ' 2' }), contaApi(3)]) : pag([])),
+      detalheConta: comNome,
+    })
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(c.detalheConta.mock.calls.map((x) => x[0])).toEqual([uid(2)])
+    expect(c.listarContas.mock.calls[0][0]).toEqual({ status: ['settled'], dateField: 'settlement_date', dateFrom: '2022-10-01', dateTo: expect.any(String) })
+    expect((t.de('monde_ct_contas_detalhe_upsert')[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(2)])
+    expect(t.de('monde_ct_contas_lista_upsert')).toHaveLength(0)
+    expect(t.de('monde_ct_fila_enfileirar')).toHaveLength(0)
+    expect(t.de('monde_ct_fila_proximos')).toHaveLength(0)
+    expect(t.de('monde_sb_operacao_numeros')[0].args).toEqual({ p_de: '2022-10-01', p_ate: '2024-01-01' })
+    expect(r).toMatchObject({ achadas: 1, lidas: 1, excluidas: 0, falhas: 0, numeros_total: 1, concluido: true, paginas_lista: 15 })
+  })
+
+  it('nomes gravados (pessoa → Operação) e a resposta/estado nunca levam nome', async () => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: numerosDo('1') })
+    const c = criarCliente({ contas: (f) => (f.dateFrom === '2022-10-01' ? pag([contaApi(1)]) : pag([])), detalheConta: comNome })
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(t.de('monde_sb_nomes_upsert').map((x) => [x.args.p_tipo, x.args.p_itens])).toEqual([['pessoa', [{ id: uid(900), nome: 'PESSOA-SECRETA' }]]])
+    expect(JSON.stringify(r)).not.toContain('SECRET')
+    expect(JSON.stringify(t.de('monde_ct_contas_detalhe_upsert'))).not.toContain('SECRET')
+  })
+
+  it('resume do cursor gravado (mês + cursor da próxima página)', async () => {
+    const t = criarDb({ ...BASE, [CT_ANTERIOR]: JSON.stringify({ mes: '2023-03', cursor: 'c9' }) }, { monde_sb_operacao_numeros: numerosDo('1') })
+    const c = criarCliente({ contas: () => pag([]) })
+    await rodarAnterior(t.db, c.cliente)
+    expect(c.listarContas.mock.calls[0][0]).toMatchObject({ dateFrom: '2023-03-01' })
+    expect(c.listarContas.mock.calls[0][1]).toBe('c9')
+    expect(c.listarContas.mock.calls[1][1]).toBeNull() // mês seguinte recomeça sem cursor
+  })
+
+  it('teto de páginas: para, grava o cursor da próxima página e não marca concluído', async () => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: numerosDo('1') })
+    let n = 0
+    const c = criarCliente({ contas: () => pag([], `c${++n}`) })
+    const r = await rodarAnterior(t.db, c.cliente, 2)
+    expect(c.listarContas).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(t.ctl.get(CT_ANTERIOR) as string)).toEqual({ mes: '2022-10', cursor: 'c2' })
+    expect(r).toMatchObject({ paginas_lista: 2, mes: '2022-10', concluido: false })
+  })
+
+  it('marca `concluido` depois de 2023-12; chamada seguinte não lista nada nem consulta números', async () => {
+    const t = criarDb({ ...BASE, [CT_ANTERIOR]: JSON.stringify({ mes: '2023-12', cursor: null }) }, { monde_sb_operacao_numeros: numerosDo('1') })
+    const c = criarCliente({ contas: () => pag([]) })
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(r.concluido).toBe(true)
+    expect(t.ctl.get(CT_ANTERIOR)).toBe('concluido')
+    const t2 = criarDb(t.ctl.size ? Object.fromEntries(t.ctl) : BASE)
+    const c2 = criarCliente()
+    const r2 = await rodarAnterior(t2.db, c2.cliente)
+    expect(r2).toMatchObject({ concluido: true, paginas_lista: 0 })
+    expect(c2.listarContas).not.toHaveBeenCalled()
+    expect(t2.de('monde_sb_operacao_numeros')).toHaveLength(0)
+  })
+
+  it('orçamento esgotado grava o que já baixou, devolve parcial (sem erro) e não avança o estado', async () => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: numerosDo('1', '2', '3') })
+    let n = 0
+    const c = criarCliente({
+      contas: () => pag([contaApi(1), contaApi(2), contaApi(3)]),
+      detalheConta: (id) => (++n === 3 ? new OrcamentoEsgotado() : comNome(id)),
+    })
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(r.orcamento_esgotado).toBe(true)
+    expect(r.concluido).toBe(false)
+    expect((t.de('monde_ct_contas_detalhe_upsert')[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([uid(1), uid(2)])
+    expect(t.ctl.has(CT_ANTERIOR)).toBe(false)
+  })
+
+  it('404 ⇒ excluída; validação ⇒ falha: grava o resto, NÃO avança o estado (nem concluído) e avisa em `erros`', async () => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: numerosDo('1', '2', '3') })
+    const c = criarCliente({
+      contas: (f) => (f.dateFrom === '2022-10-01' ? pag([contaApi(1), contaApi(2), contaApi(3)], 'c1') : pag([])),
+      detalheConta: (id) => (id === uid(1) ? null : id === uid(2) ? { ...detalheApi(id), transaction_kind: 'x' } : detalheApi(id)),
+    })
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(r).toMatchObject({ achadas: 3, lidas: 1, excluidas: 1, falhas: 1, concluido: false })
+    expect(r.erros).toEqual(['detalhe de 1 conta(s) falhou; a página será relida — estado não avançou'])
+    expect(t.ctl.has(CT_ANTERIOR)).toBe(false)
+    expect(c.listarContas).toHaveBeenCalledTimes(1) // não segue para a próxima página nem para o mês seguinte
+  })
+
+  it('falha de detalhe por HTTP persistente e por formato também trava a página', async () => {
+    for (const falha of [new ErroMonde(400, 'bill'), new ErroFormato('[monde:bill] formato inesperado')]) {
+      const t = criarDb(BASE, { monde_sb_operacao_numeros: numerosDo('1', '2') })
+      const c = criarCliente({
+        contas: (f) => (f.dateFrom === '2022-10-01' ? pag([contaApi(1), contaApi(2)]) : pag([])),
+        detalheConta: (id) => (id === uid(1) ? falha : detalheApi(id)),
+      })
+      const r = await rodarAnterior(t.db, c.cliente)
+      expect(r.erros).toHaveLength(1)
+      expect(r.concluido).toBe(false)
+      expect(t.ctl.has(CT_ANTERIOR)).toBe(false)
+    }
+  })
+
+  it('página só com 404 (excluída é dado) e sem falha avança o estado normalmente', async () => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: numerosDo('1', '2') })
+    const c = criarCliente({
+      contas: (f) => (f.dateFrom === '2022-10-01' ? pag([contaApi(1), contaApi(2)], 'c1') : pag([])),
+      detalheConta: (id) => (id === uid(1) ? null : detalheApi(id)),
+    })
+    const r = await rodarAnterior(t.db, c.cliente, 1)
+    expect(r).toMatchObject({ achadas: 2, lidas: 1, excluidas: 1, falhas: 0, erros: [] })
+    expect(JSON.parse(t.ctl.get(CT_ANTERIOR) as string)).toEqual({ mes: '2022-10', cursor: 'c1' })
+  })
+
+  it.each([
+    ['json inválido', 'isto-nao-e-json'],
+    ['mês antes da faixa', JSON.stringify({ mes: '2022-09', cursor: null })],
+    ['mês depois da faixa', JSON.stringify({ mes: '2024-01', cursor: null })],
+    ['sem mês', JSON.stringify({ cursor: 'c' })],
+  ])('estado `ct_anterior` presente mas inválido (%s): erro de conteúdo, não lista, não consulta números e não grava estado', async (_nome, estado) => {
+    const t = criarDb({ ...BASE, [CT_ANTERIOR]: estado }, { monde_sb_operacao_numeros: numerosDo('1') })
+    const c = criarCliente()
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(r.erros).toHaveLength(1)
+    expect(r.concluido).toBe(false)
+    expect(c.listarContas).not.toHaveBeenCalled()
+    expect(t.de('monde_sb_operacao_numeros')).toHaveLength(0)
+    expect(t.ctl.get(CT_ANTERIOR)).toBe(estado)
+    expect(t.de('monde_ct_controle_gravar')).toHaveLength(0)
+  })
+
+  it.each([
+    ['total 0', () => ({ numeros: [], total: 0 })],
+    ['total diverge da lista', () => ({ numeros: ['1', '2'], total: 3 })],
+    ['formato inesperado', () => ({ numeros: 'x' })],
+    ['sem total', () => ({ numeros: ['1'] })],
+  ])('numeros do robô inválidos (%s): erro de conteúdo, não lista, não avança nem conclui', async (_nome, handler) => {
+    const t = criarDb(BASE, { monde_sb_operacao_numeros: handler })
+    const c = criarCliente()
+    const r = await rodarAnterior(t.db, c.cliente)
+    expect(r.erros).toHaveLength(1)
+    expect(r.concluido).toBe(false)
+    expect(c.listarContas).not.toHaveBeenCalled()
+    expect(t.ctl.has(CT_ANTERIOR)).toBe(false)
   })
 })

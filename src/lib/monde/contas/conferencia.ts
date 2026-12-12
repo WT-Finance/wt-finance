@@ -53,22 +53,23 @@ export interface Tetos { releitura: number; numero: number; logs: number }
 
 // ── Leitura do retorno de `monde_ct_conferir` (ilegível ⇒ null) ────────────────────────────────────────────────
 
-function objeto(v: unknown): Record<string, unknown> | null {
+// (exportados desde a v6.6.3: a conferência da SOMBRA lê os retornos das RPCs dela com as mesmas regras)
+export function objeto(v: unknown): Record<string, unknown> | null {
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null
 }
-function inteiro(v: unknown): number | null {
+export function inteiro(v: unknown): number | null {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
   return Number.isInteger(n) && n >= 0 ? n : null
 }
-function numeroOuNulo(v: unknown): number | null {
+export function numeroOuNulo(v: unknown): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null
   if (typeof v === 'string' && v.trim() !== '') { const n = Number(v); return Number.isFinite(n) ? n : null }
   return null
 }
-function texto(v: unknown): string | null {
+export function texto(v: unknown): string | null {
   return typeof v === 'string' && v !== '' ? v : null
 }
-function instante(v: unknown): number | null {
+export function instante(v: unknown): number | null {
   if (typeof v !== 'string') return null
   const t = Date.parse(v)
   return Number.isFinite(t) ? t : null
@@ -388,13 +389,13 @@ const TENTATIVAS_PENDENTE = 3
  * validações nossas (`NOME: …` → `NOME`). O resto da mensagem do banco NUNCA entra: erros de cast do Postgres
  * (22P02/22007) ecoam o valor recebido, e `details`/`hint` podem ecoar valores de linha.
  */
-async function chamar(db: MondeDb, fn: string, args: Record<string, unknown>): Promise<unknown> {
+export async function chamar(db: MondeDb, fn: string, args: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await db.rpc(fn, args)
   if (error) throw erroRpcDe(fn, error)
   return data
 }
 
-async function lerControle(db: MondeDb, chave: string): Promise<string | null> {
+export async function lerControle(db: MondeDb, chave: string): Promise<string | null> {
   const v = await chamar(db, 'monde_ingest_control_get', { p_chave: chave })
   return v === null || v === undefined || v === '' ? null : String(v)
 }
@@ -413,9 +414,33 @@ function itemGravar(d: DivergenteLido, classe: ClasseDivergencia) {
 }
 
 /** Saldo dos tetos por execução + o que já foi consultado nela (cache por conta e por número). */
-interface Orcamento {
+export interface Orcamento {
   releitura: number; numero: number; logs: number
   logsCache: Map<string, string[] | null>; busca: Set<string>; relidas: Set<string>
+}
+
+/**
+ * `/logs` de UMA conta, uma vez por execução (a mesma conta serve a várias chaves/bases). `'sem_orcamento'` = o teto
+ * acabou antes de consultar; `null` = sem acesso/erro (sem prova); senão os instantes (ISO) que alteram a conta.
+ * Guarda os INSTANTES no cache, não o veredito: o corte muda por base/carga.
+ */
+export async function instantesDaConta(
+  orc: Pick<Orcamento, 'logs' | 'logsCache'>, api: Pick<ApiConferencia, 'instantesDeLogs'>, conta: string,
+): Promise<string[] | null | 'sem_orcamento'> {
+  if (orc.logsCache.has(conta)) return orc.logsCache.get(conta) ?? null
+  if (orc.logs <= 0) return 'sem_orcamento'
+  orc.logs--
+  let inst: string[] | null
+  try { inst = await api.instantesDeLogs(conta) } catch { inst = null }
+  orc.logsCache.set(conta, inst)
+  return inst
+}
+
+/** Maior instante (ms) da lista; `-Infinity` se vazia ou sem instante legível. */
+export function maiorInstante(instantes: readonly string[]): number {
+  let maior = -Infinity
+  for (const s of instantes) { const t = instante(s); if (t !== null && t > maior) maior = t }
+  return maior
 }
 
 /** Passo 2 (precisa da API): releitura → reconferência → classificação → gravação. Isolado por base. */
@@ -487,17 +512,10 @@ async function classificarEGravar(
     let prova: { conta: string; maior: number } | null = null
     for (const conta of d.contas) {
       // /logs por conta uma vez por execução (a mesma conta serve a várias chaves da Movimentação).
-      let inst: string[] | null
-      if (orc.logsCache.has(conta)) inst = orc.logsCache.get(conta) ?? null
-      else {
-        if (orc.logs <= 0) { incerto = true; break }
-        orc.logs--
-        try { inst = await api.instantesDeLogs(conta) } catch { inst = null }
-        orc.logsCache.set(conta, inst)
-      }
+      const inst = await instantesDaConta(orc, api, conta)
+      if (inst === 'sem_orcamento') { incerto = true; break }
       if (inst === null) { incerto = true; continue }
-      let maior = -Infinity
-      for (const s of inst) { const t = instante(s); if (t !== null && t > maior) maior = t }
+      const maior = maiorInstante(inst)
       if (maior >= corte) { prova = { conta, maior }; break }
     }
     if (prova) {

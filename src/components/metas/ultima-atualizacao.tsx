@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Clock, TriangleAlert } from 'lucide-react'
 import { fmtDataHoraLongoSP } from '@/lib/fmt'
 import { sincronizacaoAtrasada } from '@/lib/metas/sync-atraso'
+import { textoCarimboApiAgora } from '@/lib/ingestao/fonte-bases'
 
 // Rótulo "Última atualização em <ts>" com sinal de saúde da sincronização (v5.1.11).
 // Quando a última sincronização com o Monde passa de 3 ticks (45min) sem avançar, o rótulo
@@ -39,6 +40,13 @@ interface Props {
    *  Movimentação, que a controladoria sobe de tempos em tempos — essa régua acusaria atraso
    *  quase sempre, e um alerta que fica vermelho o tempo todo não é alerta, é ruído. */
   vigiarAtraso?: boolean
+  /** Fonte do dado (v6.6.3 · M6c). Ausente/`'upload'` = o render de sempre (prefixo + data longa). `'api'` = base
+   *  lida do espelho da API Monde: `iso` é o instante do espelho e o texto passa a ser
+   *  `[<rotulo> · ]Atualizado às HH:MM · API Monde` (`em DD/MM às` quando não é hoje em SP). Sem vigília de
+   *  atraso nesse modo (a régua nova, se houver, é decisão de produto) e `prefixo` não é usado. */
+  fonte?: 'upload' | 'api'
+  /** Só no modo `api`: o nome da base antes do "·" (ex.: "Caixa"). */
+  rotulo?: string
 }
 
 export default function UltimaAtualizacao({
@@ -48,22 +56,31 @@ export default function UltimaAtualizacao({
   corNeutra = 'text-[var(--text-muted)]',
   iconSize = 13,
   vigiarAtraso = true,
+  fonte = 'upload',
+  rotulo,
 }: Props) {
   const [atrasada, setAtrasada] = useState(false)
+  const modoApi = fonte === 'api'
 
   useEffect(() => {
-    if (!iso || !vigiarAtraso) return
+    if (!iso || !vigiarAtraso || modoApi) return
     const avaliar = () => setAtrasada(sincronizacaoAtrasada(iso, Date.now()))
     avaliar()
     const id = setInterval(avaliar, 30_000)
     return () => clearInterval(id)
-  }, [iso, vigiarAtraso])
+  }, [iso, vigiarAtraso, modoApi])
 
   if (!iso) return null
+
+  const textoApi = modoApi ? textoCarimboApiAgora(iso, rotulo) : null
+  if (modoApi && !textoApi) return null
 
   const Icone = atrasada ? TriangleAlert : Clock
   return (
     <span
+      // Modo api: o texto depende do "agora" (às HH:MM × em DD/MM às) — servidor e cliente podem cair em dias
+      // diferentes na virada da meia-noite SP; a diferença é só de texto e se resolve no render do cliente.
+      suppressHydrationWarning={modoApi}
       className={`inline-flex items-center gap-1.5 ${atrasada ? 'text-danger' : corNeutra} ${className}`}
       title={
         atrasada
@@ -72,7 +89,7 @@ export default function UltimaAtualizacao({
       }
     >
       <Icone size={iconSize} className={atrasada ? undefined : 'text-zinc-400'} aria-hidden />
-      {prefixo} {fmtDataHoraLongoSP(iso)}
+      {textoApi ?? <>{prefixo} {fmtDataHoraLongoSP(iso)}</>}
     </span>
   )
 }
