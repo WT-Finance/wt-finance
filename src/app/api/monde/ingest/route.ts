@@ -15,7 +15,9 @@
 //   • vendas-conferencia — um tick da carga + a conferência contra o upload (e o alarme de divergência).
 //   • contas — um tick do espelho de contas do Monde (v6.6.2, ADR-0187); `?historico_paginas=0..500` opcional.
 //   • contas-anterior — carga AVULSA (v6.6.3, D9): contas de 10/2022–12/2023 que a base Operação cita; `?paginas=1..500`, `?segundos=20..230`.
-//   • contas-conferencia — confere o espelho contra Em aberto, Movimentação e Contas a receber (e o alarme de estado).
+//   • contas-conferencia — confere o espelho contra Em aberto, Movimentação e Contas a receber (e o alarme de estado);
+//     depois, o passo diário da SOMBRA (v6.6.3): saúde da regeneração/promoção, conferência das 4 bases da sombra
+//     contra o upload e alarmes `sombra_api`.
 //   • reconciliacao (3×/dia, um mês por invocação em ciclo) — varre fundo (janela de 3 meses + margem
 //     de criação), drena, e APURA o mês pela tabela de cabeçalhos para a CURA e o TRIPWIRE.
 //   • auditoria&from&to — SÓ LEITURA: lista a API e pergunta ao banco quais vendas faltam.

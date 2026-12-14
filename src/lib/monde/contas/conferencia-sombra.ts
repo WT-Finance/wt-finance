@@ -2,6 +2,7 @@ import type { MondeDb } from '../ingest'
 import type { DependenciasAlarme } from '../vendas-produto/conferencia'
 import type { AlarmeSombraApi, BaseSombra, TipoRegeneracaoSombra } from '@/lib/email/template'
 import { dataEmSP } from '@/lib/ingestao/grafo'
+import { fmtDataHoraSP } from '@/lib/fmt'
 import type { BaseIngestao } from '@/lib/ingestao/bases'
 import { abrirIncidente, resolverIncidente, marcarNotificado, comoAlarmeIngestao } from '@/lib/ingestao/alarme'
 import { enviarAlarmeIngestao } from '@/lib/email/alarme-ingestao'
@@ -11,7 +12,9 @@ import {
 } from './conferencia'
 
 // Conferência DIÁRIA da SOMBRA das bases financeiras (v6.6.3, M5) — `monde.sb_*`, a leitura das cinco bases pelo espelho
-// de contas que roda em paralelo ao upload. NENHUMA tela usa a sombra: tudo aqui é vigilância (alarme + registro).
+// de contas que roda em paralelo ao upload. Com a base em `upload` (chave de fonte) nenhuma tela usa a sombra; com a base em
+// `api` a tela lê a cópia promovida dela — por isso `parada`/`encolheu`/promoção recusada importam. Tudo aqui é vigilância
+// (alarme + registro).
 // É um PASSO do modo `contas-conferencia` da rota (o cron :05 de hora em hora, já vigiado), depois da conferência do
 // espelho (v6.6.2) e isolado dela. Dois tempos:
 //   1. SAÚDE (toda execução, só banco): regeneração parada (> 28 h ou inexistente) e sombra que ENCOLHEU viram alarme de
@@ -33,8 +36,8 @@ export const REGENERACAO_DA_BASE: Record<BaseSombra, TipoRegeneracaoSombra> = {
   fluxo: 'principal', centro: 'principal', 'contas-receber': 'principal', operacao: 'operacao',
 }
 
-/** Regeneração mais velha que isto (ou inexistente) = parada. O esperado é uma por dia (03:13/03:19 UTC); 28 h porque uma
- *  retentativa às 05:13 depois de um dia que regenerou às 03:13 já dá 26 h. */
+/** Regeneração mais velha que isto (ou inexistente) = parada. Desde a 0324 o ciclo é horário (só regenera quando o espelho
+ *  mudou); o limite de 28 h vem da época da regeneração diária e segue valendo. */
 export const HORAS_PARADA = 28
 /** Tabela-sombra abaixo de 90% da regeneração anterior (ou zerada) = encolheu. */
 export const PISO_ENCOLHEU = 0.9
@@ -191,8 +194,11 @@ export interface SaudeLida {
   regeneracao: Record<TipoRegeneracaoSombra, RegeneracaoLida[]>
   /** Instante (ms) da última conferência da base; `null` = nunca. */
   conferencias: Record<BaseSombra, number | null>
-  /** Última promoção de cada base com chave `api` (0325). Vazio = tudo `upload` OU a chave `promocao` ainda não vem. */
-  promocao: PromocaoLida[]
+  /** Última promoção de cada base com chave `api` (0325). `[]` = nenhuma base em `api`; `null` = a chave `promocao` não veio
+   *  ou não é lista (ILEGÍVEL: nenhum alarme de promoção abre nem resolve). */
+  promocao: PromocaoLida[] | null
+  /** Bases da chave cujo item de `promocao` veio malformado: o alarme delas não abre nem resolve. */
+  promocaoIlegivel: BaseIngestao[]
 }
 
 export type SituacaoPromocao = 'ok' | 'sem_mudanca' | 'encolheu' | 'pulado'
@@ -208,17 +214,34 @@ export const BASES_FONTE: readonly BaseIngestao[] = [
   'lancamentos-movimentacao', 'lancamentos-aberto', 'contas-receber', 'lancamentos-centro-custo', 'lancamentos-operacao',
 ]
 
-/** `promocao` é auxiliar: ausente/nula/malformada ⇒ vazio, e item que não se entende é ignorado (nunca derruba a saúde). */
-function lerPromocoes(v: unknown): PromocaoLida[] {
-  if (!Array.isArray(v)) return []
-  const out: PromocaoLida[] = []
+/** `promocao` não derruba a saúde, mas NUNCA vira "voltou a upload" por palpite (fail-open): chave ausente/não-array ou item
+ *  que não se atribui a uma base ⇒ `null` (ilegível: nenhum alarme de promoção abre nem resolve); item de base conhecida com
+ *  `situacao` ausente/não textual ⇒ aquela base fica em `ilegiveis` (não abre nem resolve o dela); base desconhecida é ignorada.
+ *  Array vazio é legível: nenhuma base em `api`. */
+function lerPromocoes(v: unknown): { lidas: PromocaoLida[]; ilegiveis: BaseIngestao[] } | null {
+  if (!Array.isArray(v)) {
+    console.error('[contas/conferencia-sombra] monde_sb_saude: a chave `promocao` não veio ou não é uma lista — alarmes de promoção não alterados.')
+    return null
+  }
+  const lidas: PromocaoLida[] = []
+  const ilegiveis: BaseIngestao[] = []
   for (const el of v) {
     const p = objeto(el)
-    if (!p || typeof p.base !== 'string' || !BASES_FONTE.includes(p.base as BaseIngestao)) continue
+    if (!p || typeof p.base !== 'string') {
+      console.error('[contas/conferencia-sombra] monde_sb_saude: item de `promocao` sem base legível — alarmes de promoção não alterados.')
+      return null
+    }
+    if (!BASES_FONTE.includes(p.base as BaseIngestao)) continue
+    const base = p.base as BaseIngestao
+    if (typeof p.situacao !== 'string') {
+      console.error(`[contas/conferencia-sombra] monde_sb_saude: item de \`promocao\` malformado para a base ${base} — alarme dela não alterado.`)
+      ilegiveis.push(base)
+      continue
+    }
     const situacao: SituacaoPromocao = p.situacao === 'ok' || p.situacao === 'sem_mudanca' || p.situacao === 'encolheu' ? p.situacao : 'pulado'
-    out.push({ base: p.base as BaseIngestao, situacao, linhas: numeroOuNulo(p.linhas) ?? null, linhasAntes: numeroOuNulo(p.linhas_antes) ?? null })
+    lidas.push({ base, situacao, linhas: numeroOuNulo(p.linhas) ?? null, linhasAntes: numeroOuNulo(p.linhas_antes) ?? null })
   }
-  return out
+  return { lidas, ilegiveis }
 }
 
 function lerRegeneracoes(v: unknown): RegeneracaoLida[] | null {
@@ -251,7 +274,11 @@ export function lerSaude(data: unknown): SaudeLida | null {
     if (t === null) return null
     conferencias[base] = t
   }
-  return { agora, regeneracao: { principal, operacao }, conferencias, promocao: lerPromocoes(o.promocao) }
+  const promocao = lerPromocoes(o.promocao)
+  return {
+    agora, regeneracao: { principal, operacao }, conferencias,
+    promocao: promocao === null ? null : promocao.lidas, promocaoIlegivel: promocao === null ? [] : promocao.ilegiveis,
+  }
 }
 
 export interface GravacaoSombra {
@@ -324,14 +351,8 @@ export function tabelasSemContagem(tipo: TipoRegeneracaoSombra, atual: Regenerac
 /** Dia ('YYYY-MM-DD') de um instante (ms) no fuso de São Paulo — o helper único `dataEmSP`, sem fatiar string ISO. */
 const diaSP = (ms: number): string => dataEmSP(new Date(ms).toISOString())
 
-function dataHoraSP(ms: number): string {
-  const partes = new Intl.DateTimeFormat('pt-BR', {
-    timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date(ms))
-  const g = (t: string) => partes.find((p) => p.type === t)?.value ?? ''
-  return `${g('day')}/${g('month')}/${g('year')} às ${g('hour')}:${g('minute')}`
-}
+/** 'DD/MM/AAAA às HH:MM' (SP) — o helper único `fmtDataHoraSP`. */
+const dataHoraSP = (ms: number): string => fmtDataHoraSP(new Date(ms).toISOString())
 
 export interface AvaliacaoSaude {
   /** Todas as condições de saúde PRESENTES agora; as ausentes resolvem. */
@@ -340,7 +361,8 @@ export interface AvaliacaoSaude {
   /** Promoção que encolheu, por base da chave de fonte (a última promoção da base é `encolheu`). */
   promocaoEncolheu: Partial<Record<BaseIngestao, Extract<AlarmeSombraApi, { motivo: 'promocao_encolheu' }>>>
   /** Bases da chave cujo alarme de promoção deve RESOLVER: última promoção `ok`/`sem_mudanca` ou base sem promoção
-   *  (voltou a upload). Base com `pulado` não entra aqui nem em `promocaoEncolheu`: não abre nem resolve. */
+   *  (voltou a upload, com a lista LEGÍVEL). Base com `pulado` ou item ilegível, e toda base se a `promocao` é ilegível,
+   *  não entram aqui nem em `promocaoEncolheu`: não abre nem resolve. */
   promocaoResolver: BaseIngestao[]
   /** Bases sem conferência hoje (SP) e com regeneração do seu tipo concluída hoje (SP), que NÃO estão bloqueadas. */
   devidas: BaseSombra[]
@@ -370,8 +392,10 @@ export function avaliarSaude(s: SaudeLida): AvaliacaoSaude {
   }
   const promocaoEncolheu: AvaliacaoSaude['promocaoEncolheu'] = {}
   const promocaoResolver: BaseIngestao[] = []
-  for (const base of BASES_FONTE) {
-    const p = s.promocao.find((x) => x.base === base)
+  // `promocao` ilegível (null) ⇒ nada abre nem resolve; só lista LEGÍVEL sem a base significa "voltou a upload".
+  for (const base of s.promocao === null ? [] : BASES_FONTE) {
+    if (s.promocaoIlegivel.includes(base)) continue
+    const p = s.promocao!.find((x) => x.base === base)
     if (!p) { promocaoResolver.push(base); continue }
     if (p.situacao === 'encolheu') {
       promocaoEncolheu[base] = { tipo: TIPO_ALARME_SOMBRA, motivo: 'promocao_encolheu', alvo: base, linhasAntes: p.linhasAntes, linhasDepois: p.linhas }

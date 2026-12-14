@@ -44,6 +44,9 @@ const PONTOS_DECLARADOS: Record<string, string> = {
     'igual à tela de acessos',
   'scripts/credencial/definir-senha-maquina.mjs':
     'define/rotaciona a senha do usuário de máquina: `auth.admin.updateUserById` só existe com service_role — ato administrativo',
+  'scripts/monde/fonte-base.mjs':
+    'ato do Yan (v6.6.3): trocar a chave de fonte de uma base (`monde_sb_fonte_definir`, cujo EXECUTE a 0325 concede SÓ a ' +
+    'service_role), rodado à mão no terminal; sem `--aplicar` só lê (`fonte_bases`/`monde_sb_pode_ligar`) — ato administrativo',
 }
 
 /** Quem tem de usar a credencial de VERIFICAÇÃO (exemplo positivo — se a regex parar de casar, a sonda vira decoração). */

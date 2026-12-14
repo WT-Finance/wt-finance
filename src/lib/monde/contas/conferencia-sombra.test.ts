@@ -37,12 +37,14 @@ const reg = (concluida: string, contagens: Record<string, unknown>, avisos: Reco
 
 interface SaudeOver {
   principal?: unknown[]; operacao?: unknown[]; conf?: Partial<Record<BaseSombra, string | null>>; agora?: string
-  /** 0325: ausente = a chave `promocao` NÃO vem (RPC antes da migration). */
+  /** 0325: o padrão é `[]` (nenhuma base em `api`). */
   promocao?: unknown
+  /** A chave `promocao` NÃO vem (RPC antes da migration, ou payload quebrado) ⇒ ilegível. */
+  semPromocao?: boolean
 }
 function saude(o: SaudeOver = {}) {
   return {
-    ...(o.promocao === undefined ? {} : { promocao: o.promocao }),
+    ...(o.semPromocao ? {} : { promocao: o.promocao === undefined ? [] : o.promocao }),
     agora: o.agora ?? AGORA,
     regeneracao: { ultimas: o.principal ?? [reg(REG_NOVA, CONT_P), reg(REG_ANT, CONT_P)] },
     operacao: { ultimas: o.operacao ?? [reg(REG_NOVA, CONT_O, { linhas_venda_sem_operacao: 100 }), reg(REG_ANT, CONT_O, { linhas_venda_sem_operacao: 100 })] },
@@ -331,15 +333,54 @@ describe('executarConferenciaSombra — saúde (toda execução)', () => {
     expect(r.saude.promocaoEncolheu).toEqual(['lancamentos-aberto'])
   })
 
-  it('promoção: chave ausente = vazio (nunca ilegível); malformada/desconhecida é ignorada sem derrubar a saúde', () => {
+  it('promoção: `[]` é legível; chave ausente/não-array é ILEGÍVEL (null) sem derrubar a saúde; base desconhecida é ignorada', () => {
     expect(lerSaude(saude())!.promocao).toEqual([])
-    expect(lerSaude(saude({ promocao: null }))!.promocao).toEqual([])
-    expect(lerSaude(saude({ promocao: 'x' }))!.promocao).toEqual([])
+    expect(lerSaude(saude({ semPromocao: true }))!.promocao).toBeNull()
+    expect(lerSaude(saude({ promocao: null }))!.promocao).toBeNull()
+    expect(lerSaude(saude({ promocao: 'x' }))!.promocao).toBeNull()
+    expect(lerSaude(saude({ promocao: ['lixo'] }))!.promocao).toBeNull()   // item que não se atribui a base
     const s = lerSaude(saude({ promocao: [
-      { base: 'base-inexistente', situacao: 'ok' }, 'lixo',
+      { base: 'base-inexistente', situacao: 'ok' },
       { base: 'contas-receber', situacao: 'nova-situacao', linhas: 1, linhas_antes: 2 },
+      { base: 'lancamentos-aberto' },   // base conhecida, item malformado
     ] }))!
     expect(s.promocao).toEqual([{ base: 'contas-receber', situacao: 'pulado', linhas: 1, linhasAntes: 2 }])
+    expect(s.promocaoIlegivel).toEqual(['lancamentos-aberto'])
+  })
+
+  it('promoção ILEGÍVEL (ausente) com alarme aberto: nada de promoção é resolvido nem aberto (fail-closed)', async () => {
+    const c = criar({ saude: saude({ semPromocao: true, conf: { fluxo: CONF_NOVA, centro: CONF_NOVA, 'contas-receber': CONF_NOVA, operacao: CONF_NOVA } }) })
+    const r = await c.run()
+    const chaves = [...c.alarme.resolverIncidente.mock.calls, ...c.alarme.abrirIncidente.mock.calls].map((x) => x[1] as string)
+    expect(chaves.filter((k) => k.startsWith('promocao_encolheu:'))).toEqual([])
+    expect(chaves).toContain('parada:principal')   // o resto da saúde segue
+    expect(r.saude.alarmes).toMatchObject({ abertos: 0, resolvidos: 4, falhas: 0 })
+  })
+
+  it('promoção ILEGÍVEL (não-array) com alarme aberto: nada de promoção é resolvido', async () => {
+    const c = criar({ saude: saude({ promocao: { base: 'lancamentos-aberto' }, conf: { fluxo: CONF_NOVA, centro: CONF_NOVA, 'contas-receber': CONF_NOVA, operacao: CONF_NOVA } }) })
+    await c.run()
+    expect(c.alarme.resolverIncidente.mock.calls.map((x) => x[1] as string).filter((k) => k.startsWith('promocao_encolheu:'))).toEqual([])
+    expect(c.alarme.abrirIncidente).not.toHaveBeenCalled()
+  })
+
+  it('promoção `[]` (nenhuma base em api) resolve as cinco; item malformado só poupa o alarme da PRÓPRIA base', async () => {
+    const vazio = criar({ saude: saude({ promocao: [], conf: { fluxo: CONF_NOVA, centro: CONF_NOVA, 'contas-receber': CONF_NOVA, operacao: CONF_NOVA } }) })
+    await vazio.run()
+    for (const b of BASES_FONTE) expect(vazio.alarme.resolverIncidente).toHaveBeenCalledWith(TIPO_ALARME_SOMBRA, `promocao_encolheu:${b}`)
+    const mal = avaliarSaude(lerSaude(saude({ promocao: [{ base: 'lancamentos-aberto' }] }))!)
+    expect(mal.promocaoResolver).not.toContain('lancamentos-aberto')
+    expect(mal.promocaoResolver).toContain('contas-receber')
+    expect(avaliarSaude(lerSaude(saude({ semPromocao: true }))!).promocaoResolver).toEqual([])
+  })
+
+  it('promoção encolheu continua abrindo junto de itens ilegíveis de outras bases', () => {
+    const a = avaliarSaude(lerSaude(saude({ promocao: [
+      { base: 'lancamentos-aberto', situacao: 'encolheu', linhas: 0, linhas_antes: 10 },
+      { base: 'contas-receber' },
+    ] }))!)
+    expect(Object.keys(a.promocaoEncolheu)).toEqual(['lancamentos-aberto'])
+    expect(a.promocaoResolver).not.toContain('contas-receber')
   })
 
   it('promoção (puro): encolheu abre; ok/sem_mudanca/ausente resolvem; pulado não abre nem resolve', () => {
@@ -1060,7 +1101,7 @@ describe('alarme sombra_api — e-mail, reenvio e rótulo', () => {
     const t = templateAlarmeIngestao(diverg, { teste: false, link: null })
     expect(t.assunto).toContain('3 item(ns) da sombra divergem do upload')
     expect(t.assunto).toContain('Centro de custo')
-    for (const trecho of ['Em trânsito', 'R1 · 2026-11 · 100,00 × 90,00', 'Sem prova de alteração após 3 conferências seguidas', 'sendo 2 sem prova', 'SOMBRA', 'Nenhuma tela mudou']) {
+    for (const trecho of ['Em trânsito', 'R1 · 2026-11 · 100,00 × 90,00', 'Sem prova de alteração após 3 conferências seguidas', 'sendo 2 sem prova', 'SOMBRA', 'nenhum enquanto a base estiver em upload']) {
       expect(t.text).toContain(trecho)
       expect(t.html).toContain(trecho)
     }

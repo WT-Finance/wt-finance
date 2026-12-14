@@ -652,7 +652,7 @@ export const ROTULO_REGENERACAO_SOMBRA = {
 export type TipoRegeneracaoSombra = keyof typeof ROTULO_REGENERACAO_SOMBRA
 
 /** Conferência diária da SOMBRA das bases financeiras (v6.6.3) — a leitura pela API do Monde que roda em paralelo ao
- *  upload; NENHUMA tela usa a sombra ainda. Alarme de ESTADO, um incidente por (motivo, alvo): `divergencia` por base
+ *  upload; a tela só a usa (cópia promovida) com a base em `api` na chave de fonte. Alarme de ESTADO, um incidente por (motivo, alvo): `divergencia` por base
  *  conferida; `parada` e `encolheu` por tipo de regeneração. A amostra já vem aparada (número · mês · valores — nada de
  *  nome/descrição) e curta. */
 export type AlarmeSombraApi =
@@ -872,7 +872,7 @@ function montarCorpoAlarme(a: AlarmeIngestao): CorpoAlarme {
               ...(a.semProva > 0
                 ? [['Sem prova de alteração após 3 conferências seguidas', numPt(a.semProva)] as [string, string]]
                 : []),
-              ['Efeito nas telas', 'nenhum — a sombra ainda não alimenta tela alguma'],
+              ['Efeito nas telas', 'nenhum enquanto a base estiver em upload; se estiver em API Monde, a tela mostra o valor da sombra, que diverge do upload nesses itens'],
             ],
             lista: { rotulo: 'Amostra (número · mês · upload × sombra)', itens: listaTruncadaAlarme(a.amostra) },
           }
@@ -885,7 +885,7 @@ function montarCorpoAlarme(a: AlarmeIngestao): CorpoAlarme {
                 ? ['Sem regenerar há', duracaoPt(a.horasSemRegenerar * 60)]
                 : ['Sem regenerar há', 'nunca regenerou'],
               ['Última regeneração', a.ultimaRegeneracaoEm ?? 'nunca registrada'],
-              ['Efeito nas telas', 'nenhum — a sombra ainda não alimenta tela alguma'],
+              ['Efeito nas telas', 'nenhum enquanto a base estiver em upload; se estiver em API Monde, a tela mostra dado desatualizado (a última regeneração promovida)'],
             ],
           }
         case 'encolheu':
@@ -895,7 +895,7 @@ function montarCorpoAlarme(a: AlarmeIngestao): CorpoAlarme {
               ['Sombra', ROTULO_REGENERACAO_SOMBRA[a.alvo]],
               ['Tabelas que encolheram', numPt(a.detalhes.length)],
               ['Conferência', 'suspensa até a próxima regeneração'],
-              ['Efeito nas telas', 'nenhum — a sombra ainda não alimenta tela alguma'],
+              ['Efeito nas telas', 'nenhum enquanto a base estiver em upload; se estiver em API Monde, a tela fica na cópia promovida anterior até a sombra voltar ao normal'],
             ],
             lista: { rotulo: 'Tabelas (antes → depois)', itens: listaTruncadaAlarme(a.detalhes) },
           }
@@ -943,13 +943,13 @@ function primeiraLinhaAlarme(a: AlarmeIngestao): string {
     case 'sombra_api':
       switch (a.motivo) {
         case 'divergencia':
-          return `A conferência diária entre o upload "${ROTULO_BASE_SOMBRA[a.alvo]}" e a SOMBRA dessa base (a leitura pela API do Monde que roda em paralelo, sem alimentar nenhuma tela) achou ${numPt(a.reais)} item(ns) com valor diferente (ou presente só de um lado) que NÃO foram alterados depois da exportação${a.semProva > 0 ? `, sendo ${numPt(a.semProva)} sem prova de alteração posterior à exportação por 3 conferências seguidas (por exemplo, a API não respondeu ou a conta não pôde ser relida — podem não ser divergência de fato)` : ''}. Nenhuma tela mudou. O alarme fica aberto até a divergência acabar.`
+          return `A conferência diária entre o upload "${ROTULO_BASE_SOMBRA[a.alvo]}" e a SOMBRA dessa base (a leitura pela API do Monde que roda em paralelo) achou ${numPt(a.reais)} item(ns) com valor diferente (ou presente só de um lado) que NÃO foram alterados depois da exportação${a.semProva > 0 ? `, sendo ${numPt(a.semProva)} sem prova de alteração posterior à exportação por 3 conferências seguidas (por exemplo, a API não respondeu ou a conta não pôde ser relida — podem não ser divergência de fato)` : ''}. Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela mostra o valor da sombra, que diverge do upload nesses itens. O alarme fica aberto até a divergência acabar.`
         case 'parada':
           return a.horasSemRegenerar !== null
-            ? `A regeneração da SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" está PARADA há ${duracaoPt(a.horasSemRegenerar * 60)} (o esperado é uma por dia). Nenhuma tela mudou: a sombra roda em paralelo ao upload.`
-            : `A SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" NUNCA foi regenerada. Nenhuma tela mudou: a sombra roda em paralelo ao upload.`
+            ? `A regeneração da SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" está PARADA há ${duracaoPt(a.horasSemRegenerar * 60)} (a sombra regenera de hora em hora, quando o espelho muda). Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela serve dado desatualizado.`
+            : `A SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" NUNCA foi regenerada. Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela não tem dado novo para mostrar.`
         case 'encolheu':
-          return `A última regeneração da SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" ficou MENOR que a anterior em ${numPt(a.detalhes.length)} tabela(s) — a conferência dessa sombra foi suspensa até a próxima regeneração. Nenhuma tela mudou: a sombra roda em paralelo ao upload.`
+          return `A última regeneração da SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" ficou MENOR que a anterior em ${numPt(a.detalhes.length)} tabela(s) — a conferência dessa sombra foi suspensa até a próxima regeneração. Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela fica na cópia promovida anterior até a sombra voltar ao normal.`
         case 'promocao_encolheu':
           return `A promoção da base "${ROTULO_BASE[a.alvo]}" foi RECUSADA: a sombra regenerada veio menor que a última cópia promovida (${linhasPromocao(a.linhasAntes)} → ${linhasPromocao(a.linhasDepois)} linhas). A cópia anterior segue valendo para a tela. O alarme fica aberto até uma promoção voltar ao normal.`
       }
