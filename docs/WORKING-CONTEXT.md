@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-11 (v6.6.3: **M6a concluída — 0324 APLICADA**; M6b/M6c commitadas com a **0325 PRONTA e NÃO aplicada** em `supabase/patches/`; PR #323 draft. Antes: pós-merge da v6.6.2 — PR #322 mergeado às 08:40; crons de contas ligados às 08:55).
+Última atualização: 2026-12-14 (v6.6.3: **0325 APLICADA em 14/12** — M6a/M6b/M6c no banco; falta o `verificador-visual` do carimbo e fechar M6, depois M7; PR #323 draft. Incidente de 11/12 resolvido).
 
 ---
 
@@ -18,7 +18,7 @@
 Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312**–**0318** TODAS
 APLICADAS (0314 destrutiva, pelo Yan em TTY em 04/12; 0315–0318 aditivas em 11/12, achados da conferência real).
-Banco na **0323** (da v6.6.3), livre **0324**. ADR livre **0188**.
+Banco na **0325** (da v6.6.3), livre **0326**. ADR livre **0188**.
 
 - Espelho PARALELO de contas (`monde.conta` e filhos, `movimentacao`, `categoria`) conferido contra Em aberto,
   Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` construído e DORMENTE até o cadastro.
@@ -55,8 +55,8 @@ das cinco bases + chave por base, **todas desligadas**; nenhuma tela muda; ligar
 **2 semanas** de conferência sem real nova + fato-sombra igual ao centavo nos meses fechados (D2 — muda o protocolo da
 série de ~4 para 2 semanas; os 12 permanentes da Movimentação numa lista nominal que não conta). `origin/main` mesclado na
 branch em 11/12. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`. **0319 a 0323
-APLICADAS em 11/12** (todas aditivas) e **0324 APLICADA em 11/12** (M6a). Banco na **0324**; a **0325** está pronta em
-`supabase/patches/` (NÃO aplicada). ADR livre **0188**.
+APLICADAS em 11/12** (todas aditivas) e **0324 APLICADA em 11/12** (M6a) e **0325 APLICADA em 14/12** (M6b). Banco na **0325**, livre **0326**. ADR
+livre **0188**.
 
 - **Validação briefing × repo e M2 feitas em 11/12** (briefing §8): Movimentação com a regra da 0318 fecha jan–set/2026 ao
   centavo por categoria; o robô de Operação reparte por lançamento × venda (sem desempate); releitura das vendas antigas
@@ -97,48 +97,39 @@ APLICADAS em 11/12** (todas aditivas) e **0324 APLICADA em 11/12** (M6a). Banco 
   `monde_sb_ciclo` em **pg_cron horário `14 * * * *`** (D4: o quente mediu 46–54 s contra teto de 30 s ⇒ horário, registrar
   ao Yan); os 2 jobs diários da 0323 ficaram **inativos**; conferência da sombra passou a critério diário (SP). 1º ciclo
   horário em produção: 20:14 UTC de 11/12 (conferir em `monde.sb_ciclo`).
-- **M6b + M6c commitadas (11/12) com a 0325 NÃO APLICADA** (a máquina precisou desligar antes da janela de aplicar):
-  - `supabase/patches/0325_monde_fonte_chave_promocao.sql` (sha256 `7e29e3a5…2ce53`): chave de fonte por base (toda em
-    `upload`), cópias `monde.api_*`, promoção com guarda "encolheu", `monde_sb_pode_ligar`, `monde_sb_fonte_definir`,
-    `fonte_bases()`. `revisor-db` 2 rodadas: C1 (pg_safeupdate: `DELETE ... WHERE true`), A1 (lock 4017001 na dimensão de
-    Weddings), A2 (`LOCK ... NOWAIT` das cruas antes do 4017050) e os MÉDIOs corrigidos; re-revisão APROVADA COM RESSALVAS.
-    DOWN em `supabase/patches/0325-rollback-corpos-vivos.sql` (catálogo vivo de 11/12, 7 funções).
-  - Ensaio revertido v1: 61/69 (as falhas eram do próprio ensaio + DRE por centro em api medida em transação inchada).
-    **v2 INTERROMPIDO (cancelado por mim às 20:03 UTC)**: a metade upload passou inteira (A1 ok, saídas idênticas,
-    dimensão vivo×novo idêntica, DRE centro upload 2,9/1,3 s), mas a ligação da Movimentação ficou **19 min ativa no
-    `INSERT INTO monde.api_movimentacao ... FROM monde.sb_movimentacao`** (107 mil linhas; na v1 a ligação INTEIRA levou
-    81 s). Ao mesmo tempo o banco estava lento: conexão em 9 s e o pooler de sessão ESGOTADO (`ECHECKOUTTIMEOUT`); o
-    cancelamento só passou pelo pooler de transação (porta 6543). Suspeita principal: I/O do disco estrangulado depois da
-    escrita pesada da v1 (~800 MB de WAL) — não defeito do SQL. Log: `~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0325-v2.log`.
-  - TS: alarme `promocao_encolheu:<base>` (conferencia-sombra/template/alarme), script `scripts/monde/fonte-base.mjs`,
-    carimbo D3 (`fonte-bases*.ts`, `UltimaAtualizacao` modo api, 5 bases nas telas). `revisor` APROVADO (só BAIXOs,
-    corrigidos). Unit 528/528, tsc/lint ok. **Até a 0325 ser aplicada:** o caso `fonte_bases` do `rpc-contrato` reprova
-    e as telas logam `[RPC fonte_bases]` e caem em upload (render idêntico) — **aplicar a 0325 ANTES do merge**.
+- **M6b + M6c — 0325 APLICADA em 14/12 às 09:21 UTC** (backup-gate VERDE 137/137, push só da 0325):
+  - `supabase/migrations/0325_monde_fonte_chave_promocao.sql` (sha256 `7e29e3a5…2ce53`, o MESMO ensaiado): chave de fonte
+    por base (TODA em `upload`), cópias `monde.api_*`, promoção com guarda "encolheu", `monde_sb_pode_ligar`,
+    `monde_sb_fonte_definir`, `fonte_bases()`. `revisor-db` 2 rodadas (C1 pg_safeupdate `WHERE true`, A1 lock 4017001,
+    A2 `LOCK ... NOWAIT` antes do 4017050, MÉDIOs) — APROVADA COM RESSALVAS. DOWN em
+    `supabase/patches/0325-rollback-corpos-vivos.sql` (catálogo vivo de 11/12, 7 funções).
+  - **Ensaio v3 (14/12 09:17, transações curtas, 30 s no total): 10/10** — aplicar 0,8 s/0,7 MB de WAL; com tudo em upload:
+    `fonte_bases` 5×upload, `monde_sb_promover` = `sem_api` 35 ms, saúde `promocao=[]`, nada para `anon`, `fonte_bases`
+    para authenticated+verificador; **regeneração do fluxo pelo corpo novo 22,9 s / 113 MB de WAL, dos quais o `DELETE`
+    (no lugar do TRUNCATE) é só 2,5 s / 16,8 MB** — o custo a mais por upload de Movimentação/Em aberto. Log:
+    `~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0325-v3.log`. (v1 61/69; v2 interrompido e causou o incidente.)
+  - **Pós-push:** REST service_role 200 em `fonte_bases`, `monde_sb_promover` (`sem_api`), `monde_sb_saude`,
+    `monde_sb_pode_ligar` (`pode:false` — 0 dias de conferência diária ok: ela só roda depois do merge); baseline
+    regenerado (só objetos da 0325, sem drift; crons iguais); `database.ts` = catálogo (as 3 RPCs novas entraram à mão
+    no formato do arquivo — o `gen types` da CLI fixada 2.122.1 escreve `Record<PropertyKey, never>` e reformataria 150
+    linhas); `rpc-contrato` + `schema-baseline` + `credencial-ingestor` 271/271; allowlist derivada do verificador = 66
+    concedidas. **Ainda não provado em produção:** o caminho do pg_safeupdate (o `DELETE ... WHERE true` do fluxo via
+    PostgREST) — o corpo novo já é o vivo, então o 1º upload real de Movimentação/Em aberto (com o app atual, antes
+    do merge) é a prova.
+  - TS: alarme `promocao_encolheu:<base>`, script `scripts/monde/fonte-base.mjs`, carimbo D3 (`fonte-bases*.ts`,
+    `UltimaAtualizacao` modo api, 5 bases nas telas). `revisor` APROVADO (BAIXOs corrigidos). Unit 528/528, tsc/lint ok.
 - **RETOMADA (próxima sessão), nesta ordem:**
-  0. ✅ **INCIDENTE de 11/12 — PRODUÇÃO FORA DO AR ~20:00→21:48 UTC, causado pelo ensaio v2 da 0325 (RESOLVIDO):** a
-     sessão do ensaio (pid 887482) ficou presa no ROLLBACK e não caiu nem com `pg_cancel_backend`/`pg_terminate_backend`;
-     o banco degradou até parar de atender (PostgREST `PGRST002`, pooler de sessão esgotado, `pg_cron` com
-     `job startup timeout` em 36 execuções de 20:00 a 21:45). **O Yan reiniciou o banco às 21:48 UTC**; às 21:57 tudo
-     normal (Auth 200 em 0,45 s, RPC 200 em 0,15 s, conexão direta 0,3 s, `ensaio_vivo` 0, lock 4017090 livre; ticks de
-     21:52/21:55 ok). Disco NÃO encheu (banco 991 MB, WAL 1 GB) ⇒ causa provável: **orçamento de I/O de disco esgotado**
-     por dois ensaios revertidos pesados seguidos (~800 MB de WAL cada, transação de 20+ min). Ninguém gravou nada.
-     **Consequência para o método:** ensaio da 0325 NUNCA mais numa transação única com as 5 bases — dividir por base,
-     uma transação curta por vez, à noite, conferindo o I/O no painel antes e depois; e registrar no out-briefing + skill
-     `banco-e-rpc` (§6, contrato do ensaio revertido ganha teto de tamanho) no fechamento.
-  1. **Antes de reensaiar, a lentidão do ensaio v2:** conferir no painel do Supabase (Reports → Database/Disk IO) se o I/O
-     esgotou o crédito de burst às ~19:50 UTC de 11/12 e se o pooler voltou ao normal; medir a cópia isolada
-     (`INSERT ... SELECT` de `sb_movimentacao` numa tabela temporária, transação revertida) com o banco quieto. Só então
-     rodar o ensaio v2 INTEIRO de novo (`ensaio-0325.mjs`), em horário sem uso (noite), e ler: M1, M2, ANALYZE, M3 e a
-     DRE por centro api × upload nas mesmas condições. **Custo real da promoção é ponto de decisão do Yan (D4)** se a
-     cópia for de fato lenta.
-  2. Conferir numeração (`ls supabase/migrations/ ../*/supabase/migrations/ | tail`) e `git mv` a 0325 de
-     `supabase/patches/` para `supabase/migrations/` (sha256 igual ao acima).
-  3. `node ~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0325-mini.mjs supabase/migrations/0325_…sql` (fora do :14).
-  4. `npm run db:migrate -- --aditiva` logo depois de um tick de contas (:10/:25/:40/:55) e longe do :14.
-  5. `npm run db:baseline`; gerar tipos e conferir `fonte_bases: { Args: never; Returns: Json }` em `database.ts`; REST
-     service_role: `fonte_bases`, `monde_sb_promover` (= `sem_api`), `monde_sb_pode_ligar`, `monde_sb_saude`;
-     `rpc-contrato` (caso `fonte_bases`); `derivar-allowlist.mjs` confere o GRANT do verificador.
-  6. Commit "0325 APLICADA" + push; `verificador-visual` do carimbo (com tudo em upload = idêntico); fechar M6 e ir à **M7**.
+  1. Conferir o 1º upload real de Movimentação/Em aberto/Operação depois de 14/12 09:21 UTC (corpo novo, via PostgREST):
+     carga `ok` no Log de Ingestão — é a prova do pg_safeupdate. Se falhar com "DELETE requires a WHERE clause", é a 0325.
+  2. `verificador-visual` do carimbo (tudo em upload ⇒ telas idênticas: DRE, Fluxo, Geral, Marketing, Weddings, upload).
+  3. Fechar a M6 (WORKING-CONTEXT/memória) e ir à **M7** (medição real, revisores, `/fechamento-versao`).
+  4. **Ligar base em api NÃO é da v6.6.3 sem decisão do Yan (D4):** antes, medir o custo/hora com a base ligada contra o
+     orçamento de I/O do plano, uma base por vez, ensaio curto por base à noite. Incidente de 11/12 (abaixo) é o porquê.
+  - ✅ **INCIDENTE de 11/12 — PRODUÇÃO FORA DO AR ~20:00→21:48 UTC, causado pelo ensaio v2 da 0325 (RESOLVIDO):** sessão
+    do ensaio presa no ROLLBACK (cancel/terminate não a tiraram); PostgREST `PGRST002`, pooler de sessão esgotado,
+    `pg_cron` com `job startup timeout` em 36 execuções; **o Yan reiniciou o banco às 21:48 UTC** e tudo voltou. Disco não
+    encheu ⇒ I/O esgotado por dois ensaios pesados seguidos. Registrar no out-briefing + skill `banco-e-rpc` (§6: ensaio
+    revertido ganha teto de tamanho) no fechamento.
 - **Registros da M6 para o out-briefing/Yan:** cadência horária (D4) e custo com as 5 em api (ciclo ~290 s e ~290 MB de
   WAL quando tudo muda — medido em transação revertida); upload de Movimentação/Em aberto/Operação pode cair em 55P03 se
   cair na janela da promoção horária (só com base em api) — refazer; `sb_promocao` sem poda; alarme de `contas_novas` e de
