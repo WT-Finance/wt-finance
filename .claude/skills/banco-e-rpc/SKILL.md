@@ -767,6 +767,10 @@ curl -s -X POST "https://<project-ref>.supabase.co/rest/v1/rpc/<fn>" \
   -H "Content-Type: application/json" -d '{...}'
 ```
 
+⚠️ Em script, a `NEXT_PUBLIC_SUPABASE_URL` do `.env.local` termina em `/rest/v1/`: monte a base com
+`new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin`. Concatenar o caminho em cima dela dá `PGRST125`/404 —
+que, no meio de um incidente, parece banco fora do ar (v6.6.3, 11/12).
+
 ### Migration aplicada ⇒ regenerar o baseline de schema, no MESMO commit (v6.0.0/M8)
 
 `supabase/baseline/schema-v6.json` é o retrato versionado do catálogo de produção nas partes do
@@ -852,6 +856,23 @@ desempate por Número e a regra "taxa vai à antecipação mais antiga") — o e
 números mesmo revertido. Em tabela cujo id o usuário VÊ (o "Nº" de solicitação), cada rodada abre um buraco na
 numeração (v6.5.3: o ensaio da 0309 rodou 4 vezes e a próxima solicitação real pulou números). Rode o ensaio o
 mínimo de vezes, ou crie a fixture em tabela sintética, e registre o salto no out-briefing.
+
+🔴 **Ensaio revertido PESADO derrubou a produção (v6.6.3, 11/12/2026).** `ROLLBACK` desfaz o dado, não o custo:
+cada linha escrita gera WAL e I/O no disco de produção, que tem orçamento. O ensaio da 0325 copiava as cinco bases
+financeiras numa ÚNICA transação (~800 MB de WAL por rodada); duas rodadas seguidas em horário de uso deixaram o
+banco lento (conexão 9 s, pooler de sessão esgotado), a sessão do 2º ensaio ficou presa no `ROLLBACK`
+(`pg_cancel_backend`/`pg_terminate_backend` não a tiraram) e a produção parou de atender por ~1h48 (PostgREST
+`PGRST002`, `pg_cron` com `job startup timeout`), até o restart pelo Yan no painel. O disco não encheu — foi I/O.
+Regras para ensaio que ESCREVE volume (cópia/regeneração de base inteira, não o caso de contrato de uma linha):
+- **por base, uma transação curta por base** — nunca todas numa só; o que a migration faz junto se prova em partes;
+- **`statement_timeout` curto em cada comando** (60–180 s conforme o medido) e
+  `idle_in_transaction_session_timeout` (300 s): o ensaio morre sozinho em vez de segurar o banco;
+- **um por vez, fora do horário de uso**, e só depois de ler o custo do anterior (WAL de `pg_current_wal_lsn()`
+  antes × depois);
+- **se o anterior ainda não sumiu de `pg_stat_activity`, não rode o próximo** — sessão presa no `ROLLBACK` não sai
+  por cancel/terminate; com o pooler de sessão cheio, o de transação (porta 6543) ainda entra para olhar;
+- o ensaio mede o custo que a função vai ter em produção — registre-o (é insumo de decisão de cadência).
+Molde: `~/projects/relatorios-janus/sonda-v6-6-3/ensaio-0325-v3.mjs` (duas transações, 30 s, 10/10).
 
 Referência viva: `src/lib/dre/reverter-diario.test.ts` (0268). **Enforcement:**
 `src/lib/sonda-teste-escreve-banco.test.ts` — **allowlist**: TODO `src/**/*.test.ts` que obtém o
