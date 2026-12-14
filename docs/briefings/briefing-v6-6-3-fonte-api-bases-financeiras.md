@@ -850,3 +850,36 @@ toda chave em `upload`, o render é idêntico ao de hoje (teste).
     zerada ⇒ não promove), a volta a `upload` restaurando o hash original e o custo do ciclo com promoção.
 - `revisor-db` antes de cada aplicação; `revisor` e `verificador-visual` (carimbo) no fim.
 
+
+### 12.7 Aplicação da 0325 e o incidente que mudou o ensaio (11/12 → 14/12)
+
+- **11/12, ~20:00–21:48 UTC — produção fora do ar** por causa do ensaio v2 (transação única com as 5 bases): a sessão
+  ficou presa no ROLLBACK, o banco parou de atender e só voltou com o restart pelo Yan. Disco não encheu ⇒ I/O esgotado
+  por dois ensaios pesados seguidos (~800 MB de WAL cada). Regra que fica: **ensaio revertido em produção é por base, em
+  transação curta, com timeout curto, um por vez e fora do horário de uso.**
+- **14/12, ensaio v3** (`ensaio-0325-v3.mjs`, 30 s, 10/10): com tudo em `upload` nada muda; o corpo novo de
+  `regenerar_fluxo_caixa` custa 22,9 s / 113 MB de WAL por upload, dos quais o `DELETE` no lugar do `TRUNCATE` é 2,5 s /
+  16,8 MB. **0325 aplicada às 09:21 UTC** (backup-gate verde); REST, baseline, tipos, contrato e allowlist conferidos.
+- O que a chave `api` faz com uma base de verdade (promoção a cada hora, guarda "encolheu", custo) fica para o ensaio
+  por base que precede cada ligação — ato do Yan, fora desta versão (§7), e depende da decisão de custo (D4).
+
+## 13. M7 — medição real sombra × upload (14/12/2026, SÓ LEITURA)
+
+Script `m7e-medicao.mjs` (conexão travada `READ ONLY`; log `m7e-medicao-2026-12-14.log`). São as RPCs de conferência
+**sem** a classificação por API (releitura do detalhe e `/logs`), que é do passo diário da rota e só roda depois do
+merge — rodar a rota local abriria alarme de produção. Sombra de 14/12 05:14 UTC contra o último upload de cada base.
+
+| Base (grão, janela) | Último upload | Divergências | Já explicadas pelo grão/regra | Soma \|dif.\| |
+|---|---|---|---|---|
+| Fluxo — Movimentação (número × mês, 01/2024–11/2026) | 11/12 | **31** | 9 lista nominal (D2) + 15 provisórias | R$ 36,3 mil |
+| Centro de custo (2026) | **09/11** | 1.073 | 937 no rateio (922 provisórias, R$ 79) + 136 na DRE por centro (agregado) | R$ 338,4 mil (DRE) |
+| Contas a receber (título, 2024–2026) | 08/12 | 157 | — (campos: liquidação/vencimento/conferido) | R$ 432,1 mil |
+| Operação (número × mês, 10/2022–10/2026) | 24/11 | 1.234 de 23.756 células (94,8% iguais) | 817 provisórias; 1.018 só no upload, 30 só na sombra | — |
+
+Leitura: o fluxo, com upload de 3 dias, sobra **7** divergências fora de regra em ~100 mil linhas — o que a classificação
+por API deve mostrar como alteração depois do upload. Centro de custo e Operação estão com upload **velho** (35 e 20
+dias): a diferença é dominada pelo que mudou depois, e o "só no upload" da Operação inclui as vendas que ainda não estão
+no espelho (fila de vendas ausentes, ~850 em 11/12). Fora do robô (D12) R$ 27,1 Mi em 186 operações e "Sem operação"
+R$ 3,3 Mi em 767 linhas — contados, sem alarme (D7/D11). **O critério D2 (2 semanas de conferência limpa) começa a contar
+no merge**, quando o passo diário passa a classificar e gravar; `monde_sb_pode_ligar` hoje responde `pode: false`
+(0 dias de conferência).
