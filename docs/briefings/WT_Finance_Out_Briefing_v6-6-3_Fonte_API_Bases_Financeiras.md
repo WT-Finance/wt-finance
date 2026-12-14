@@ -86,6 +86,9 @@ Todas as migrations são aditivas; nenhuma destrutiva ficou pendente em `supabas
 - Baseline de schema e `src/types/database.ts` regenerados a cada migration. O `gen types` da CLI fixada 2.122.1
   reformata ~150 linhas do `database.ts` (escreve `Record<PropertyKey, never>`); por isso as 3 RPCs novas da 0325 foram
   escritas no formato do arquivo (nas anteriores, a saída da CLI foi normalizada ao formato da v3).
+- **1º ciclo no corpo novo da 0325 (14/12 10:14 UTC):** pg_cron `succeeded`, `sb_ciclo` 62 em 10,2 s, `sem_mudanca`
+  (o espelho não mudou na hora, então não regenerou); `monde_sb_saude` 200 em 756 ms logo depois. O ramo de regeneração
+  sob o corpo novo só roda no próximo ciclo com espelho alterado — ainda não observado em produção.
 
 ## 4. Sondagem e incidente
 
