@@ -48,6 +48,20 @@ Banco na **0325** (da v6.6.3), livre **0326**. ADR livre **0189** (0188 = v6.6.3
   **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
   este (o Monde desativa após 10 entregas esgotadas seguidas).
 
+## Próxima — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (sem briefing ainda)
+
+Rota A (série decidida em 03/12; estudo em `docs/investigacoes/2026-11-24-demonstrativo-via-api-monde.md` e §7b de
+`2026-11-19-api-monde-v3-evolucao-e-bases-manuais.md`). **Decisão do Yan (16/12): a v6.6.4 inclui a correção da regra
+`itens` da sombra da Operação** (achado da 1ª conferência, conta 144291 — ver a v6.6.3 abaixo). Especificação técnica:
+- **Onde:** `public.monde_sb_regenerar_operacao` — partir do CATÁLOGO VIVO (corpo da 0324), `CREATE OR REPLACE` aditivo.
+- **O quê:** na CTE `par`, ramo `itens`, hoje `nv = 1 ⇒ abs(ct.valor_robo)` (conta inteira). Quando a conta tiver item SEM
+  venda com valor ≠ 0, usar `abs(iv.soma)` (só os itens da venda), como o robô; sem item sem venda, nada muda (mantém o
+  valor da conta, que cobre `item_sem_valor`). O item sem venda não vira linha (o robô não o grava).
+- **Prova (antes de aplicar, só leitura + ensaio curto por base):** as 14 contas do padrão; as 5 que o robô tem passam a
+  bater (hoje 5/5 divergem em R$ 59.354,96); NENHUM outro par conta × venda muda (antes × depois da sombra).
+- **Candidato, decisão do Yan no briefing:** a conferência por número exato não liga `N` a `N-1` (renumeração do Monde ao
+  desmembrar título) e classifica como "real" — normalizar o sufixo na prova, ou aceitar e esperar o upload seguinte.
+
 ## Em produção — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, mergeado 16/12 às 15:58)
 
 Briefing `docs/briefings/briefing-v6-6-3-fonte-api-bases-financeiras.md` · out-briefing
