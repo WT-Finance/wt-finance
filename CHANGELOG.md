@@ -6,6 +6,59 @@ A partir de v4.4.0 este projeto adota [Versionamento Semântico](https://semver.
 
 ---
 
+## [6.6.3] — 2026-12-14
+
+PATCH (série "Fonte API") · **Fonte API — etapa 3: bases financeiras**, montadas pelo espelho de contas do Monde em
+paralelo às bases de upload Lançamentos por movimentação, Lançamentos em aberto, Contas a receber, Lançamentos por
+centro de custo e Lançamentos por operação. Briefing `docs/briefings/briefing-v6-6-3-fonte-api-bases-financeiras.md`;
+out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-3_Fonte_API_Bases_Financeiras.md`. Migrations **0319** a
+**0325**, todas aditivas e APLICADAS (0319–0324 em 11/12; 0325 em 14/12). ADR-0188. **Nenhuma tela troca de fonte:**
+a chave de toda base nasce em `upload`; ligar uma base na API é ato do Yan, fora desta versão.
+
+### Adicionado
+
+- **Sombra das bases financeiras** (0319): 13 tabelas `monde.sb_*` montadas só a partir do espelho de contas, sem
+  escrever nas dimensões e sob lock próprio (4017090); RPCs `monde_sb_nomes_upsert`, `monde_sb_regenerar`,
+  `monde_sb_conferir` (fluxo, centro, contas-receber) e `monde_sb_conferencia_gravar` (service_role).
+- **Tick de contas alimenta a sombra** (0320): nomes de pessoa, conta bancária, operação e centro de custo (só id e
+  nome, nunca em `raw`, erro ou log); pessoas sem nome e conta bancária do movimento por fila com orçamento por tick;
+  toda leitura que falha ganha tentativa com espera e trava em 5.
+- **Contas de 10/2022–12/2023 que o robô de Operação cita** (0321, D9): modo avulso `contas-anterior` da rota, pelo
+  detalhe, com cursor; `monde_sb_operacao_numeros`.
+- **Sombra de Operação** (0322): `monde.sb_operacao` no formato do upload, com as regras de itens, venda da conta,
+  operação da conta e pagamento direto ao fornecedor; comissões em "Sem operação" (D11); fila `sb_venda_ausente`
+  lida pelo tick (até 20 vendas por tick).
+- **Conferência diária sombra × upload** (0323 + `src/lib/monde/contas/conferencia-sombra.ts`): passo do modo
+  `contas-conferencia` que confere as quatro bases, classifica (lista nominal, provisória, agregado, sem operação, em
+  trânsito, não classificada → real na 3ª execução) e abre alarmes de estado `sombra_api` (divergência real,
+  regeneração parada, sombra que encolheu); `monde_sb_conferir_operacao`, `monde_sb_prova`, `monde_sb_saude`.
+- **Projeção estreita e ciclo horário** (0324): `monde.sb_conta`/`monde.sb_venda` sincronizadas por marca d'água;
+  `monde_sb_ciclo()` no pg_cron (`monde-sb-ciclo`, minuto 14) regenera só quando o espelho mudou.
+- **Chave de fonte por base** (0325): `monde.sb_fonte_de(base)` (base sem linha em `monde.sb_fonte` = `upload`; hoje
+  todas), histórico em `monde.sb_fonte_troca`, cópias `monde.api_*`, promoção horária com
+  guarda "encolheu" (`monde.sb_promocao`), `monde_sb_pode_ligar` (critério D2: duas semanas de conferência limpa),
+  `monde_sb_fonte_definir` (ato do Yan, também pelo script `scripts/monde/fonte-base.mjs`), `fonte_bases()` para a
+  UI; alarme `promocao_encolheu:<base>`.
+- **Carimbo único "Atualizado às HH:MM · API Monde"** (D3) em DRE, Fluxo de Caixa, Financeiro · Geral, Marketing,
+  Weddings e painel de upload — só quando a base está em `api`; falha ao ler a chave cai em `upload`.
+
+### Alterado
+
+- `regenerar_fluxo_caixa`: escolhe a fonte por base dentro da regeneração e troca o `TRUNCATE` do fato por
+  `DELETE … WHERE true` (o PostgREST recusa `DELETE` sem `WHERE` — pg_safeupdate); custo medido de +2,5 s e 16,8 MB de
+  WAL por upload de Movimentação ou Em aberto.
+- `financeiro.dre_caixa_centro_nucleo`, `get_geral_recebiveis`, `promover_carga_operacao` e
+  `analytics.regenerar_dim_operacao_weddings` leem as visões vigentes por base (`financeiro.vw_*_vigente`,
+  `monde.vw_fonte_*`) — com a chave em `upload`, o mesmo dado de antes (provado por hash no ensaio).
+- Os jobs diários `monde-sb-regenerar` e `monde-sb-regenerar-operacao` (0323) ficam inativos: o ciclo horário os
+  substitui.
+
+### Operação
+
+- **Incidente de 11/12 (~20:00–21:48 UTC):** o ensaio revertido da 0325 com as cinco bases numa só transação deixou o
+  banco de produção sem atender até o restart pelo Yan. Regra nova: ensaio revertido em produção é por base, em
+  transação curta, com timeout curto, um por vez e fora do horário de uso (skill `banco-e-rpc`).
+
 ## [6.6.2] — 2026-12-04
 
 PATCH (série "Fonte API") · **Fonte API — etapa 2: espelho de contas do Monde**, em paralelo às bases de upload

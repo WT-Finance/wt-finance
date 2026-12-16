@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import {
   transformarContaLista, transformarListaContas, transformarDetalheConta, transformarMovimentacao,
   transformarMovimentacaoDetalhe, transformarMovimentosDoDia, transformarCategoria, hashLista, instanteMonde,
-  ErroContas,
+  ErroContas, nomesDoDetalheConta, nomesDoDetalheMovimento, itemNomeContaBancaria, itemNomeCentroCusto, novosNomes,
 } from './transform'
 
 // Fixture SINTÉTICA (ids e valores inventados, nenhum nome real) montada a partir do schema do OpenAPI.
@@ -259,5 +259,63 @@ describe('categorias', () => {
     expect(transformarCategoria({ id: '00000000-0000-4000-8000-0000000000e1', description: 'Rec', kind: 'revenue', pass_through: true }, 1))
       .toEqual({ id: '00000000-0000-4000-8000-0000000000e1', natureza: 'revenue', descricao: 'Rec', repasse: true })
     expect(() => transformarCategoria({ id: '00000000-0000-4000-8000-0000000000e1', kind: 'outra' }, 1)).toThrow(/NATUREZA_INVALIDA/)
+  })
+})
+
+describe('nomes da sombra (v6.6.3)', () => {
+  const U1 = '00000000-0000-4000-8000-0000000000b2'
+  const U2 = '00000000-0000-4000-8000-0000000000b4'
+  const U3 = '00000000-0000-4000-8000-0000000000b6'
+  const lista = (m: ReturnType<typeof novosNomes>, t: 'pessoa' | 'conta_bancaria' | 'operacao' | 'centro_custo') => [...m[t]]
+
+  it('do detalhe de conta: pessoa, conta bancária, operação e cada centro de custo, com trim', () => {
+    const n = nomesDoDetalheConta(detalhe)
+    expect(lista(n, 'pessoa')).toEqual([[U1, 'PESSOA-SINTETICA']])
+    expect(lista(n, 'conta_bancaria')).toEqual([[U2, 'CONTA-SINTETICA']])
+    expect(lista(n, 'operacao')).toEqual([[U3, 'OPERACAO-SINTETICA']])
+    expect(lista(n, 'centro_custo')).toEqual([
+      ['00000000-0000-4000-8000-0000000000d1', 'CENTRO-SINTETICO-1'],
+      ['00000000-0000-4000-8000-0000000000d2', 'CENTRO-SINTETICO-2'],
+    ])
+    expect(lista(nomesDoDetalheConta({ person: { id: U1, name: '  Maria  ' } }), 'pessoa')).toEqual([[U1, 'Maria']])
+  })
+
+  it('ignora objeto sem name, name vazio/não texto, id que não é uuid, null e formas inesperadas', () => {
+    const n = nomesDoDetalheConta({
+      person: { id: U1 }, account: { id: U2, name: '   ' }, operation: { id: 'nao-e-uuid', name: 'X' },
+      apportionments: { per_cost_center: [{ cost_center: { id: U3, name: 7 } }, { cost_center: null }, null, 'x'] },
+    })
+    for (const t of ['pessoa', 'conta_bancaria', 'operacao', 'centro_custo'] as const) expect(lista(n, t)).toEqual([])
+    for (const lixo of [null, undefined, 'x', 5, [], { apportionments: 'x' }, { apportionments: { per_cost_center: 'x' } }]) {
+      expect(() => nomesDoDetalheConta(lixo)).not.toThrow()
+    }
+  })
+
+  it('deduplica por tipo e id (o último vence; id em maiúsculas = o mesmo id)', () => {
+    const a = nomesDoDetalheConta({ person: { id: U1, name: 'Um' } })
+    nomesDoDetalheConta({ person: { id: U1.toUpperCase(), name: 'Dois' } }, a)
+    expect(lista(a, 'pessoa')).toEqual([[U1, 'Dois']])
+  })
+
+  it('do detalhe de movimento: só a conta bancária', () => {
+    const n = nomesDoDetalheMovimento({ id: ID, account: { id: U2, name: 'Banco X' }, bill: { id: ID, name: 'Y' }, counterpart_account: { id: U3, name: 'Z' } })
+    expect(lista(n, 'conta_bancaria')).toEqual([[U2, 'Banco X']])
+    expect(lista(n, 'pessoa')).toEqual([])
+  })
+
+  it('itens das listas: /accounts leva extra {tipo, ativa}; /cost_centers só {id, nome}; inválidos = null', () => {
+    expect(itemNomeContaBancaria({ id: U2, description: ' Banco A ', kind: 'checking', active: true }))
+      .toEqual({ id: U2, nome: 'Banco A', extra: { tipo: 'checking', ativa: true } })
+    expect(itemNomeContaBancaria({ id: U2, description: 'B' })).toEqual({ id: U2, nome: 'B', extra: { tipo: null, ativa: null } })
+    expect(itemNomeContaBancaria({ id: U2, description: '' })).toBeNull()
+    expect(itemNomeContaBancaria({ id: 'x', description: 'B' })).toBeNull()
+    expect(itemNomeContaBancaria(null)).toBeNull()
+    expect(itemNomeCentroCusto({ id: U3, description: 'Centro' })).toEqual({ id: U3, nome: 'Centro' })
+    expect(itemNomeCentroCusto({ id: U3 })).toBeNull()
+  })
+
+  it('o transform do espelho não muda: o raw continua sem nome mesmo com nomes extraídos do mesmo corpo', () => {
+    nomesDoDetalheConta(detalhe)
+    expect(JSON.stringify(transformarDetalheConta(detalhe).raw)).not.toContain('SINTETIC')
   })
 })

@@ -24,6 +24,8 @@ export default function CabecalhoGeral({ carimbos }: { carimbos: readonly Carimb
               prefixo={`${c.fonte} · Última atualização em`}
               iconSize={12}
               vigiarAtraso={false}
+              fonte={c.origem === 'api' ? 'api' : 'upload'}
+              rotulo={c.fonte}
             />
           ))}
         </div>

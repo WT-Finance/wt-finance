@@ -5,6 +5,7 @@
 // data; a exibição é de `UltimaAtualizacao` (`fmtDataHoraLongoSP` — nunca split de string: o dia erra perto da
 // meia-noite). Timestamps (timestamptz, com offset) ficam em ISO.
 
+import { carimboDaBase, carimboDoCaixaGeral, FONTES_TODAS_UPLOAD, type FontesBases } from '@/lib/ingestao/fonte-bases'
 import { dadosCarregados } from './composicao'
 import type { DadosGeral } from './tipos'
 
@@ -17,6 +18,8 @@ export const FONTE_ANTECIPACOES = 'Antecipações'
 export interface CarimboFonte {
   fonte: string
   iso: string
+  /** Só presente quando a base é lida do espelho da API Monde (v6.6.3/M6c); ausente = upload, o de sempre. */
+  origem?: 'api'
 }
 
 /** O mais recente de uma lista de timestamps ISO; ignora nulos e valores que não são data. */
@@ -42,7 +45,7 @@ export function carimboDoFluxo(leituras: readonly { atualizado_em: string | null
  * gráfico mensal e a do ano corrente) e
  * Antecipações (idem). Fonte sem data — não carregou, ou ainda não tem registro — NÃO aparece.
  */
-export function carimbosDaPagina(d: DadosGeral): CarimboFonte[] {
+export function carimbosDaPagina(d: DadosGeral, fontes: FontesBases = FONTES_TODAS_UPLOAD): CarimboFonte[] {
   const contas = d.recebiveis.ok ? d.recebiveis.dados.carga?.gravado_em ?? null : null
   const caixa = carimboDoFluxo([
     ...dadosCarregados(d.prejuizos).map(x => x.dados),
@@ -54,10 +57,19 @@ export function carimbosDaPagina(d: DadosGeral): CarimboFonte[] {
     ...dadosCarregados([d.corrente.antecipacoes]).map(x => x.dados),
   ])
 
-  const fontes: { fonte: string; iso: string | null }[] = [
-    { fonte: FONTE_CONTAS_A_RECEBER, iso: carimboMaisRecente([contas]) },
-    { fonte: FONTE_CAIXA, iso: caixa },
-    { fonte: FONTE_ANTECIPACOES, iso: antecipacoes },
+  // v6.6.3/M6c: "Contas a receber" e "Caixa" são bases com chave de fonte. Em `upload` (default) o carimbo é o de
+  // sempre; em `api` vira o instante do espelho. "Antecipações" não é base da chave e não muda.
+  const recebiveisCarimbo = carimboDaBase(fontes['contas-receber'], carimboMaisRecente([contas]))
+  const caixaCarimbo = carimboDoCaixaGeral(fontes, caixa)
+
+  const linhas: { fonte: string; iso: string | null; origem: 'upload' | 'api' }[] = [
+    { fonte: FONTE_CONTAS_A_RECEBER, iso: recebiveisCarimbo.iso, origem: recebiveisCarimbo.fonte },
+    { fonte: FONTE_CAIXA, iso: caixaCarimbo.iso, origem: caixaCarimbo.fonte },
+    { fonte: FONTE_ANTECIPACOES, iso: antecipacoes, origem: 'upload' },
   ]
-  return fontes.flatMap(f => (f.iso ? [{ fonte: f.fonte, iso: f.iso }] : []))
+  // Em `upload` o objeto é exatamente o de antes ({ fonte, iso }); `origem` só aparece em `api`.
+  return linhas.flatMap(l => {
+    if (!l.iso) return []
+    return [l.origem === 'api' ? { fonte: l.fonte, iso: l.iso, origem: 'api' as const } : { fonte: l.fonte, iso: l.iso }]
+  })
 }

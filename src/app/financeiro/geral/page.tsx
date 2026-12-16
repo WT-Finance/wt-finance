@@ -10,6 +10,7 @@ import { podeGerirAntecipacoes } from '@/lib/financeiro-geral/gestao'
 import { antecipacoesSchema, prejuizosSchema, recebiveisSchema } from '@/lib/financeiro-geral/schemas'
 import type { Carregado, DadosGeral, LeituraAno } from '@/lib/financeiro-geral/tipos'
 import GeralContent from '@/components/financeiro/geral/geral-content'
+import { lerFontesBases } from '@/lib/ingestao/fonte-bases-servidor'
 
 // Financeiro · Geral (v6.4.0; reorganizada na v6.5.0) — leitura executiva da diretoria. Área própria
 // 'financeiro/geral' (migration 0297). Três seções com conteúdo, cada uma autocontida (Vendas e Cartões de
@@ -82,10 +83,12 @@ export default async function GeralPage({ searchParams }: { searchParams: Promis
 
   // Cada `db.rpc(...)` é chamado DIRETO no cliente (nunca `const f = db.rpc`: destacar o método perde o
   // `this`); o builder é thenable e só dispara quando `resolver` o aguarda — todos partem juntos.
-  const [recebiveisRes, antecipacoesLidas, prejuizosLidos] = await Promise.all([
+  const [recebiveisRes, antecipacoesLidas, prejuizosLidos, fontesBases] = await Promise.all([
     resolver(db.rpc('get_geral_recebiveis')),
     Promise.all(antecipacoesALer.map(ano => lerAno(ano, db.rpc('get_geral_antecipacoes', { p_ano: ano }), antecipacoesSchema, 'get_geral_antecipacoes'))),
     Promise.all(prejuizosALer.map(ano => lerAno(ano, db.rpc('get_geral_prejuizos', { p_ano: ano }), prejuizosSchema, 'get_geral_prejuizos'))),
+    // v6.6.3/M6c: fonte vigente das bases (carimbos de Contas a receber e Caixa). Fail-safe: nunca rejeita.
+    lerFontesBases(),
   ])
 
   const doCorrente = <T,>(lidas: LeituraAno<T>[]): LeituraAno<T> =>
@@ -109,5 +112,5 @@ export default async function GeralPage({ searchParams }: { searchParams: Promis
     podeGerir: podeGerirAntecipacoes(sessao.permissoes),
   }
 
-  return <GeralContent dados={dados} />
+  return <GeralContent dados={dados} fontes={fontesBases} />
 }

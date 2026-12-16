@@ -13,7 +13,9 @@ import {
   getDemonstrativoCompetenciaStatusAction,
   getContasReceberStatusAction,
   getCentroCustoStatusAction,
+  getFontesBasesAction,
 } from './actions'
+import { ehBaseComFonte, FONTES_TODAS_UPLOAD, type FontesBases } from '@/lib/ingestao/fonte-bases'
 import { fmtBRL2 } from '@/lib/fmt'
 import { ModalConfirmacaoUpload, type DetalhesConferencia } from '@/components/admin/modal-confirmacao-upload'
 import PainelInstrucoesUpload from '@/components/admin/painel-instrucoes-upload'
@@ -188,6 +190,7 @@ function descricaoArquivos(arquivos: File[]): string {
 function CardUpload({
   config,
   status,
+  fonteApi,
   estado,
   onArquivosSelecionados,
   onCancelar,
@@ -195,6 +198,9 @@ function CardUpload({
 }: {
   config:                 BaseConfig
   status:                 StatusCarga | null
+  /** A chave de fonte desta base está em `api` (v6.6.3/M6c): as telas leem o espelho do Monde. O upload segue
+   *  funcionando (a base crua continua sendo gravada) — só a leitura das telas mudou. */
+  fonteApi:               boolean
   estado:                 EstadoUpload
   onArquivosSelecionados: (files: File[]) => void
   onCancelar:             () => void
@@ -269,6 +275,7 @@ function CardUpload({
             )}
           </>
         ) : '—'}
+        {fonteApi && <> · <span className="font-medium text-zinc-500">Fonte vigente: API Monde</span></>}
       </p>
 
       {/* Zona de drop / arquivo selecionado.
@@ -486,6 +493,8 @@ export default function AdminUploadsPage() {
     demonstrativo_competencia: ESTADO_INICIAL, contas_receber: ESTADO_INICIAL, centro_custo: ESTADO_INICIAL,
   })
   const [modal, setModal] = useState<BaseKey | null>(null)
+  // Fonte vigente por base (v6.6.3/M6c). Começa em `upload` (o estado de hoje) e é lida junto do status.
+  const [fontes, setFontes] = useState<FontesBases>(FONTES_TODAS_UPLOAD)
 
   // Só Pessoas ainda parseia no cliente (fluxo antigo) — as linhas já parseadas ficam aqui
   // entre a seleção do arquivo e a confirmação, exatamente como as cinco bases faziam antes
@@ -503,7 +512,8 @@ export default function AdminUploadsPage() {
     // (v6.1.1: a leitura da Sincronização Monde saiu daqui — o cartão mora no Log de Ingestão.
     // Índices reconferidos: 0 vendas · 1 lanç. · 2 lanç. mov. · 3 tít. em aberto · 4 pessoas ·
     // 5 demonstrativo competência · 6 contas a receber (v6.4.0) · 7 centro de custo (v6.5.1, no fim).)
-    const [vendasRes, lancRes, lancMovRes, titAbertoRes, pessoasRes, demoCompRes, contasReceberRes, centroCustoRes] = await Promise.allSettled([
+    // 8 fonte vigente das bases (v6.6.3/M6c, no fim).
+    const [vendasRes, lancRes, lancMovRes, titAbertoRes, pessoasRes, demoCompRes, contasReceberRes, centroCustoRes, fontesRes] = await Promise.allSettled([
       getVendasStatusAction(),
       getLancamentosStatusAction(),
       getLancamentosMovimentacaoStatusAction(),
@@ -512,7 +522,10 @@ export default function AdminUploadsPage() {
       getDemonstrativoCompetenciaStatusAction(),
       getContasReceberStatusAction(),
       getCentroCustoStatusAction(),
+      getFontesBasesAction(),
     ])
+    // Falha da leitura ⇒ mantém o que já estava (começa em `upload`): o painel nunca inventa "API".
+    if (fontesRes.status === 'fulfilled') setFontes(fontesRes.value)
 
     const toStatus = (
       r: PromiseSettledResult<{ total: number; ultima_atualizacao?: string | null } | { error: string }>,
@@ -735,6 +748,7 @@ export default function AdminUploadsPage() {
             key={config.key}
             config={config}
             status={status[config.key]}
+            fonteApi={!!config.baseIngestao && ehBaseComFonte(config.baseIngestao) && fontes[config.baseIngestao].fonte === 'api'}
             estado={estados[config.key]}
             onArquivosSelecionados={files => { void handleArquivosSelecionados(config.key, files) }}
             onCancelar={() => handleCancelar(config.key)}

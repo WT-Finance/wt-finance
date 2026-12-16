@@ -8,6 +8,7 @@ import { alternarAno, serializarAnos } from '@/lib/marketing/anos'
 import { carimbosDaPagina } from '@/lib/financeiro-geral/carimbos'
 import { faixaDoTopo } from '@/lib/financeiro-geral/faixa-topo'
 import type { DadosGeral } from '@/lib/financeiro-geral/tipos'
+import type { FontesBases } from '@/lib/ingestao/fonte-bases'
 import CabecalhoGeral from './cabecalho-geral'
 import FaixaIndicadores from './faixa-indicadores'
 import SecaoAntecipacoes from './secao-antecipacoes'
@@ -31,7 +32,7 @@ import SecaoRecebiveis from './secao-recebiveis'
 //    antecipação" usam sempre o ano corrente.
 //  • A data de atualização de cada base mora no CABEÇALHO (uma linha por fonte), não nas seções.
 
-export default function GeralContent({ dados }: { dados: DadosGeral }) {
+export default function GeralContent({ dados, fontes }: { dados: DadosGeral; fontes?: FontesBases }) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -39,7 +40,8 @@ export default function GeralContent({ dados }: { dados: DadosGeral }) {
 
   const { anosPrejuizos, anosAntecipacoes, anosDisponiveis } = dados
   const indicadores = useMemo(() => faixaDoTopo(dados), [dados])
-  const carimbos = useMemo(() => carimbosDaPagina(dados), [dados])
+  // `fontes` ausente = tudo `upload` (o carimbo de sempre); vem da página (v6.6.3/M6c).
+  const carimbos = useMemo(() => carimbosDaPagina(dados, fontes), [dados, fontes])
 
   function alternarAnoPrejuizos(ano: number) {
     const novos = alternarAno(anosPrejuizos, ano)

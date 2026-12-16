@@ -182,6 +182,11 @@ consulta (pergunta em uma linha, se mudou algum achado).
   escrever (em vez de ler o catálogo) precisa de justificativa — escrever é a única prova? E
   conte: a sonda mantém a lista fechada de quem escreve-e-reverte; à 3ª/4ª RPC testada assim,
   o parecer deve pedir a reavaliação de ambiente de teste próprio.
+- O **ensaio da migration** escreve volume (cópia ou regeneração de base inteira) em transação
+  revertida contra produção? Então segue o teto da skill `banco-e-rpc` §6 (v6.6.3 — um ensaio de
+  ~800 MB de WAL numa transação só derrubou a produção em 11/12): **por base, transação curta,
+  `statement_timeout` curto em cada comando, `idle_in_transaction_session_timeout`, um por vez,
+  fora do horário de uso**. Ensaio "tudo numa transação" é achado ALTO, mesmo que o SQL esteja certo.
 
 ## Formato do parecer
 

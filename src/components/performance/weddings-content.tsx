@@ -20,6 +20,8 @@ import { parseRpc, carteiraWeddingsSchema } from '@/lib/schemas-rpc'
 import { taxasCdiSchema } from '@/lib/weddings/schemas-float'
 import { getBenchmarks } from '@/lib/config'
 import { buscarUltimaCargaDaBase } from '@/lib/ingestao/ultima-carga-da-base'
+import { carimboDaBase } from '@/lib/ingestao/fonte-bases'
+import { lerFontesBases } from '@/lib/ingestao/fonte-bases-servidor'
 import type {
   ProximosCasamentos, AcumuladoWeddings, VendasEmAberto,
   OperacoesLista, VendasReceitaNegativa,
@@ -52,7 +54,7 @@ export default async function WeddingsContent({ searchParams: sp }: Props) {
     cartCasRes,
     proximosRes, benchmarks, acumuladoRes, taxasRes,
     vendasAbertoRes, operacoesRes, prejRes,
-    ultimaCargaVendas, ultimaCargaOperacao,
+    ultimaCargaVendas, ultimaCargaOperacao, fontesBases,
   ] = await Promise.all([
     db.rpc('get_carteira_weddings', { p_metric: 'casamentos' }),
     db.rpc('get_proximos_casamentos', { p_horizonte_meses: 18 }),
@@ -81,7 +83,12 @@ export default async function WeddingsContent({ searchParams: sp }: Props) {
     // Operação) — mesmo estágio, sem serializar um round-trip novo à frente do resto.
     buscarUltimaCargaDaBase('vendas-produto'),
     buscarUltimaCargaDaBase('lancamentos-operacao'),
+    // v6.6.3/M6c: fonte vigente das bases (fail-safe: erro ⇒ tudo `upload`, nunca rejeita).
+    lerFontesBases(),
   ])
+
+  // "Operações" é base com chave de fonte; "Vendas" não é (segue só o upload).
+  const carimboOperacao = carimboDaBase(fontesBases['lancamentos-operacao'], ultimaCargaOperacao)
 
   const cartCas       = parseRpc(carteiraWeddingsSchema, cartCasRes, 'get_carteira_weddings') // F7
   const proximos      = unwrapRpc<ProximosCasamentos>(proximosRes, 'get_proximos_casamentos')
@@ -125,10 +132,12 @@ export default async function WeddingsContent({ searchParams: sp }: Props) {
           vigiarAtraso={false}
         />
         <UltimaAtualizacao
-          iso={ultimaCargaOperacao}
+          iso={carimboOperacao.iso}
           prefixo="Operações · Última atualização em"
           iconSize={12}
           vigiarAtraso={false}
+          fonte={carimboOperacao.fonte}
+          rotulo="Operações"
         />
       </CabecalhoPerformance>
 

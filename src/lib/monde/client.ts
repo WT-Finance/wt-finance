@@ -126,7 +126,12 @@ export interface ClienteMonde {
   listarCategorias(cursor: string | null): Promise<PaginaLista>
   /** Página de `/logs?resource_id=` (não gera exportação). */
   logsDoRegistro(resourceId: string, cursor: string | null): Promise<PaginaLista>
-  /** Páginas de LISTA (`/bills`, `/account_movements`) pedidas — o que cria linha no Histórico do Monde. */
+  // ── v6.6.3: nomes da sombra das bases financeiras (cada página gera 1 linha no Histórico do Monde) ──
+  /** Página de `/accounts`. Os itens voltam PROJETADOS em `{id, description, kind, active}`: agência, número e pix nunca saem do cliente. */
+  listarContasBancarias(cursor: string | null): Promise<PaginaLista>
+  /** Página de `/cost_centers`, itens projetados em `{id, description}`. */
+  listarCentrosCusto(cursor: string | null): Promise<PaginaLista>
+  /** Páginas de LISTA (`/bills`, `/account_movements`, `/accounts`, `/cost_centers`) pedidas — o que cria linha no Histórico do Monde. */
   readonly paginasLista: number
   /** Chamadas HTTP feitas (inclui repetições por 429) e quantos 429 vieram. */
   readonly metricas: { chamadas: number; c429: number }
@@ -249,6 +254,26 @@ export function queryMovimentacoes(de: string, ate: string, cursor: string | nul
 
 export function queryCategorias(cursor: string | null): string {
   return paginaQuery([], cursor)
+}
+
+export function queryContasBancarias(cursor: string | null): string {
+  return paginaQuery([], cursor)
+}
+
+export function queryCentrosCusto(cursor: string | null): string {
+  return paginaQuery([], cursor)
+}
+
+/** Campos de `/accounts` que o Janus lê (NUNCA agência, número da conta nem pix) e de `/cost_centers`. */
+export const CAMPOS_CONTA_BANCARIA = ['id', 'description', 'kind', 'active'] as const
+export const CAMPOS_CENTRO_CUSTO = ['id', 'description'] as const
+
+/** Mantém SÓ os campos permitidos de cada item da página (o resto do corpo é descartado já no cliente). */
+function projetarPagina(pagina: z.infer<typeof zPaginaLista>, campos: readonly string[]): z.infer<typeof zPaginaLista> {
+  return {
+    ...pagina,
+    data: pagina.data.map((item) => Object.fromEntries(campos.filter((c) => c in item).map((c) => [c, item[c]]))),
+  }
 }
 
 /** Query de `/logs` de UM registro. O id é validado como uuid antes de entrar na URL. */
@@ -441,6 +466,20 @@ export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
       const json = await get(`/categories?${queryCategorias(cursor)}`, 'categories')
       if (json === null) throw new ErroMonde(404, 'categories')
       return validar(zPaginaLista, json, 'categories')
+    },
+
+    async listarContasBancarias(cursor) {
+      const json = await get(`/accounts?${queryContasBancarias(cursor)}`, 'accounts')
+      if (json === null) throw new ErroMonde(404, 'accounts')
+      paginasLista++
+      return projetarPagina(validar(zPaginaLista, json, 'accounts'), CAMPOS_CONTA_BANCARIA)
+    },
+
+    async listarCentrosCusto(cursor) {
+      const json = await get(`/cost_centers?${queryCentrosCusto(cursor)}`, 'cost_centers')
+      if (json === null) throw new ErroMonde(404, 'cost_centers')
+      paginasLista++
+      return projetarPagina(validar(zPaginaLista, json, 'cost_centers'), CAMPOS_CENTRO_CUSTO)
     },
 
     async logsDoRegistro(resourceId, cursor) {

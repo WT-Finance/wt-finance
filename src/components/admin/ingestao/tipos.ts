@@ -23,6 +23,7 @@ export const ROTULO_ALARME: Record<TipoAlarmeIngestao, string> = {
   operacoes_removidas:       'Operações removidas',
   vendas_api_divergencia:    'Vendas pela API divergem do upload',
   contas_api_divergencia:    'Contas pela API divergem do upload',
+  sombra_api:                'Sombra das bases financeiras (conferência)',
 }
 
 export function rotuloAlarme(tipo: string): string {

@@ -5,6 +5,8 @@ import { requireAreaAction } from '@/lib/auth/sessao'
 import { parseRpc, statusDemonstrativoCompetenciaSchema } from '@/lib/schemas-rpc'
 import { lerUltimaCargaAplicada } from '@/lib/ingestao/log'
 import type { PessoaRaw } from '@/lib/carga/parse-pessoas'
+import { lerFontesBases } from '@/lib/ingestao/fonte-bases-servidor'
+import type { FontesBases } from '@/lib/ingestao/fonte-bases'
 
 type BoundRpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>
 
@@ -22,6 +24,13 @@ type BoundRpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: 
 // viva"). A leitura de sincronização do Monde (não é upload) foi para o Log de Ingestão na
 // v6.1.1 — ver `src/app/admin/ingestao/actions.ts`.
 // ---------------------------------------------------------------------------
+
+/** Fonte vigente das bases financeiras (v6.6.3/M6c) — mesmo helper de servidor das telas (um só caminho de dado).
+ *  Fail-safe: nunca rejeita; erro ⇒ todas em `upload`. O painel mostra "Fonte vigente: API Monde" onde for `api`. */
+export async function getFontesBasesAction(): Promise<FontesBases> {
+  await requireAreaAction('admin/uploads')
+  return lerFontesBases()
+}
 
 export async function getLancamentosStatusAction(): Promise<
   { total: number; ultima_atualizacao: string | null } | { error: string }
