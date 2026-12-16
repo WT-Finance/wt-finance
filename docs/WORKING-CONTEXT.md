@@ -48,7 +48,12 @@ Banco na **0325** (da v6.6.3), livre **0326**. ADR livre **0189** (0188 = v6.6.3
   **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
   este (o Monde desativa após 10 entregas esgotadas seguidas).
 
-## Próxima — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (sem briefing ainda)
+## Próxima — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (briefing PROPOSTA, aguarda o Yan)
+
+**Briefing:** `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` (16/12, PROPOSTA; D1–D9 abertas no §4). Medido
+só com leitura contra o upload de 16/12: bloco de categorias **3.058/3.133 conta × mês ao centavo em 35 meses**; bloco da
+venda **não** sai do espelho da v6.6.0 (só produto ativo) — precisa de leitura própria com cancelados + `/refunds`.
+Próximo passo: o Yan responde D1–D9 → `/nova-versao v6-6-4-fonte-api-demonstrativo`.
 
 Rota A (série decidida em 03/12; estudo em `docs/investigacoes/2026-11-24-demonstrativo-via-api-monde.md` e §7b de
 `2026-11-19-api-monde-v3-evolucao-e-bases-manuais.md`). **Decisão do Yan (16/12): a v6.6.4 inclui a correção da regra
