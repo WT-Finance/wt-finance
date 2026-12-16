@@ -67,7 +67,18 @@ TODAS APLICADAS** (aditivas; 0319–0324 em 11/12, 0325 em 14/12 às 09:21 UTC).
   1. 1º upload real de Movimentação/Em aberto/Operação sai `ok` no Log de Ingestão — prova do pg_safeupdate no corpo
      novo (falha "DELETE requires a WHERE clause" = a 0325; DOWN em `supabase/patches/0325-rollback-corpos-vivos.sql`).
   2. Ticks `monde-contas` perto de 230 s enquanto a fila drena, sem `pulado` no incremental de Vendas (`ingestao.execucao`).
-  3. 1ª conferência diária gravada em `monde.sb_conferencia`, sem alarme `sombra_api` inesperado.
+     **1º tick com o código novo (16/12 19:10 UTC): `ok`, 215 s**, 0×429; fila da sombra: 61.668 movimentos, 871 vendas e
+     5.997 pessoas pendentes (83 movimentos lidos no tick). A conferência das 19:05 levou 104 s (passo diário da sombra) e
+     terminou 15 s antes do `monde-vendas-produto` das :07 — folga curta; se o passo diário crescer, o de :07 sai `pulado`.
+  3. ✅ **1ª conferência diária da sombra: 16/12 19:05 UTC**, gravada nas 4 bases (fluxo 46, centro 1.073, Contas a receber
+     237, Operação 3.009 divergentes antes da classificação). **Abriu 3 alarmes `sombra_api` de divergência, com e-mail às
+     19:06 UTC** (ficam abertos e MUDOS até resolver — alarme de estado só notifica ao abrir):
+     - fluxo: 6 reais (23 em trânsito) — todas de **dois títulos, 197649 e 199427** (parcelas de −749,17 em meses alternados
+       de 2026, no upload e zeradas na sombra); **os dois NÃO existem em `monde.conta`, nem como excluídos** (lido 16/12) —
+       lacuna da varredura do espelho ou "Número" da Movimentação que não é o número da conta. **Investigar.**
+     - centro: 4 reais — os mesmos 197649 e 199427, mais 216045 e 224524 (proporção 1,00 no upload × 0 na sombra).
+     - Operação: 2 reais — 144291 (09/2024: −10.268,10 no upload × −66.275,22 na sombra) e 228348 (10/2026: −2.907,00 × 0).
+     Nenhuma tela muda (toda base em `upload`), mas enquanto houver divergência real o critério D2 não conta para essas bases.
 - 🔴 **Yan:** (a) painel do Supabase → Reports → Disk IO de 11/12 19:30–21:50 UTC (causa do incidente); (b) **D4** —
   cadência e custo antes de ligar qualquer base em `api` (5 bases em api ≈ 290 MB de WAL por ciclo quando tudo muda);
   (c) **D12** — quais operações a base contém (o robô copia 229; a API mostra ~190 a mais); (d) escopo da **D11** e o
