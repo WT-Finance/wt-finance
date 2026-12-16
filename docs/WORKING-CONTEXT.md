@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-14 (v6.6.3 **FECHADA** — 0319–0325 aplicadas, revisões de fechamento aprovadas, PR #323 pronto para revisão; aguardando merge humano. Incidente de 11/12 resolvido).
+Última atualização: 2026-12-16 (pós-merge da v6.6.3 — PR #323 mergeado às 15:58; toda base em `upload`; aguardando o 1º upload e a 1ª conferência diária da sombra).
 
 ---
 
@@ -21,8 +21,8 @@ APLICADAS (0314 destrutiva, pelo Yan em TTY em 04/12; 0315–0318 aditivas em 11
 Banco na **0325** (da v6.6.3), livre **0326**. ADR livre **0189** (0188 = v6.6.3).
 
 - Espelho PARALELO de contas (`monde.conta` e filhos, `movimentacao`, `categoria`) conferido contra Em aberto,
-  Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` construído e DORMENTE até o cadastro.
-  Crons `monde-contas` e `monde-contas-conferencia` **INATIVOS** (ato do Yan).
+  Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` e crons `monde-contas`/
+  `monde-contas-conferencia` **LIGADOS desde 11/12** (detalhe abaixo).
 - **Carga inicial CONCLUÍDA** (04/12 → 10/12, rota local; 76.379 contas, 83.844 chamadas, 0×429, 2 erros de rede sem perda).
   Laço local, `next dev` e check-ins PARADOS em 11/12 05:30 UTC; trava livre, nenhuma execução aberta.
 - **Conferência real (11/12, portão verde nas três, só leitura):** Contas a receber 77/77 em trânsito; Em aberto 170 em
@@ -48,36 +48,31 @@ Banco na **0325** (da v6.6.3), livre **0326**. ADR livre **0189** (0188 = v6.6.3
   **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
   este (o Monde desativa após 10 entregas esgotadas seguidas).
 
-## Em voo — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, pronto para revisão, base `main`; branch `feat/v6-6-3-fonte-api-bases-financeiras`)
+## Em produção — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, mergeado 16/12 às 15:58)
 
-**Fechada em 14/12** (`/fechamento-versao`), aguardando merge humano. Briefing
-`docs/briefings/briefing-v6-6-3-fonte-api-bases-financeiras.md` · out-briefing
+Briefing `docs/briefings/briefing-v6-6-3-fonte-api-bases-financeiras.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-3_Fonte_API_Bases_Financeiras.md` · **ADR-0188**. Migrations **0319–0325
 TODAS APLICADAS** (aditivas; 0319–0324 em 11/12, 0325 em 14/12 às 09:21 UTC). Banco na **0325**, livre **0326**. ADR livre
-**0189**. Worktree `.claude/worktrees/feat-v6-6-3-fonte-api-bases-financeiras`.
+**0189**.
 
-- **O que está no ar desde já (banco):** a sombra das 5 bases (`monde.sb_*`), regenerada pelo ciclo horário
-  `monde-sb-ciclo` (:14, pg_cron) só quando o espelho muda; a chave de fonte por base, **toda em `upload`** (nenhuma tela
-  muda); o corpo novo de `regenerar_fluxo_caixa` (`DELETE … WHERE true` no lugar do TRUNCATE, +2,5 s / 16,8 MB por upload).
-- **O que só começa no merge (código):** o tick de contas alimenta a sombra (nomes, ~61,7 mil movimentos e 854 vendas
-  ausentes em fila — o tick usa o orçamento cheio de 230 s até drenar, ~6 dias); a conferência diária da sombra e os
-  alarmes `sombra_api`; o critério D2 (2 semanas) começa a contar; `monde_sb_pode_ligar` responde `pode:false` até lá.
-- **M7 (só leitura, 14/12, briefing §13):** fluxo com upload de 3 dias — 31 divergências, 7 fora de regra; Centro de custo
-  (upload de 09/11) e Operação (24/11) dominados pelo que mudou depois do upload.
-- **Revisão de fechamento:** `revisor` APROVADO COM RESSALVAS (M1 texto dos e-mails e M2 fail-open da promoção
-  corrigidos; M3 registrado); `revisor-db` APROVADA (0 CRÍTICO/ALTO/MÉDIO; pg_safeupdate limpo nas 7 migrations).
-  Gates: ver o out-briefing §6. `verificador-visual` não rodou (sem login) — conferir no preview.
-- **Depois do merge, conferir:**
-  1. 1º upload real de Movimentação/Em aberto/Operação depois de 14/12 09:21 UTC sai `ok` no Log de Ingestão — prova do
-     pg_safeupdate no corpo novo (falha "DELETE requires a WHERE clause" = a 0325).
-  2. Duração dos ticks `monde-contas` e `pulado` do incremental em `ingestao.execucao` enquanto a fila da sombra drena.
-  3. Primeira conferência diária da sombra gravada (`monde.sb_conferencia`) e nenhum alarme `sombra_api` inesperado.
-- 🔴 **Yan:** (a) merge do PR #323 e conferência do carimbo no preview (DRE, Fluxo, Geral, Marketing, Weddings, painel de
-  upload: nada de "· API Monde"); (b) painel do Supabase → Reports → Disk IO de 11/12 19:30–21:50 UTC (causa do
-  incidente); (c) **D4** — cadência e custo antes de ligar qualquer base em `api` (5 bases em api ≈ 290 MB de WAL por ciclo
-  quando tudo muda); (d) **D12** — quais operações a base contém (o robô copia 229; a API mostra ~190 a mais); (e) escopo
-  da **D11** e o pedido ao Monde (venda em cada comissão); (f) retenção de `sb_cr_foto` (~12 mil linhas/dia) e de
-  `monde.sb_promocao`; (g) perguntas de produto do carimbo (out-briefing §10).
+- **No ar:** a sombra das 5 bases (`monde.sb_*`), recalculada pelo ciclo horário `monde-sb-ciclo` (:14, pg_cron) quando o
+  espelho muda — **o recálculo no corpo novo da 0325 já rodou em produção** (16/12 17:14 e 18:14 UTC, `ok`, 81 s e 52 s);
+  a chave de fonte por base, **toda em `upload`** (nenhuma tela mudou); o corpo novo de `regenerar_fluxo_caixa`
+  (`DELETE … WHERE true` no lugar do TRUNCATE, +2,5 s / 16,8 MB por upload).
+- **Com o deploy do merge:** o tick de contas passa a alimentar a sombra (nomes, ~61,7 mil movimentos e 854 vendas ausentes
+  em fila — usa o orçamento cheio de 230 s até drenar, ~6 dias); a conferência diária da sombra e os alarmes `sombra_api`
+  passam a rodar no modo `contas-conferencia` (:05); o critério D2 (2 semanas) começa a contar.
+- **Conferir nos próximos dias** (deploy do merge concluído 16/12 18:58:59 UTC; antes dele: ticks `monde-contas` 8–54 s;
+  nenhuma conferência da sombra; **nenhum upload** de base financeira desde 14/12 09:21 UTC):
+  1. 1º upload real de Movimentação/Em aberto/Operação sai `ok` no Log de Ingestão — prova do pg_safeupdate no corpo
+     novo (falha "DELETE requires a WHERE clause" = a 0325; DOWN em `supabase/patches/0325-rollback-corpos-vivos.sql`).
+  2. Ticks `monde-contas` perto de 230 s enquanto a fila drena, sem `pulado` no incremental de Vendas (`ingestao.execucao`).
+  3. 1ª conferência diária gravada em `monde.sb_conferencia`, sem alarme `sombra_api` inesperado.
+- 🔴 **Yan:** (a) painel do Supabase → Reports → Disk IO de 11/12 19:30–21:50 UTC (causa do incidente); (b) **D4** —
+  cadência e custo antes de ligar qualquer base em `api` (5 bases em api ≈ 290 MB de WAL por ciclo quando tudo muda);
+  (c) **D12** — quais operações a base contém (o robô copia 229; a API mostra ~190 a mais); (d) escopo da **D11** e o
+  pedido ao Monde (venda em cada comissão); (e) retenção de `sb_cr_foto` (~12 mil linhas/dia) e de `monde.sb_promocao`;
+  (f) perguntas de produto do carimbo (out-briefing §10).
 - **Ligar uma base em `api` é ato do Yan fora de versão** (`scripts/monde/fonte-base.mjs`, depois de `pode_ligar` = sim e
   da D4), precedido de ensaio curto **daquela base**, à noite (regra do incidente de 11/12 — skill `banco-e-rpc` §6).
 
