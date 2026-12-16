@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-16 (pós-merge da v6.6.3 — PR #323 mergeado às 15:58; toda base em `upload`; aguardando o 1º upload e a 1ª conferência diária da sombra).
+Última atualização: 2026-12-16 (v6.6.3 em produção; 1º upload no corpo novo OK; 3 alarmes `sombra_api` da 1ª conferência investigados — 2 renumerações no Monde, 1 provável exclusão antiga e 1 defeito da regra `itens` da sombra).
 
 ---
 
@@ -62,22 +62,33 @@ TODAS APLICADAS** (aditivas; 0319–0324 em 11/12, 0325 em 14/12 às 09:21 UTC).
 - **Com o deploy do merge:** o tick de contas passa a alimentar a sombra (nomes, ~61,7 mil movimentos e 854 vendas ausentes
   em fila — usa o orçamento cheio de 230 s até drenar, ~6 dias); a conferência diária da sombra e os alarmes `sombra_api`
   passam a rodar no modo `contas-conferencia` (:05); o critério D2 (2 semanas) começa a contar.
-- **Conferir nos próximos dias** (deploy do merge concluído 16/12 18:58:59 UTC; antes dele: ticks `monde-contas` 8–54 s;
-  nenhuma conferência da sombra; **nenhum upload** de base financeira desde 14/12 09:21 UTC):
-  1. 1º upload real de Movimentação/Em aberto/Operação sai `ok` no Log de Ingestão — prova do pg_safeupdate no corpo
-     novo (falha "DELETE requires a WHERE clause" = a 0325; DOWN em `supabase/patches/0325-rollback-corpos-vivos.sql`).
+- **Conferências pós-deploy** (deploy do merge concluído 16/12 18:58:59 UTC):
+  1. ✅ **Prova do pg_safeupdate no corpo novo:** uploads de Movimentação (16/12 19:17–19:19 UTC) e Em aberto (19:19–19:22
+     UTC), os dois `aplicada`; `fato_fluxo` regerado às 19:20 (`DELETE … WHERE true` passou pelo PostgREST). Operação ainda
+     não subiu desde 24/11.
   2. Ticks `monde-contas` perto de 230 s enquanto a fila drena, sem `pulado` no incremental de Vendas (`ingestao.execucao`).
      **1º tick com o código novo (16/12 19:10 UTC): `ok`, 215 s**, 0×429; fila da sombra: 61.668 movimentos, 871 vendas e
      5.997 pessoas pendentes (83 movimentos lidos no tick). A conferência das 19:05 levou 104 s (passo diário da sombra) e
      terminou 15 s antes do `monde-vendas-produto` das :07 — folga curta; se o passo diário crescer, o de :07 sai `pulado`.
-  3. ✅ **1ª conferência diária da sombra: 16/12 19:05 UTC**, gravada nas 4 bases (fluxo 46, centro 1.073, Contas a receber
-     237, Operação 3.009 divergentes antes da classificação). **Abriu 3 alarmes `sombra_api` de divergência, com e-mail às
-     19:06 UTC** (ficam abertos e MUDOS até resolver — alarme de estado só notifica ao abrir):
-     - fluxo: 6 reais (23 em trânsito) — todas de **dois títulos, 197649 e 199427** (parcelas de −749,17 em meses alternados
-       de 2026, no upload e zeradas na sombra); **os dois NÃO existem em `monde.conta`, nem como excluídos** (lido 16/12) —
-       lacuna da varredura do espelho ou "Número" da Movimentação que não é o número da conta. **Investigar.**
-     - centro: 4 reais — os mesmos 197649 e 199427, mais 216045 e 224524 (proporção 1,00 no upload × 0 na sombra).
-     - Operação: 2 reais — 144291 (09/2024: −10.268,10 no upload × −66.275,22 na sombra) e 228348 (10/2026: −2.907,00 × 0).
+  3. **1ª conferência diária da sombra: 16/12 19:05 UTC** — abriu 3 alarmes `sombra_api` de divergência, com e-mail às 19:06
+     UTC (ficam abertos e MUDOS até resolver). **Investigados em 16/12 (só leitura):**
+     - **Renumeração no Monde depois do upload (não é divergência de dinheiro):** 197649 e 199427 (fluxo e centro) foram
+       desmembrados em **12/12** — nasceram `-2` canceladas e o original virou `-1`; o upload de 11/12 trazia o número sem
+       sufixo, a sombra traz `-1`, mesmos valores nos mesmos meses. 228348 (Operação) idem em **07/12** (`-1` + `-2` =
+       −2.907,00, igual ao upload de 24/11). A classificação pela API não liga `N` a `N-1` e chama de "real" o que é alteração
+       depois do upload (lacuna da classificação — registrar, não corrigido). **O upload de Movimentação de 16/12 já traz
+       `-1`**: o alarme do fluxo deve fechar sozinho na próxima conferência diária (madrugada de 17/12). Centro e Operação só
+       fecham com upload novo dessas bases (rateio vigente de 09/11; Operação de 24/11).
+     - **216045 e 224524 (centro):** só no upload de Centro de custo de 09/11; ausentes do espelho (nem com sufixo) e da
+       Movimentação de 16/12. Provável título excluído antes da carga inicial do espelho (04/12) — não provado (pediria
+       `/logs` da API). Fecha com upload novo de Centro de custo.
+     - 🔴 **144291 (Operação, 09/2024) — DEFEITO da sombra, regra `itens` de `monde_sb_regenerar_operacao` (0324):** com UMA
+       venda nos itens (`nv = 1`) a sombra grava o valor da CONTA inteira, mesmo quando a conta tem itens SEM venda; o robô
+       grava só os itens da venda. 144291 = fatura de fornecedor de 66.275,22 com item de −10.268,10 (venda) e −56.007,12 (sem
+       venda). Medido: **14 contas** no universo com esse padrão (10 `vendor_invoice`, R$ 163 mil em itens sem venda; 4
+       `vendor_standalone`); nas **5 que o robô tem, o robô grava exatamente o item da venda** (5/5), excesso de R$ 59.354,96
+       na sombra. Correção = `CREATE OR REPLACE` aditivo da regra (usar a soma dos itens da venda quando houver item sem venda
+       com valor) — patch próprio, ainda não aberto.
      Nenhuma tela muda (toda base em `upload`), mas enquanto houver divergência real o critério D2 não conta para essas bases.
 - 🔴 **Yan:** (a) painel do Supabase → Reports → Disk IO de 11/12 19:30–21:50 UTC (causa do incidente); (b) **D4** —
   cadência e custo antes de ligar qualquer base em `api` (5 bases em api ≈ 290 MB de WAL por ciclo quando tudo muda);
