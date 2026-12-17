@@ -81,8 +81,22 @@ acima); ADR **0189**; catálogo vivo = baseline (`schema-baseline` 16/16 em 17/1
 **Missões:** M2 sondagem (só GET, sessão read-only) e M3 correção `itens` (0326) primeiro, com fronteira de fase; depois
 M4 banco (0327+), M5 carga horária, M6 tudo atrás da chave, M7 medição + revisores + fechamento.
 
-🔴 **Yan:** (1) confirmar a leitura da D3 (§8.1 do briefing: diferenças de 2024–2025 na lista nominal com o valor medido,
-mesmo sem causa) — pesa na conferência (M4), não bloqueia M2/M3; (2) raiz atrasada: `git pull --ff-only` no checkout raiz.
+**Estado (17/12, tarde):**
+- ✅ **M2 concluída** — `docs/investigacoes/2026-12-17-v6-6-4-m2-sondagem-demonstrativo.md`: bloco da venda com cancelados
+  **27/27** ao centavo (set–nov/2026); reembolsos **111/111** (01/2024–12/2026, cliente e fornecedor separados pelo sinal,
+  mês pela `issue_date`); categorias 3.052/3.134 com a regra congelada + **6 regras por tipo de conta** validadas fora da
+  amostra (2024–25: 61 → 30 resíduos; 2026: 21 → 12); grupo por (descrição, natureza) — Welcome Labs são duas categorias
+  homônimas; ausente ≡ 0 na conferência. `/refunds` sem filtro incremental: 208 páginas por passada.
+- **Decisões do Yan (17/12):** **D7** — reembolsos: a passada é **dividida pelos ticks de contas** (cursor guardado);
+  horária quando a fila da sombra drenar (~22/12), até lá ~4–5 h; vendas com cancelados horárias. **D3** — confirmada a
+  leitura: diferenças de 2024–2025 sem causa entram na **lista nominal com o valor medido**; de 2026 em diante só com causa.
+- 🟡 **M3 — 0326 escrita, revisada (`revisor-db`: aprovada com ressalvas; MÉDIO endereçado com `LEFT JOIN`) e commitada,
+  NÃO aplicada.** Próximo passo (à noite, fora do :14 do ciclo): ensaio curto em transação revertida (CREATE OR REPLACE com o
+  corpo novo + `monde_sb_regenerar_operacao()` + conferir os 14 pares + ROLLBACK, `statement_timeout` 120 s) → guardar o
+  "antes" dos 14 pares → `npm run db:migrate -- --aditiva` → REST: corpo com `isv` → próximo ciclo: `sb_regeneracao_operacao`
+  ok, só os 14 pares mudam (144291 → 10.268,10), mesmas contagens → `npm run db:baseline` e commit.
+
+🔴 **Yan:** raiz atrasada: `git pull --ff-only` no checkout raiz.
 
 Rota A (série decidida em 03/12; estudo em `docs/investigacoes/2026-11-24-demonstrativo-via-api-monde.md` e §7b de
 `2026-11-19-api-monde-v3-evolucao-e-bases-manuais.md`). **Decisão do Yan (16/12): a v6.6.4 inclui a correção da regra
