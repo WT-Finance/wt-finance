@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-16 (v6.6.3 em produção; 1º upload no corpo novo OK; 3 alarmes `sombra_api` da 1ª conferência investigados — 2 renumerações no Monde, 1 provável exclusão antiga e 1 defeito da regra `itens` da sombra).
+Última atualização: 2026-12-17 (v6.6.4 em voo: 0326 aplicada, 0327 em revisão; v6.6.3 em produção; 1º upload no corpo novo OK; 3 alarmes `sombra_api` da 1ª conferência investigados — 2 renumerações no Monde, 1 provável exclusão antiga e 1 defeito da regra `itens` da sombra).
 
 ---
 
@@ -87,14 +87,20 @@ M4 banco (0327+), M5 carga horária, M6 tudo atrás da chave, M7 medição + rev
   mês pela `issue_date`); categorias 3.052/3.134 com a regra congelada + **6 regras por tipo de conta** validadas fora da
   amostra (2024–25: 61 → 30 resíduos; 2026: 21 → 12); grupo por (descrição, natureza) — Welcome Labs são duas categorias
   homônimas; ausente ≡ 0 na conferência. `/refunds` sem filtro incremental: 208 páginas por passada.
-- **Decisões do Yan (17/12):** **D7** — reembolsos: a passada é **dividida pelos ticks de contas** (cursor guardado);
-  horária quando a fila da sombra drenar (~22/12), até lá ~4–5 h; vendas com cancelados horárias. **D3** — confirmada a
-  leitura: diferenças de 2024–2025 sem causa entram na **lista nominal com o valor medido**; de 2026 em diante só com causa.
-- 🟡 **M3 — 0326 escrita, revisada (`revisor-db`: aprovada com ressalvas; MÉDIO endereçado com `LEFT JOIN`) e commitada,
-  NÃO aplicada.** Próximo passo (à noite, fora do :14 do ciclo): ensaio curto em transação revertida (CREATE OR REPLACE com o
-  corpo novo + `monde_sb_regenerar_operacao()` + conferir os 14 pares + ROLLBACK, `statement_timeout` 120 s) → guardar o
-  "antes" dos 14 pares → `npm run db:migrate -- --aditiva` → REST: corpo com `isv` → próximo ciclo: `sb_regeneracao_operacao`
-  ok, só os 14 pares mudam (144291 → 10.268,10), mesmas contagens → `npm run db:baseline` e commit.
+- **Decisões do Yan (17/12):** **D7** — reembolsos: a passada é **dividida pelos ticks** (cursor guardado), sem cron
+  próprio; vendas com cancelados horárias. *Execução técnica:* o passo roda no tick **vendas-produto** (usa 5–35 s de 230;
+  reserva até ~110 s pelo pg_net de 120 s), não no de contas (no teto até ~22/12) — a passada fica horária desde já
+  (spec §1.3; registrar no out-briefing). **D3** — diferenças de 2024–2025 sem causa entram na **lista nominal com o
+  valor medido**; de 2026 em diante só com causa.
+- ✅ **M3 — 0326 APLICADA** (17/12 14:51 UTC, gate verde) e conferida no ciclo das 15:14: exatamente os 14 pares conta ×
+  venda mudam (2 deles entraram na sombra: 38.242 → 38.244 linhas na regra `itens`; 144291 → 10.268,10), as outras 5 regras
+  idênticas em linhas e soma; a prova velho × novo sobre o estado de hoje dá 14/14 pares e 5/5 no robô batendo. Baseline em 0326.
+- 🟡 **M4–M6** — spec `docs/specs/v6-6-4-m4-m6-desenho.md`. TS commitado (leituras no tick vendas-produto, conferência
+  no contas-conferencia, 6ª base da chave; tsc/lint verdes, testes tocados 349/349). **0327** (sombra, espelhos,
+  conferência, cron `monde-sb-demonstrativo` às :44) escrita, classificada aditiva, **ensaio revertido OK** (14 s, todas as
+  RPCs executadas), em `revisor-db`; **0328** (visão de fonte + 4 leitores) commitada, NÃO aplicada — aplicar DEPOIS da 0327
+  (tirar a 0328 da pasta no push da 0327), com ensaio revertido byte a byte dos leitores antes
+  (`~/projects/relatorios-janus/sonda-v6-6-4/m6d-ensaio-0328.mjs`).
 
 🔴 **Yan:** raiz atrasada: `git pull --ff-only` no checkout raiz.
 
