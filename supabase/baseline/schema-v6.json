@@ -7076,7 +7076,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "45862bfe3422015e07c9d2f32159cef140a715e3caec516b13e5ec11fe1d1e93",
+      "hash_corpo": "933631528f0de7d4b0ca6f6691949b37688f75d79840013efdf1a8ee346ace16",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -7361,7 +7361,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "fe3a342468050432b116b251b6b4f85f16850bcedd581ca73d99757f49e2f944",
+      "hash_corpo": "90717093cc71268e147d8d049f654a6c75d607f6065456f05482d2e28db588c6",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -24637,7 +24637,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0328",
+  "ultima_migration": "0330",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {
