@@ -62,6 +62,8 @@ import { executarCargaContas, executarCargaContasAnterior } from '@/lib/monde/co
 import { executarConferenciaContas, statusDaExecucao, type ApiConferencia } from '@/lib/monde/contas/conferencia'
 import { criarApiConferencia } from '@/lib/monde/contas/api-conferencia'
 import { executarConferenciaSombra, statusDaSombra, type ResumoSombra } from '@/lib/monde/contas/conferencia-sombra'
+import { executarLeiturasDemonstrativo } from '@/lib/monde/demonstrativo/carga'
+import { executarConferenciaDemonstrativo, type ResumoConferenciaDemonstrativo } from '@/lib/monde/demonstrativo/conferencia'
 
 // v5.10.0/D4-011: `unknown` em vez de `any` — o retorno já é estreitado por cast/validação.
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>
@@ -77,6 +79,14 @@ const MODOS = [
  * `maxDuration` (70 s) fica para staging/promover/marcar/refresh e para a cura.
  */
 const PRAZO_API_MS = 230_000
+
+/**
+ * Reserva das leituras do Demonstrativo (v6.6.4), passo do tick `vendas-produto`: o passo só começa/continua enquanto
+ * restarem MAIS de 120 s do prazo da API (230 s) — isto é, para em ~110 s do início da invocação. Razões: o pg_net do
+ * cron espera 120 s pela resposta, e o tick do `contas` das :10 não pode encontrar o lock preso por este (os de :07
+ * terminam bem antes). Hoje o tick usa 5–35 s; sobram ~75–100 s para faixas de vendas e páginas de reembolso.
+ */
+const RESERVA_DEMONSTRATIVO_MS = 120_000
 
 /**
  * As CONFERÊNCIAS esperam o lock (com teto) em vez de pular na 1ª tentativa (v6.6.2): a de Vendas saiu `pulado` no
@@ -431,10 +441,15 @@ async function handle(req: NextRequest): Promise<Response> {
       const execIdVendas = await abrirExecucao(comConferencia ? 'monde-vendas-conferencia' : 'monde-vendas-produto')
       try {
         const saida = await comLock(mode, async () => {
+          const cliente = novoCliente()
           // Na conferência, a carga roda ANTES: traz a API para "agora" (descoberta + pendências).
-          const carga = await executarCargaVendasProduto({ db, cliente: novoCliente(), onLog })
+          const carga = await executarCargaVendasProduto({ db, cliente, onLog })
+          // v6.6.4: leituras do Demonstrativo (vendas com cancelados + reembolsos) como passo do tick — mesmo lock,
+          // mesmo cliente (o ritmo da API é um só). SÓ no tick `vendas-produto`; a conferência não as roda.
+          const demonstrativo = comConferencia ? null
+            : await executarLeiturasDemonstrativo({ db, cliente, reservaMs: RESERVA_DEMONSTRATIVO_MS, onLog })
           const conferencia = comConferencia ? await executarConferenciaVendas({ db }) : null
-          return { carga, conferencia }
+          return { carga, conferencia, demonstrativo }
         }, comConferencia ? ESPERA_LOCK_CONFERENCIA_MS : 0)
         if (saida === null) {
           await concluirExecucao(execIdVendas, 'pulado', { motivo: 'lock_ocupado' })
@@ -451,7 +466,9 @@ async function handle(req: NextRequest): Promise<Response> {
             amostra: formatarAmostra(conf.resultado.amostra),
           },
         }
-        const corpo = { carga: saida.carga, conferencia }
+        // Resumo do Demonstrativo (só contagens e mensagens de erro; sem nomes). Os erros dele NÃO entram no status
+        // abaixo: a saúde das leituras é vigiada pela conferência diária do Demonstrativo.
+        const corpo = { carga: saida.carga, conferencia, demonstrativo: saida.demonstrativo }
         // `OrcamentoEsgotado` não é erro (o resto fica pendente); erro de conteúdo na carga é.
         if (saida.carga.erros.length > 0) {
           await concluirExecucao(execIdVendas, 'erro', corpo, saida.carga.erros.join(' | ').slice(0, 500))
@@ -590,7 +607,20 @@ async function handle(req: NextRequest): Promise<Response> {
           msgs.push(`sombra: ${m}`)
         }
 
-        const corpo = { bases, api, sombra }
+        // v6.6.4: bandeja de pares novos + conferência diária do Demonstrativo (só banco; nunca lança, mas o try/catch
+        // isola qualquer surpresa para não desfazer os passos acima). Só contagens no resultado.
+        let demonstrativo: ResumoConferenciaDemonstrativo | { erro: string }
+        try {
+          demonstrativo = await executarConferenciaDemonstrativo({ db, onLog })
+        } catch (e) {
+          const m = e instanceof Error ? e.message : String(e)
+          onLog(`[demonstrativo/conferencia] passo do Demonstrativo falhou: ${m}`)
+          demonstrativo = { erro: m.slice(0, 300) }
+          status = 'erro'
+          msgs.push(`demonstrativo: ${m}`)
+        }
+
+        const corpo = { bases, api, sombra, demonstrativo }
         if (status === 'erro') {
           const msg = msgs.join(' | ')
           await concluirExecucao(execIdConf, 'erro', corpo, msg.slice(0, 500))

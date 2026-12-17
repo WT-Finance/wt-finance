@@ -6,7 +6,7 @@ vi.mock('server-only', () => ({}))
 
 import {
   queryListaContas, queryMovimentacoes, queryCategorias, queryLogsRecurso, queryContasBancarias, queryCentrosCusto,
-  criarClienteMonde, queryListaVendas, queryAlteradasDesde, queryRelatorioVendasPorProduto, OrcamentoEsgotado, ErroMonde, ErroTransitorio, STATUS_LISTA, INTERVALO_MS, BASE_URL_V3,
+  criarClienteMonde, queryListaVendas, queryAlteradasDesde, queryRelatorioVendasPorProduto, queryRelatorioVendasDemonstrativo, queryReembolsos, OrcamentoEsgotado, ErroMonde, ErroTransitorio, STATUS_LISTA, INTERVALO_MS, BASE_URL_V3,
 } from './client'
 
 /** Relógio e `fetch` falsos: `dormir` avança o relógio, então o teste mede o RITMO sem esperar. */
@@ -295,6 +295,43 @@ describe('queryRelatorioVendasPorProduto', () => {
   it('recusa data fora do formato', () => {
     expect(() => queryRelatorioVendasPorProduto('01/10/2026', '2026-10-01', null)).toThrow(/intervalo inválido/)
     expect(() => queryRelatorioVendasPorProduto('2026-10-01', '2026-10-01T00:00:00', null)).toThrow(/intervalo inválido/)
+  })
+})
+
+describe('queryRelatorioVendasDemonstrativo (v6.6.4)', () => {
+  it('só vendas fechadas e produtos ativos E cancelados, na 1ª página e com cursor', () => {
+    const base = 'date_field=sale_date&date_from=2026-10-01&date_to=2026-10-31&status=closed&product_status=active,canceled&size=50'
+    expect(queryRelatorioVendasDemonstrativo('2026-10-01', '2026-10-31', null)).toBe(`${base}&page=1`)
+    expect(queryRelatorioVendasDemonstrativo('2026-10-01', '2026-10-31', 'c=1')).toBe(`${base}&cursor=c%3D1`)
+  })
+  it('recusa data fora do formato e não muda a query do espelho da v6.6.0', () => {
+    expect(() => queryRelatorioVendasDemonstrativo('01/10/2026', '2026-10-01', null)).toThrow(/intervalo inválido/)
+    expect(queryRelatorioVendasPorProduto('2026-10-01', '2026-10-01', null)).toContain('status=opened,closed&product_status=active&')
+  })
+})
+
+describe('queryReembolsos (v6.6.4)', () => {
+  it('page=1 na 1ª página e só o cursor (codificado) nas demais', () => {
+    expect(queryReembolsos(null)).toBe('size=50&page=1')
+    expect(queryReembolsos('c=1')).toBe('size=50&cursor=c%3D1')
+  })
+  it('reembolsos(): chama /refunds e devolve o envelope com o cursor; envelope malformado lança', async () => {
+    const amb = ambiente([{ status: 200, body: { data: [{ id: 'r1' }], pagination: { has_next_page: true, next_cursor: 'cur' } } }, { status: 200, body: { data: 'oops' } }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    const pagina = await c.reembolsos(null)
+    expect(amb.chamadas[0].url).toBe(`${BASE_URL_V3}/refunds?size=50&page=1`)
+    expect(pagina.pagination.next_cursor).toBe('cur')
+    await expect(c.reembolsos('cur')).rejects.toThrow(/formato inesperado/)
+    expect(amb.chamadas[1].url).toBe(`${BASE_URL_V3}/refunds?size=50&cursor=cur`)
+  })
+  it('relatorioVendasDemonstrativo(): chama o relatório com os status do Demonstrativo', async () => {
+    const amb = ambiente([{ status: 200, body: PAGINA }])
+    const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    await c.relatorioVendasDemonstrativo('2026-10-01', '2026-10-02', null)
+    expect(amb.chamadas[0].url).toBe(
+      `${BASE_URL_V3}/reports/sales_by_products?date_field=sale_date&date_from=2026-10-01&date_to=2026-10-02` +
+      '&status=closed&product_status=active,canceled&size=50&page=1',
+    )
   })
 })
 
