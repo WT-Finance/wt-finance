@@ -175,21 +175,22 @@ export function somaCentavosDem(linhas: readonly LinhaDemVenda[], campo: 'comiss
 
 /**
  * Um item de `/refunds` → linha de `dem_reembolso`, ou `null` quando o item NÃO tem data de emissão (`issue_date`
- * ausente ou `null`). Medido na M7 (17/12): 89 de 10.388 reembolsos vêm sem emissão (88 de cliente), e o Demonstrativo
- * não os conta — excluí-los dá 107/108 mês × linha contra o upload; pelo vencimento, 92/108. Sem mês de competência,
- * não entram na sombra (a regeneração já filtra por `emissao`), então nem são gravados (a coluna é NOT NULL).
- * LANÇA `ErroDemonstrativo` nas demais guardas: sem id, sem `refund_type`, `amount` inválido ou `issue_date` PRESENTE
- * mas inválida (repetição é tratada na página).
+ * ausente, `null`, vazia ou só espaços). Medido na M7 (17/12): 89 de 10.388 reembolsos vêm sem emissão (88 de cliente),
+ * e o Demonstrativo não os conta — excluí-los dá 107/108 mês × linha contra o upload; pelo vencimento, 92/108. Sem mês
+ * de competência, não entram na sombra (a regeneração já filtra por `emissao`), então nem são gravados (a coluna é NOT
+ * NULL). A emissão é olhada ANTES de tipo e valor (revisor): o item que nunca conta não pode travar a passada; a detecção
+ * de mudança de formato segue valendo nos itens que contam. LANÇA `ErroDemonstrativo`: sem id; com emissão, sem
+ * `refund_type`, `amount` inválido ou `issue_date` com conteúdo malformado (repetição é tratada na página).
  */
 export function transformarReembolso(r: Obj): LinhaDemReembolso | null {
   const id = toStr(r.id)
   if (!id) throw new ErroDemonstrativo('LINHA_INVALIDA', 'reembolso sem id.')
+  if (toStr(r.issue_date) === null) return null
   const tipo = toStr(r.refund_type)
   const valor = reais(r.amount)
   if (!tipo || valor === null) {
     throw new ErroDemonstrativo('LINHA_INVALIDA', `reembolso ${id} sem refund_type/amount válidos.`)
   }
-  if (r.issue_date === undefined || r.issue_date === null) return null
   const emissao = soData(r.issue_date)
   if (!emissao) throw new ErroDemonstrativo('LINHA_INVALIDA', `reembolso ${id} com issue_date inválida.`)
   return { id, tipo, valor, emissao, vencimento: soData(r.due_date) }
@@ -209,7 +210,14 @@ export function transformarPaginaReembolsos(
   let semEmissao = 0
   for (const r of data) {
     const item = transformarReembolso(r)
-    if (item === null) { semEmissao++; continue }
+    if (item === null) {
+      // sem emissão: fica fora; se o mesmo id veio antes NESTA página com emissão, vale o último (sai também).
+      // Entre páginas a versão anterior já foi enviada e sai pela regra das duas passadas.
+      semEmissao++
+      const idSem = toStr(r.id)   // nunca null aqui: sem id, transformarReembolso já lançou
+      if (idSem) porId.delete(idSem)
+      continue
+    }
     if (porId.has(item.id) || vistos.has(item.id)) duplicados++
     porId.set(item.id, item)   // Map mantém a posição da 1ª ocorrência e o valor da última
   }

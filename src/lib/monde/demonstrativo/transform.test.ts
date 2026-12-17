@@ -202,11 +202,26 @@ describe('transformarPaginaReembolsos', () => {
     expect([...vistos]).toEqual(['r5'])
   })
 
+  it('issue_date vazia ou só espaços = ausente; sem emissão sai ANTES de validar tipo/valor; com conteúdo malformado lança', () => {
+    const r = transformarPaginaReembolsos([
+      item('v1', { issue_date: '' }), item('v2', { issue_date: '   ' }),
+      item('v3', { issue_date: null, amount: 'abc' }), item('v4', { issue_date: null, refund_type: null }),
+    ], new Set())
+    expect(r.itens).toEqual([])
+    expect(r.semEmissao).toBe(4)
+    expect(falha(() => transformarPaginaReembolsos([item('v5', { issue_date: '2026-13' })], new Set())).codigo).toBe('LINHA_INVALIDA')
+  })
+
+  it('id repetido na página cuja ÚLTIMA ocorrência vem sem emissão: a anterior sai (vale o último)', () => {
+    const r = transformarPaginaReembolsos([item('x1'), item('x2'), item('x1', { issue_date: null })], new Set())
+    expect(r.itens.map((i) => i.id)).toEqual(['x2'])
+    expect(r.semEmissao).toBe(1)
+  })
+
   it('LINHA_INVALIDA', () => {
     expect(falha(() => transformarPaginaReembolsos([item('r3', { amount: null })], new Set())).codigo).toBe('LINHA_INVALIDA')
     expect(falha(() => transformarPaginaReembolsos([item('r3b', { refund_type: null })], new Set())).codigo).toBe('LINHA_INVALIDA')
     expect(falha(() => transformarPaginaReembolsos([item('r4', { issue_date: 'xx' })], new Set())).codigo).toBe('LINHA_INVALIDA')
-    expect(falha(() => transformarPaginaReembolsos([item('r4b', { issue_date: null, amount: 'abc' })], new Set())).codigo).toBe('LINHA_INVALIDA')
     expect(falha(() => transformarPaginaReembolsos([{ amount: 1 }], new Set())).codigo).toBe('LINHA_INVALIDA')
   })
 })

@@ -42,7 +42,10 @@ não vira 0 em silêncio). Reembolsos: id repetido (na página ou entre páginas
 **sem `issue_date`** (`null` ou ausente) fica **fora** — não é gravado nem conta como visto (se já estava no espelho, sai
 pela regra das duas passadas), contado em `reembolsos.sem_emissao`. Medido: 89 de 10.388 (88 de cliente); excluí-los dá
 107/108 mês × linha contra o upload, pelo vencimento 92/108. Antes disso o item travava a passada na mesma página a cada
-tick. `issue_date` presente e inválida segue `LINHA_INVALIDA`.
+tick. Vazia ou só espaços = ausente; a emissão é olhada **antes** de tipo e valor (o item que nunca conta não trava a
+passada); com emissão, `refund_type`/`amount` inválidos ou `issue_date` com conteúdo malformado seguem `LINHA_INVALIDA`.
+Id repetido na página cuja última ocorrência vem sem emissão: a anterior sai (vale o último); entre páginas, a versão já
+enviada sai pela regra das duas passadas.
 
 **Pendências:** `monde.dem_venda_pendencia (data date PK, motivo text NOT NULL, marcado_em timestamptz NOT NULL DEFAULT now())`.
 - Semente na migration: todos os dias de `2024-01-01` a hoje (SP), motivo `inicial`.
