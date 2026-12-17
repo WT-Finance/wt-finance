@@ -206,6 +206,22 @@ describe('conferência diária — 1×/dia, a partir das 07h SP', () => {
     expect(comoAlarmeIngestao('sombra_api', a)).not.toBeNull()
     expect(htmlDe(a)).toContain('Sombra do Demonstrativo')
   })
+  it('pulado (lock ocupado / upload em curso): situação válida — sem erro, sem gravar, sem marcar o dia, saúde pela regeneração', async () => {
+    for (const motivo of ['lock_ocupado', 'upload_em_curso']) {
+      const c = criar({ conferir: { situacao: 'pulado', motivo, regeneracao: regOk() } })
+      const r = await c.run()
+      expect(r.erros).toEqual([])
+      expect(r.conferencia).toEqual({ situacao: 'pulado', motivo, gravacao: null, alarme: 'nenhum' })
+      expect(c.todas('monde_sb_conferencia_gravar')).toHaveLength(0)
+      expect(c.ctl.has('dem_conferencia_dia')).toBe(false)
+      expect(r.saude).toEqual({ parada: false })
+    }
+  })
+  it('lerConferenciaDemonstrativo: pulado lê motivo da lista fechada (outro texto vira null) e a regeneração', () => {
+    expect(lerConferenciaDemonstrativo({ situacao: 'pulado', motivo: 'lock_ocupado', regeneracao: regOk() }))
+      .toMatchObject({ situacao: 'pulado', motivo: 'lock_ocupado', regeneracao: { ultimaCompletaEm: expect.any(Number) } })
+    expect(lerConferenciaDemonstrativo({ situacao: 'pulado', motivo: 'qualquer coisa' })).toEqual({ situacao: 'pulado', motivo: null, regeneracao: null })
+  })
   it('regeneração completa velha (> 28 h) abre a parada; recente resolve', async () => {
     const velha = criar({ conferir: envelope([], { regeneracao: regOk('2026-12-17T13:00:00Z', '2026-12-16T00:00:00Z') }) })
     const r = await velha.run()

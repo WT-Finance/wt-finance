@@ -66,6 +66,26 @@ describe('criarClienteMonde', () => {
     expect(amb.chamadas[1].em - amb.chamadas[0].em).toBeGreaterThanOrEqual(INTERVALO_MS)
   })
 
+  it('ritmo compartilhado (v6.6.4): o 2º cliente espera o intervalo a partir da última chamada do 1º', async () => {
+    const amb = ambiente([{ status: 200, body: PAGINA }, { status: 200, body: PAGINA }])
+    const ritmo = { ultima: Number.NEGATIVE_INFINITY }
+    const c1 = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir, ritmo })
+    const c2 = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir, ritmo })
+    await c1.listarVendas(null)
+    await c2.listarVendas('x')
+    expect(amb.chamadas[1].em - amb.chamadas[0].em).toBeGreaterThanOrEqual(INTERVALO_MS)
+    expect(ritmo.ultima).toBe(amb.chamadas[1].em)
+  })
+
+  it('sem `ritmo`, clientes distintos não se esperam', async () => {
+    const amb = ambiente([{ status: 200, body: PAGINA }, { status: 200, body: PAGINA }])
+    const c1 = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    const c2 = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })
+    await c1.listarVendas(null)
+    await c2.listarVendas('x')
+    expect(amb.chamadas[1].em - amb.chamadas[0].em).toBe(0)
+  })
+
   it('429: espera (Retry-After) e repete; conta nas métricas', async () => {
     const amb = ambiente([{ status: 429, headers: { 'retry-after': '7' } }, { status: 200, body: PAGINA }])
     const c = criarClienteMonde({ fetchImpl: amb.fetchImpl, agora: amb.agora, dormir: amb.dormir })

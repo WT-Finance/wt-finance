@@ -96,7 +96,12 @@ export class ErroFormato extends Error {
   }
 }
 
+/** Relógio de ritmo da API (instante da última chamada) que vários clientes da MESMA invocação podem compartilhar. */
+export interface RitmoCompartilhado { ultima: number }
+
 export interface OpcoesCliente {
+  /** v6.6.4: ritmo compartilhado entre clientes com prazos diferentes. Default: um ritmo próprio. */
+  ritmo?: RitmoCompartilhado
   /** Instante (epoch ms) a partir do qual nenhuma chamada nova começa. Default: sem limite. */
   prazo?: number
   intervaloMs?: number
@@ -336,14 +341,14 @@ export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
   const dormir = opcoes.dormir ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const prazo = opcoes.prazo ?? Number.POSITIVE_INFINITY
   const metricas = { chamadas: 0, c429: 0 }
-  let ultima = Number.NEGATIVE_INFINITY
+  const ritmo = opcoes.ritmo ?? { ultima: Number.NEGATIVE_INFINITY }
   let paginasLista = 0
 
   async function aguardarVez(): Promise<void> {
-    const espera = ultima + intervalo - agora()
+    const espera = ritmo.ultima + intervalo - agora()
     if (espera > 0) await dormir(espera)
     if (agora() >= prazo) throw new OrcamentoEsgotado()
-    ultima = agora()
+    ritmo.ultima = agora()
   }
 
   /**

@@ -101,6 +101,43 @@ describe('transformarLinhaVendaDemonstrativo — produto cancelado e guardas', (
     expect(falha(() => transformarLinhaVendaDemonstrativo(a, ctx())).codigo).toBe('LINHA_INVALIDA')
   })
 
+  it('campo monetário AUSENTE ou null = 0; PRESENTE e não numérico ABORTA citando só o campo e o id', () => {
+    const ok = primeira(); ok.amounts.du_fee = null; delete ok.amounts.cc_du_fee; delete ok.amounts.agency_fee
+    const r = transformarLinhaVendaDemonstrativo(ok, ctx())
+    expect(r.taxa_du).toBe(0)
+    expect(r.taxa_cc_du).toBe(0)
+
+    const casos: Array<[string, (l: Bruta) => void]> = [
+      ['amounts.discount', (l) => { l.amounts.discount = 'lixo' }],
+      ['amounts.du_fee', (l) => { l.amounts.du_fee = { a: 1 } }],
+      ['amounts.rav_fee', (l) => { l.amounts.rav_fee = true }],
+      ['amounts.cc_rav_fee', (l) => { l.amounts.cc_rav_fee = '' }],
+      ['amounts.agency_fee', (l) => { l.amounts.agency_fee = 'x' }],
+      ['amounts.agency_service_fee', (l) => { l.amounts.agency_service_fee = [] }],
+      ['commission.over_amount', (l) => { l.commission = { commission_amount: 1, over_amount: 'abc' } }],
+      ['commission.commission_amount', (l) => { l.commission = { commission_amount: 'abc', over_amount: 0 } }],
+    ]
+    for (const [campo, muta] of casos) {
+      const l = primeira(); muta(l)
+      const e = falha(() => transformarLinhaVendaDemonstrativo(l, ctx()))
+      expect(e.codigo).toBe('LINHA_INVALIDA')
+      expect(e.message).toContain(campo)
+      expect(e.message).toContain(String(l.id))
+      expect(e.message).not.toContain('lixo')
+    }
+  })
+
+  it('ativo: commission.commission_amount ausente/null ABORTA; cancelado: segue 0', () => {
+    for (const comissao of [{ over_amount: 0 }, { commission_amount: null, over_amount: 0 }]) {
+      const a = primeira(); a.commission = comissao
+      const e = falha(() => transformarLinhaVendaDemonstrativo(a, ctx()))
+      expect(e.codigo).toBe('LINHA_INVALIDA')
+      expect(e.message).toContain('commission.commission_amount')
+      const c = primeira(); c.status = 'canceled'; c.commission = comissao
+      expect(transformarLinhaVendaDemonstrativo(c, ctx()).comissao).toBe(0)
+    }
+  })
+
   it('ID_REPETIDO: o mesmo id na mesma faixa (inclusive entre páginas)', () => {
     const c = ctx()
     transformarPaginaVendasDemonstrativo([primeira()], c)
@@ -135,20 +172,27 @@ describe('transformarPaginaReembolsos', () => {
   })
 
   it('mapeia id/tipo/valor/emissão/vencimento e DESCARTA a description (pode trazer nome)', () => {
-    const [r] = transformarPaginaReembolsos([item('r1')], new Set())
+    const [r] = transformarPaginaReembolsos([item('r1')], new Set()).itens
     expect(r).toEqual({ id: 'r1', tipo: 'customer', valor: 100.1, emissao: '2026-11-03', vencimento: '2026-11-30' })
     expect(JSON.stringify(r)).not.toMatch(/NOME/)
   })
 
   it('valor string/negativo e vencimento ausente; data-hora é cortada para a data', () => {
     const r = transformarPaginaReembolsos([item('r2', { amount: '-35.55', due_date: null, issue_date: '2026-11-03T10:00:00' })], new Set())
-    expect(r[0]).toMatchObject({ valor: -35.55, vencimento: null, emissao: '2026-11-03' })
+    expect(r.itens[0]).toMatchObject({ valor: -35.55, vencimento: null, emissao: '2026-11-03' })
   })
 
-  it('ID_REPETIDO e LINHA_INVALIDA', () => {
+  it('id repetido NÃO lança: na mesma página vale o último; entre páginas reenvia a versão nova; `duplicados` conta', () => {
     const vistos = new Set<string>()
-    transformarPaginaReembolsos([item('r1')], vistos)
-    expect(falha(() => transformarPaginaReembolsos([item('r1')], vistos)).codigo).toBe('ID_REPETIDO')
+    const p1 = transformarPaginaReembolsos([item('r1', { amount: 10 }), item('r2'), item('r1', { amount: 20 })], vistos)
+    expect(p1.itens.map((i) => [i.id, i.valor])).toEqual([['r1', 20], ['r2', 100.1]])
+    expect(p1.duplicados).toBe(1)
+    const p2 = transformarPaginaReembolsos([item('r2', { amount: 30 })], vistos)
+    expect(p2.itens).toEqual([expect.objectContaining({ id: 'r2', valor: 30 })])
+    expect(p2.duplicados).toBe(1)
+  })
+
+  it('LINHA_INVALIDA', () => {
     expect(falha(() => transformarPaginaReembolsos([item('r3', { amount: null })], new Set())).codigo).toBe('LINHA_INVALIDA')
     expect(falha(() => transformarPaginaReembolsos([item('r4', { issue_date: null })], new Set())).codigo).toBe('LINHA_INVALIDA')
     expect(falha(() => transformarPaginaReembolsos([{ amount: 1 }], new Set())).codigo).toBe('LINHA_INVALIDA')

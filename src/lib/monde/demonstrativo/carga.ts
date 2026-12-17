@@ -1,4 +1,4 @@
-import { OrcamentoEsgotado, ErroTransitorio, ErroMonde, type ClienteMonde } from '../client'
+import { OrcamentoEsgotado, ErroTransitorio, ErroMonde, ErroFormato, type ClienteMonde } from '../client'
 import type { MondeDb } from '../ingest'
 import {
   ErroDemonstrativo, transformarPaginaVendasDemonstrativo, transformarPaginaReembolsos, somaCentavosDem,
@@ -28,7 +28,10 @@ const RE_DATA = /^\d{4}-\d{2}-\d{2}$/
 
 export interface OpcoesLeiturasDemonstrativo {
   db: MondeDb
-  /** Cliente da API já criado com o `prazo` da invocação (o mesmo da carga de Vendas por produto). */
+  /**
+   * Cliente da API já criado com o `prazo` PRÓPRIO do passo (o que limita também as esperas de repetição) e o ritmo
+   * compartilhado com a carga de Vendas por produto (`RitmoCompartilhado`).
+   */
   cliente: ClienteMonde
   /** O passo só começa/continua enquanto `cliente.restaMs()` for MAIOR que isto. */
   reservaMs: number
@@ -44,6 +47,8 @@ export interface ResumoLeiturasDemonstrativo {
   reembolsos: {
     paginas: number
     itens: number
+    /** Ocorrências repetidas de um mesmo id (na página ou entre páginas do tick): vale a última; não é erro. */
+    duplicados: number
     /** Passada em curso ao fim do tick (já avançada se a anterior fechou). */
     passada: number
     /** Número da passada que FECHOU neste tick (`null` = nenhuma). */
@@ -119,7 +124,7 @@ async function lerFaixa(op: OpcoesLeiturasDemonstrativo, faixa: Faixa, resumo: R
     if (!pagina.pagination.has_next_page) return linhas
     if (paginas >= teto) throw new ErroTetoPaginasDem(`faixa ${faixa.de}..${faixa.ate}`, teto)
     cursor = pagina.pagination.next_cursor ?? null
-    if (!cursor) throw new Error(`[monde:demonstrativo] faixa ${faixa.de}..${faixa.ate}: has_next_page sem next_cursor.`)
+    if (!cursor) throw new ErroDemonstrativo('CURSOR_AUSENTE', `faixa ${faixa.de}..${faixa.ate}: has_next_page sem next_cursor.`)
   }
 }
 
@@ -163,9 +168,10 @@ async function passoVendas(op: OpcoesLeiturasDemonstrativo, agora: () => Date, r
     } catch (e) {
       if (e instanceof OrcamentoEsgotado) { resumo.orcamento_esgotado = true; return false }
       resumo.erros.push(`faixa ${faixa.de}..${faixa.ate}: ${msg(e)}`)
-      // Falha só desta faixa (guarda de conteúdo): segue para a próxima, senão a mais recente trava a fila.
-      // Qualquer outra (API fora do ar, permissão, banco) repetiria nas demais: encerra o passo.
-      if (!(e instanceof ErroDemonstrativo || e instanceof ErroTetoPaginasDem)) return false
+      // Falha só desta faixa (conteúdo: guarda do transform, cursor ausente, teto de páginas, envelope fora da forma):
+      // segue para a próxima, senão a mais recente trava a fila — e os reembolsos continuam rodando.
+      // Qualquer outra (API fora do ar, permissão, banco) repetiria nas demais: encerra o passo (e pula os reembolsos).
+      if (!(e instanceof ErroDemonstrativo || e instanceof ErroTetoPaginasDem || e instanceof ErroFormato)) return false
     }
   }
   return true
@@ -206,11 +212,12 @@ async function passoReembolsos(op: OpcoesLeiturasDemonstrativo, resumo: ResumoLe
       return
     }
     // Itens primeiro, controle DEPOIS: queda no meio relê a página (upsert idempotente), nunca pula uma.
-    const linhas = transformarPaginaReembolsos(pagina.data, vistos)
+    const { itens: linhas, duplicados } = transformarPaginaReembolsos(pagina.data, vistos)
     const r = objeto(await rpc(db, 'monde_dem_reembolso_gravar', { p_itens: linhas, p_passada: passada }))
     paginas++
     resumo.reembolsos.paginas++
     resumo.reembolsos.itens += linhas.length
+    resumo.reembolsos.duplicados += duplicados
     if (r && r.gravados !== undefined && Number(r.gravados) !== linhas.length) {
       resumo.erros.push(`reembolsos: enviei ${linhas.length} item(ns) e o banco gravou ${String(r.gravados)}.`)
     }
@@ -244,7 +251,7 @@ export async function executarLeiturasDemonstrativo(op: OpcoesLeiturasDemonstrat
   const agora = op.agora ?? (() => new Date())
   const resumo: ResumoLeiturasDemonstrativo = {
     vendas: { faixas: 0, paginas: 0, inseridas: 0, removidas: 0 },
-    reembolsos: { paginas: 0, itens: 0, passada: 1, passada_concluida: null },
+    reembolsos: { paginas: 0, itens: 0, duplicados: 0, passada: 1, passada_concluida: null },
     erros: [], orcamento_esgotado: false,
   }
   try {

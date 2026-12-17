@@ -37,7 +37,7 @@ export const maxDuration = 300
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAreaApi } from '@/lib/auth/sessao'
 import { getAdminClient } from '@/lib/supabase/admin'
-import { criarClienteMonde } from '@/lib/monde/client'
+import { criarClienteMonde, type RitmoCompartilhado } from '@/lib/monde/client'
 import {
   sincronizar, apurarMes, bloqueioDaApuracao, corteDoDia,
   type MondeDb, type ResultadoSincronizacao,
@@ -81,10 +81,12 @@ const MODOS = [
 const PRAZO_API_MS = 230_000
 
 /**
- * Reserva das leituras do Demonstrativo (v6.6.4), passo do tick `vendas-produto`: o passo só começa/continua enquanto
- * restarem MAIS de 120 s do prazo da API (230 s) — isto é, para em ~110 s do início da invocação. Razões: o pg_net do
- * cron espera 120 s pela resposta, e o tick do `contas` das :10 não pode encontrar o lock preso por este (os de :07
- * terminam bem antes). Hoje o tick usa 5–35 s; sobram ~75–100 s para faixas de vendas e páginas de reembolso.
+ * Reserva das leituras do Demonstrativo (v6.6.4), passo do tick `vendas-produto`: o passo tem CLIENTE PRÓPRIO com prazo
+ * em `PRAZO_API_MS − 120 s`, isto é, para em ~110 s do início da invocação — e o prazo vale também para as esperas de
+ * repetição (429/5xx/timeout), não só entre páginas. O ritmo da API (1 chamada / 1,3 s) é compartilhado com o cliente da
+ * carga de Vendas (`RitmoCompartilhado`). Razões: o pg_net do cron espera 120 s pela resposta, e o tick do `contas` das
+ * :10 não pode encontrar o lock preso por este (os de :07 terminam bem antes). Hoje o tick usa 5–35 s; sobram ~75–100 s
+ * para faixas de vendas e páginas de reembolso.
  */
 const RESERVA_DEMONSTRATIVO_MS = 120_000
 
@@ -441,13 +443,18 @@ async function handle(req: NextRequest): Promise<Response> {
       const execIdVendas = await abrirExecucao(comConferencia ? 'monde-vendas-conferencia' : 'monde-vendas-produto')
       try {
         const saida = await comLock(mode, async () => {
-          const cliente = novoCliente()
+          const ritmo: RitmoCompartilhado = { ultima: Number.NEGATIVE_INFINITY }
+          const cliente = criarClienteMonde({ prazo: inicio + PRAZO_API_MS, ritmo })
           // Na conferência, a carga roda ANTES: traz a API para "agora" (descoberta + pendências).
           const carga = await executarCargaVendasProduto({ db, cliente, onLog })
           // v6.6.4: leituras do Demonstrativo (vendas com cancelados + reembolsos) como passo do tick — mesmo lock,
-          // mesmo cliente (o ritmo da API é um só). SÓ no tick `vendas-produto`; a conferência não as roda.
+          // cliente próprio com prazo mais curto (vale também nas repetições) e o MESMO ritmo da API. SÓ no tick
+          // `vendas-produto`; a conferência não as roda.
           const demonstrativo = comConferencia ? null
-            : await executarLeiturasDemonstrativo({ db, cliente, reservaMs: RESERVA_DEMONSTRATIVO_MS, onLog })
+            : await executarLeiturasDemonstrativo({
+              db, reservaMs: 0, onLog,
+              cliente: criarClienteMonde({ prazo: inicio + PRAZO_API_MS - RESERVA_DEMONSTRATIVO_MS, ritmo }),
+            })
           const conferencia = comConferencia ? await executarConferenciaVendas({ db }) : null
           return { carga, conferencia, demonstrativo }
         }, comConferencia ? ESPERA_LOCK_CONFERENCIA_MS : 0)
@@ -612,6 +619,10 @@ async function handle(req: NextRequest): Promise<Response> {
         let demonstrativo: ResumoConferenciaDemonstrativo | { erro: string }
         try {
           demonstrativo = await executarConferenciaDemonstrativo({ db, onLog })
+          if (demonstrativo.erros.length > 0) {
+            status = 'erro'
+            msgs.push(`demonstrativo: ${demonstrativo.erros.join(' | ')}`.slice(0, 300))
+          }
         } catch (e) {
           const m = e instanceof Error ? e.message : String(e)
           onLog(`[demonstrativo/conferencia] passo do Demonstrativo falhou: ${m}`)

@@ -35,6 +35,8 @@ export interface ResumoConferenciaDemonstrativo {
   bandeja: { promocoes: number; alarmes: number }
   conferencia?: {
     situacao: string
+    /** Só em `pulado`: `lock_ocupado` | `upload_em_curso`. */
+    motivo?: string
     gravacao: { reais: number; reaisNovos: number } | null
     alarme: 'aberto' | 'mantido' | 'resolvido' | 'nenhum' | 'falhou'
   }
@@ -60,6 +62,8 @@ interface RegeneracaoDem { agora: number; ultimaCompletaEm: number | null }
 type LidoConferencia =
   | { situacao: 'ok'; truncado: boolean; itens: ItemDem[]; regeneracao: RegeneracaoDem | null }
   | { situacao: 'sem_sombra' | 'sem_upload'; regeneracao: RegeneracaoDem | null }
+  /** `lock_ocupado` / `upload_em_curso`: a RPC não conferiu nada. Situação VÁLIDA (não é erro) — a próxima hora refaz. */
+  | { situacao: 'pulado'; motivo: string | null; regeneracao: RegeneracaoDem | null }
 
 function lerRegeneracao(v: unknown): RegeneracaoDem | null {
   const o = objeto(v)
@@ -77,6 +81,11 @@ export function lerConferenciaDemonstrativo(data: unknown): LidoConferencia | nu
   if (!o) return null
   const regeneracao = lerRegeneracao(o.regeneracao)
   if (o.situacao === 'sem_sombra' || o.situacao === 'sem_upload') return { situacao: o.situacao, regeneracao }
+  if (o.situacao === 'pulado') {
+    // O motivo é lista fechada do SQL; qualquer outro texto não entra no resumo.
+    const motivo = o.motivo === 'lock_ocupado' || o.motivo === 'upload_em_curso' ? o.motivo : null
+    return { situacao: 'pulado', motivo, regeneracao }
+  }
   if (o.situacao !== 'ok' || !Array.isArray(o.divergentes)) return null
   if (o.truncado !== undefined && typeof o.truncado !== 'boolean') return null
   const itens: ItemDem[] = []
@@ -237,7 +246,11 @@ export async function executarConferenciaDemonstrativo(op: OpcoesConferenciaDemo
         erro('conferencia', new Error('retorno ilegível de monde_sb_conferir_demonstrativo — nada alterado'))
       } else {
         regeneracao = lido.regeneracao
-        if (lido.situacao !== 'ok') {
+        if (lido.situacao === 'pulado') {
+          // Nada foi conferido (lock ocupado / upload em curso): sem erro, sem gravar a conferência, sem marcar o dia
+          // (`conferenciaOk` fica falso ⇒ a próxima hora refaz). A `regeneracao` segue valendo para a saúde (2b).
+          resumo.conferencia = { situacao: 'pulado', ...(lido.motivo === null ? {} : { motivo: lido.motivo }), gravacao: null, alarme: 'nenhum' }
+        } else if (lido.situacao !== 'ok') {
           // Sem sombra/upload não há o que conferir nem gravar: segue devida (a próxima hora tenta de novo).
           resumo.conferencia = { situacao: lido.situacao, gravacao: null, alarme: 'nenhum' }
         } else {

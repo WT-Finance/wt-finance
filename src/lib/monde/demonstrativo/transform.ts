@@ -10,6 +10,7 @@ import { toCentavos, toStr } from '@/lib/carga/coercao'
 
 export type CodigoErroDemonstrativo =
   | 'ID_REPETIDO' | 'LINHA_INVALIDA' | 'DATA_FORA_DO_INTERVALO' | 'SITUACAO_INESPERADA' | 'PRODUTO_SITUACAO_INESPERADA'
+  | 'CURSOR_AUSENTE'
 
 /** Linha que quebra uma garantia da carga (parâmetro ignorado, id repetido, forma inesperada…). */
 export class ErroDemonstrativo extends Error {
@@ -75,9 +76,20 @@ function reais(v: unknown): number | null {
   return c === null ? null : c / 100
 }
 
-/** Campo monetário opcional: ausente/nulo = 0 (as colunas são NOT NULL DEFAULT 0). */
-function reaisOuZero(v: unknown): number {
-  return reais(v) ?? 0
+/**
+ * Campo monetário opcional, em centavos: AUSENTE ou `null` = 0 (as colunas são NOT NULL DEFAULT 0). PRESENTE e não
+ * numérico (texto lixo, objeto, booleano) LANÇA — gravar 0 em silêncio esconderia um valor que o Monde mudou de forma.
+ * A mensagem cita só o produto (id) e o NOME do campo, nunca o valor.
+ */
+function centavosOuZero(v: unknown, campo: string, id: string): number {
+  if (v === undefined || v === null) return 0
+  const c = centavos(v)
+  if (c === null) throw new ErroDemonstrativo('LINHA_INVALIDA', `linha ${id}: campo ${campo} presente e não numérico.`)
+  return c
+}
+
+function reaisOuZero(v: unknown, campo: string, id: string): number {
+  return centavosOuZero(v, campo, id) / 100
 }
 
 /** Data `AAAA-MM-DD` (aceita data-hora, corta a hora), ou `null`. */
@@ -123,6 +135,10 @@ export function transformarLinhaVendaDemonstrativo(l: Obj, ctx: ContextoDemVenda
   if (comissao === null && statusProduto === 'active') {
     throw new ErroDemonstrativo('LINHA_INVALIDA', `linha ${id} sem commission — a permissão de comissão pode ter sido perdida.`)
   }
+  // Idem para o VALOR da comissão: em produto ativo ele vem numérico em 100% das linhas reais; ausente/nulo = permissão perdida.
+  if (statusProduto === 'active' && (comissao?.commission_amount === undefined || comissao?.commission_amount === null)) {
+    throw new ErroDemonstrativo('LINHA_INVALIDA', `linha ${id} sem commission.commission_amount — a permissão de comissão pode ter sido perdida.`)
+  }
 
   const numero = toStr(sale?.number)
   ctx.vistos.add(id)
@@ -133,16 +149,17 @@ export function transformarLinhaVendaDemonstrativo(l: Obj, ctx: ContextoDemVenda
     data_venda: data,
     produto_id: toStr(obj(l.product)?.id),
     produto_situacao: statusProduto,
-    comissao: reaisOuZero(comissao?.commission_amount),
-    over_valor: reaisOuZero(comissao?.over_amount),
-    taxa_du: reaisOuZero(amounts.du_fee),
-    taxa_rav: reaisOuZero(amounts.rav_fee),
-    taxa_cc_du: reaisOuZero(amounts.cc_du_fee),
-    taxa_cc_rav: reaisOuZero(amounts.cc_rav_fee),
-    desconto: reaisOuZero(amounts.discount),
+    comissao: reaisOuZero(comissao?.commission_amount, 'commission.commission_amount', id),
+    over_valor: reaisOuZero(comissao?.over_amount, 'commission.over_amount', id),
+    taxa_du: reaisOuZero(amounts.du_fee, 'amounts.du_fee', id),
+    taxa_rav: reaisOuZero(amounts.rav_fee, 'amounts.rav_fee', id),
+    taxa_cc_du: reaisOuZero(amounts.cc_du_fee, 'amounts.cc_du_fee', id),
+    taxa_cc_rav: reaisOuZero(amounts.cc_rav_fee, 'amounts.cc_rav_fee', id),
+    desconto: reaisOuZero(amounts.discount, 'amounts.discount', id),
     valor_total: valorTotal,
     // Soma em centavos (nunca em float de reais).
-    taxa_servico: ((centavos(amounts.agency_fee) ?? 0) + (centavos(amounts.agency_service_fee) ?? 0)) / 100,
+    taxa_servico: (centavosOuZero(amounts.agency_fee, 'amounts.agency_fee', id)
+      + centavosOuZero(amounts.agency_service_fee, 'amounts.agency_service_fee', id)) / 100,
   }
 }
 
@@ -156,22 +173,35 @@ export function somaCentavosDem(linhas: readonly LinhaDemVenda[], campo: 'comiss
   return linhas.reduce((s, l) => s + (toCentavos(l[campo]) ?? 0), 0)
 }
 
-/** Um item de `/refunds` → linha de `dem_reembolso`. LANÇA `ErroDemonstrativo` nas guardas. */
-export function transformarReembolso(r: Obj, vistos: Set<string>): LinhaDemReembolso {
+/** Um item de `/refunds` → linha de `dem_reembolso`. LANÇA `ErroDemonstrativo` nas guardas (repetição é tratada na página). */
+export function transformarReembolso(r: Obj): LinhaDemReembolso {
   const id = toStr(r.id)
   if (!id) throw new ErroDemonstrativo('LINHA_INVALIDA', 'reembolso sem id.')
-  if (vistos.has(id)) throw new ErroDemonstrativo('ID_REPETIDO', `reembolso repetido na leitura (${id}) — paginação inconsistente.`)
   const tipo = toStr(r.refund_type)
   const valor = reais(r.amount)
   const emissao = soData(r.issue_date)
   if (!tipo || valor === null || !emissao) {
     throw new ErroDemonstrativo('LINHA_INVALIDA', `reembolso ${id} sem refund_type/amount/issue_date válidos.`)
   }
-  vistos.add(id)
   return { id, tipo, valor, emissao, vencimento: soData(r.due_date) }
 }
 
-/** Uma página de reembolsos. `vistos` vale para as páginas lidas no mesmo tick. */
-export function transformarPaginaReembolsos(data: readonly Obj[], vistos: Set<string>): LinhaDemReembolso[] {
-  return data.map((r) => transformarReembolso(r, vistos))
+/**
+ * Uma página de reembolsos. `vistos` vale para as páginas lidas no mesmo tick. Id repetido NÃO lança: o SQL
+ * (`monde_dem_reembolso_gravar`) aceita e vale o ÚLTIMO — a lista sem filtro pode repetir um item que mudou de
+ * posição durante a passada. Na página fica só a última ocorrência; entre páginas a repetição é enviada de novo
+ * (é a versão mais recente) e só conta. `duplicados` = ocorrências descartadas ou reenviadas.
+ */
+export function transformarPaginaReembolsos(
+  data: readonly Obj[], vistos: Set<string>,
+): { itens: LinhaDemReembolso[]; duplicados: number } {
+  const porId = new Map<string, LinhaDemReembolso>()
+  let duplicados = 0
+  for (const r of data) {
+    const item = transformarReembolso(r)
+    if (porId.has(item.id) || vistos.has(item.id)) duplicados++
+    porId.set(item.id, item)   // Map mantém a posição da 1ª ocorrência e o valor da última
+  }
+  for (const id of porId.keys()) vistos.add(id)
+  return { itens: [...porId.values()], duplicados }
 }

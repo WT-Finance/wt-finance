@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 // carga.ts importa `client` (server-only) — mock vazio, como em vendas-produto/carga.test.ts.
 vi.mock('server-only', () => ({}))
 
-import { OrcamentoEsgotado, ErroMonde, ErroTransitorio, type ClienteMonde } from '../client'
+import { OrcamentoEsgotado, ErroMonde, ErroTransitorio, ErroFormato, type ClienteMonde } from '../client'
 import type { MondeDb } from '../ingest'
 import {
   executarLeiturasDemonstrativo, CONTROLE_REEMB_PASSADA, CONTROLE_REEMB_CURSOR, CONTROLE_REEMB_PAGINAS,
@@ -143,6 +143,47 @@ describe('passo 1 — faixas de vendas', () => {
     expect(de('monde_dem_venda_substituir')[0].args.p_de).toBe('2026-11-10')
   })
 
+  it('ErroFormato (envelope fora da forma) é erro DE FAIXA: a próxima faixa é lida e os reembolsos rodam', async () => {
+    const { db, de } = criarDb({}, { monde_dem_venda_pendencias: () => FAIXAS })
+    const { cliente, reembolsos } = criarCliente({
+      relatorio: (d) => d === '2026-12-01' ? new ErroFormato('[monde:sales_by_products] formato inesperado') : pag([linha('b', '2026-11-11')]),
+    })
+    const r = await rodar(db, cliente)
+    expect(r.erros).toHaveLength(1)
+    expect(r.erros[0]).toMatch(/formato inesperado/)
+    expect(de('monde_dem_venda_substituir')).toHaveLength(1)
+    expect(de('monde_dem_venda_substituir')[0].args.p_de).toBe('2026-11-10')
+    expect(reembolsos).toHaveBeenCalled()
+  })
+
+  it('has_next_page sem next_cursor é erro DE FAIXA (CURSOR_AUSENTE): segue para a próxima faixa e os reembolsos rodam', async () => {
+    const { db, de } = criarDb({}, { monde_dem_venda_pendencias: () => FAIXAS })
+    const { cliente, reembolsos } = criarCliente({
+      relatorio: (d) => d === '2026-12-01'
+        ? { data: [linha('a', '2026-12-01')], pagination: { has_next_page: true, next_cursor: null } }
+        : pag([linha('b', '2026-11-11')]),
+    })
+    const r = await rodar(db, cliente)
+    expect(r.erros).toHaveLength(1)
+    expect(r.erros[0]).toMatch(/has_next_page sem next_cursor/)
+    expect(de('monde_dem_venda_substituir')).toHaveLength(1)
+    expect(de('monde_dem_venda_substituir')[0].args.p_de).toBe('2026-11-10')
+    expect(reembolsos).toHaveBeenCalled()
+  })
+
+  it('teto de páginas estourado numa faixa é erro DE FAIXA: nada gravado dela, próxima faixa e reembolsos seguem', async () => {
+    const { db, de } = criarDb({}, { monde_dem_venda_pendencias: () => FAIXAS })
+    const { cliente, reembolsos } = criarCliente({
+      relatorio: (d) => d === '2026-12-01' ? pag([linha(`x${Math.random()}`, '2026-12-01')], 'sempre') : pag([linha('b', '2026-11-11')]),
+    })
+    const r = await executarLeiturasDemonstrativo({ db, cliente, reservaMs: RESERVA, agora: () => AGORA, tetoPaginasFaixa: 2 })
+    expect(r.erros).toHaveLength(1)
+    expect(r.erros[0]).toMatch(/mais de 2 páginas/)
+    expect(de('monde_dem_venda_substituir')).toHaveLength(1)
+    expect(de('monde_dem_venda_substituir')[0].args.p_de).toBe('2026-11-10')
+    expect(reembolsos).toHaveBeenCalled()
+  })
+
   it('falha de infraestrutura encerra o passo de vendas e NÃO segue para os reembolsos', async () => {
     const { db } = criarDb({}, { monde_dem_venda_pendencias: () => FAIXAS })
     const { cliente, reembolsos } = criarCliente({ relatorio: () => new ErroTransitorio(503, 'sales_by_products') })
@@ -220,6 +261,20 @@ describe('passo 2 — reembolsos em ticks', () => {
     expect(controle.get(CONTROLE_REEMB_CURSOR)).toBe('')
     expect(controle.get(CONTROLE_REEMB_PAGINAS)).toBe('0')
     expect(r.reembolsos).toMatchObject({ passada: 2, passada_concluida: 1, fechamento: { situacao: 'ok' } })
+    expect(r.erros).toEqual([])
+  })
+
+  it('reembolso repetido (na página e entre páginas) não trava a passada: vale o último, `duplicados` conta', async () => {
+    const { db, de } = criarDb()
+    const { cliente } = criarCliente({
+      reembolsos: (cursor) => cursor === null
+        ? pag([reembolso('r1'), reembolso('r2'), reembolso('r1')], 'k1')
+        : pag([reembolso('r2'), reembolso('r3')]),
+    })
+    const r = await rodar(db, cliente)
+    const gravados = de('monde_dem_reembolso_gravar').map((c) => (c.args.p_itens as { id: string }[]).map((i) => i.id))
+    expect(gravados).toEqual([['r1', 'r2'], ['r2', 'r3']]) // 1ª página sem o repetido; r2 reenviado na 2ª (versão mais nova)
+    expect(r.reembolsos).toMatchObject({ paginas: 2, duplicados: 2, passada_concluida: 1 })
     expect(r.erros).toEqual([])
   })
 

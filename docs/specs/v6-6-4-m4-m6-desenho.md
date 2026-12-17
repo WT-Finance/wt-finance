@@ -35,6 +35,10 @@ Mapeamento (TS, transform): `comissao = commission.commission_amount`, `over_val
 amounts.cc_rav_fee`, `desconto = amounts.discount`, `valor_total = amounts.total_amount`, `taxa_servico =
 amounts.agency_fee + amounts.agency_service_fee`. Guardas: `ID_REPETIDO`, `LINHA_INVALIDA`, `DATA_FORA_DO_INTERVALO`,
 `SITUACAO_INESPERADA` (`sale.status` ≠ `closed`), `PRODUTO_SITUACAO_INESPERADA` (`status` ∉ active/canceled).
+*(Revisor, M5:)* campo monetário ausente ou `null` = 0; **presente e não numérico = `LINHA_INVALIDA`**; em produto
+`active`, `commission` ou `commission.commission_amount` ausente/nulo = `LINHA_INVALIDA` (permissão de comissão perdida
+não vira 0 em silêncio). Reembolsos: id repetido (na página ou entre páginas) **vale o último**, contado em
+`reembolsos.duplicados` — sem erro (a lista pagina por cursor e pode repetir item).
 
 **Pendências:** `monde.dem_venda_pendencia (data date PK, motivo text NOT NULL, marcado_em timestamptz NOT NULL DEFAULT now())`.
 - Semente na migration: todos os dias de `2024-01-01` a hoje (SP), motivo `inicial`.
@@ -73,10 +77,13 @@ Sem `description` (pode trazer nome).
   `dem_reemb_cursor` (vazio = início), `dem_reemb_paginas` (páginas da passada em curso).
 
 ### 1.3 Onde rodam as leituras (M5)
-Como **passo do tick `vendas-produto`** (7/22/37/52), depois de `executarCargaVendasProduto`, sob a mesma trava e o mesmo
-cliente. Hoje esse tick usa 5–35 s; o passo novo roda enquanto `cliente.restaMs() > RESERVA_DEMONSTRATIVO_MS` (= 120 s,
-isto é, para em ~110 s do início — dentro dos 120 s do `pg_net` do cron e longe do `contas` das :10). Primeiro as faixas
-de vendas pendentes, depois páginas de reembolso com o que sobrar. Execução técnica da D7: a passada continua dividida
+Como **passo do tick `vendas-produto`** (7/22/37/52), depois de `executarCargaVendasProduto`, sob a mesma trava. Hoje
+esse tick usa 5–35 s; o passo novo tem **cliente próprio com prazo em `PRAZO_API_MS − RESERVA_DEMONSTRATIVO_MS`** (= 230 −
+120 s, isto é, para em ~110 s do início — dentro dos 120 s do `pg_net` do cron e longe do `contas` das :10), prazo que
+vale também para as esperas de repetição (429/5xx/timeout), e **compartilha o ritmo da API** (`RitmoCompartilhado`,
+1 chamada / 1,3 s) com o cliente da carga. *(Revisor, M1.)* Primeiro as faixas de vendas pendentes, depois páginas de
+reembolso com o que sobrar. Erro de conteúdo numa faixa (`ErroDemonstrativo`, incl. `CURSOR_AUSENTE`; `ErroFormato`;
+teto de páginas) pula a faixa e segue — inclusive para os reembolsos; falha de infra (API/banco) encerra o passo. Execução técnica da D7: a passada continua dividida
 em ticks, sem cron novo nem processo novo no vigia; o tick de Vendas por produto (com ~75–100 s livres) dá uma passada
 completa por hora já agora, em vez de esperar a fila do tick de contas drenar (~22/12). Erro do passo novo vai para
 `resultado.demonstrativo.erros` e **não** muda o status da execução de Vendas por produto (a saúde das leituras é
@@ -187,6 +194,9 @@ coluna `promocao` do log. Cron próprio: o `monde_sb_ciclo` da v6.6.3 não é to
      alarme `sombra_api` `divergencia:demonstrativo` pela regra da v6.6.3 (`reais > 0` abre; completa sem real resolve);
      saúde `parada:demonstrativo` (sem regeneração ok **e completa** há > 28 h); D6 com a chave em `api` ⇒ um alarme
      `ano_fechado_alterado` por ano alterado (chave `demonstrativo-competencia:<ano>:api:<dia SP>`).
+  *(Revisor, M2/B1:)* `erros` não vazio no resumo ⇒ a execução `monde-contas-conferencia` sai `erro` (o vigia vê);
+  `situacao: 'pulado'` do conferir (lock ocupado / upload em curso) é caso próprio — sem erro, sem gravar, sem marcar o
+  dia, saúde avaliada pelo `regeneracao` do envelope.
 - `BASES_COM_FONTE` (TS) e `BASES_FONTE` (conferência da sombra) ganham `demonstrativo-competencia`; rótulo da base de
   conferência `demonstrativo` = "Demonstrativo (competência)"; `scripts/monde/fonte-base.mjs` aceita a base.
 
