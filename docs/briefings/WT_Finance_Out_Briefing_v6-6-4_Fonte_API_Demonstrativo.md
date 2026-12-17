@@ -128,12 +128,17 @@ Pela D3, os 6 **não** entram na lista nominal. O alarme `divergencia:demonstrat
 
 ### Gates (fechamento)
 - `npx tsc --noEmit` ✓ · `npm run lint` ✓ (sem warnings novos) · testes do Demonstrativo 58/58.
-- `npm run build` ✓ (rodado de novo no fechamento, depois do último TS).
-- `npm test` (17/12 18:55 UTC): **3.435 verdes, 14 vermelhos**, todos de ambiente:
-  - `oraculo-demonstrativo.test.ts`: a fixture `demonstrativo-cru.xlsx` está perdida desde a v6.0.0. Já existia.
-  - `rpc-contrato`: **57014** (statement timeout de 8 s do role) em `get_marketing_gastos_resumo` (bloco de Marketing, 12 testes, derrubados pelo `beforeAll`) e `get_geral_prejuizos`, mais 2 testes do Rendimento do float. Essas RPCs leem `fato_fluxo` e `raw.lancamentos_movimentacao`, que **nenhuma** migration desta versão toca: o baseline mostra só os hashes dos objetos da versão.
-  - Isolados com o banco calmo, os dois blocos passaram **33/33 duas vezes**. A suíte inteira repetiu o 57014 nas mesmas RPCs.
-  - O mesmo já estava registrado na v6.6.2: 2 de 4 rodadas, "sem relação com o espelho".
+- `npm run build` ✓ (19:27 UTC, depois do último TS).
+- **`npm test` final (17/12, 19:35 UTC, depois do último TS):** **3.451 verdes**, 6 pulados, **1 arquivo vermelho**,
+  `oraculo-demonstrativo.test.ts` (ENOENT: a fixture `demonstrativo-cru.xlsx` está perdida desde a v6.0.0; já existia).
+  `rpc-contrato` inteiro verde.
+- **Rodadas anteriores do dia (instáveis sob carga):** a das 18:55 e a das 19:29 tiveram **57014** (statement timeout de 8 s
+  do role). As RPCs foram `get_marketing_gastos_resumo` (bloco de Marketing, 12 testes, derrubados pelo `beforeAll`) e
+  `get_geral_prejuizos`, mais 2 do Rendimento do float e 1 do `schema-baseline`.
+  - Essas RPCs leem `fato_fluxo` e `raw.lancamentos_movimentacao`, que nenhuma migration desta versão toca (o baseline
+    mostra só os hashes dos objetos da versão).
+  - Isolados, passaram 33/33 (duas vezes) e 16/16, e a rodada final passou inteira.
+  - O mesmo já estava registrado na v6.6.2 (2 de 4 rodadas).
 - `schema-baseline` 16/16 (banco = baseline em 0330).
 
 ### Conferência visual

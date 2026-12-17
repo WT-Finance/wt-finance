@@ -68,9 +68,9 @@ Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` · out-brie
   - 2024–25: 34 na lista nominal (0330, D3);
   - 2026 fechado: **6 reais sem causa** (Σ|dif| ≈ R$ 2 mil; tabela no out-briefing §5);
   - dez/2026: 0 real.
-- **Gates:** tsc/lint/build verdes; Demonstrativo 58/58; `npm test` 3.435 verdes e 14 vermelhos de ambiente (fixture
-  `demonstrativo-cru.xlsx`; 57014 do `rpc-contrato` em Marketing/Geral prejuízos, antigo, 33/33 isolado);
-  `schema-baseline` 16/16.
+- **Gates:** tsc/lint/build verdes; `npm test` final 3.451 verdes, só `oraculo-demonstrativo` vermelho (fixture perdida
+  desde a v6.0.0); `schema-baseline` 16/16. Rodadas anteriores sob carga tiveram o 57014 antigo do `rpc-contrato`
+  (Marketing/Geral prejuízos), sem relação com a versão.
 
 🔴 **Yan:**
 1. Merge do PR e depois `/pos-merge`.
