@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-17 (v6.6.4 em voo: 0326 aplicada, 0327 em revisão; v6.6.3 em produção; 1º upload no corpo novo OK; 3 alarmes `sombra_api` da 1ª conferência investigados — 2 renumerações no Monde, 1 provável exclusão antiga e 1 defeito da regra `itens` da sombra).
+Última atualização: 2026-12-17 (v6.6.4 em voo: 0326, 0327 e 0328 aplicadas, M7 em curso; v6.6.3 em produção; 1º upload no corpo novo OK; 3 alarmes `sombra_api` da 1ª conferência investigados — 2 renumerações no Monde, 1 provável exclusão antiga e 1 defeito da regra `itens` da sombra).
 
 ---
 
@@ -95,12 +95,16 @@ M4 banco (0327+), M5 carga horária, M6 tudo atrás da chave, M7 medição + rev
 - ✅ **M3 — 0326 APLICADA** (17/12 14:51 UTC, gate verde) e conferida no ciclo das 15:14: exatamente os 14 pares conta ×
   venda mudam (2 deles entraram na sombra: 38.242 → 38.244 linhas na regra `itens`; 144291 → 10.268,10), as outras 5 regras
   idênticas em linhas e soma; a prova velho × novo sobre o estado de hoje dá 14/14 pares e 5/5 no robô batendo. Baseline em 0326.
-- 🟡 **M4–M6** — spec `docs/specs/v6-6-4-m4-m6-desenho.md`. TS commitado (leituras no tick vendas-produto, conferência
-  no contas-conferencia, 6ª base da chave; tsc/lint verdes, testes tocados 349/349). **0327** (sombra, espelhos,
-  conferência, cron `monde-sb-demonstrativo` às :44) escrita, classificada aditiva, **ensaio revertido OK** (14 s, todas as
-  RPCs executadas), em `revisor-db`; **0328** (visão de fonte + 4 leitores) commitada, NÃO aplicada — aplicar DEPOIS da 0327
-  (tirar a 0328 da pasta no push da 0327), com ensaio revertido byte a byte dos leitores antes
-  (`~/projects/relatorios-janus/sonda-v6-6-4/m6d-ensaio-0328.mjs`).
+- ✅ **M4–M6** — spec `docs/specs/v6-6-4-m4-m6-desenho.md`. **0327 APLICADA** (17/12 15:42 UTC; revisor-db com
+  ressalvas: 3 MÉDIOS + 4 BAIXOS corrigidos antes do push) e **0328 APLICADA** (15:47 UTC; ensaio revertido 8/8 saídas
+  dos leitores com conteúdo igual). Verificado: catálogo, 17 sondas REST, cron `monde-sb-demonstrativo` (:44) rodando
+  (~2,5 s), `pode_ligar` das 5 bases antigas idêntico, ramo `api_demonstrativo` *never executed* com a chave em upload.
+  TS (leituras no tick vendas-produto, conferência no contas-conferencia, 6ª base) + achados do `revisor` (5 MÉDIOS)
+  corrigidos; tsc/lint/build verdes, 759/759 nos testes de monde/ingestão/e-mail. Chave em **upload**: nenhuma tela mudou.
+- 🟡 **M7** — carga local das leituras com o CÓDIGO REAL da M5 (`tsx`, trava `monde_ingest_claim`, só em janela ≥ 95 s
+  antes do próximo cron que usa a API; executor fora do repo). Depois: medição sombra × upload com os 3 blocos, semente
+  da lista nominal (D3) numa migration aditiva, `rpc-contrato` com o banco calmo (57014 intermitente sob carga em RPCs
+  que não leem o Demonstrativo), `/fechamento-versao`.
 
 🔴 **Yan:** raiz atrasada: `git pull --ff-only` no checkout raiz.
 
