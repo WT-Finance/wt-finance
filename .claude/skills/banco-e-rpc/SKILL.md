@@ -1023,6 +1023,31 @@ menor** — plausível o bastante para ninguém desconfiar olhando a tela.
   teto de plausibilidade pega a troca nos níveis de taxa de hoje, mas não pegaria com CDI anual a
   4% a.a. Quem garante a série é a constante documentada.
 
+### 8.1 Sombra × upload: o upload é foto até o DIA da exportação (v6.6.4, 0329)
+
+Uma base reconstruída pela API (as `monde.sb_*`) comparada ao upload tem de **cortar no mesmo dia** que o arquivo.
+O Demonstrativo é exportado com emissão **até o dia da exportação**. A sombra ia até o fim do mês e levava as contas
+já lançadas com emissão futura (folha, pró-labore, DAS), o que deu 38 divergências "reais" no mês em curso. Medido:
+cortando em `emissao <= dia da exportação`, 56/58 iguais; um dia antes, 50/58.
+
+**Regras:**
+- A regeneração corta em `<= hoje (SP)`. Assim, ao ligar a chave, o mês corrente fica como o do upload de hoje.
+- A conferência trata como **trânsito** a data entre o dia da exportação e o dia da regeneração (`LEAST/GREATEST`
+  dos dois dias). Quando os dias coincidem, nada muda.
+- Antes de concluir "regra nova", **meça a diferença contra o valor das contas de data futura**: bater ao centavo é a
+  prova.
+
+### 8.2 Lista paginada por cursor: um item ruim não pode travar a passada (v6.6.4)
+
+Em lista sem filtro incremental, lida em passadas com cursor (`/refunds`: 208 páginas), um transform que **lança** num
+item repete a falha na mesma página a cada tick, **para sempre**. Custou 1,5 h de carga parada: 89 de 10.388 reembolsos
+vinham com `issue_date: null`.
+- Campo **ausente** (null, vazio, só espaços) cuja semântica é "não conta" sai **contado** (`sem_emissao`), não lança.
+  Meça antes qual tratamento bate com o oráculo: aqui, excluir dava 107/108; usar o vencimento, 92/108.
+- Olhe esse campo **antes** de validar os demais: o item que nunca conta não pode travar. A detecção de mudança de
+  formato continua nos itens que contam.
+- Conteúdo **malformado** (presente e inválido) segue lançando: é sinal de mudança de formato.
+
 ## 9. `WITH RECURSIVE` não é inlineada — e isso decide onde ela pode ser usada
 
 O planner do Postgres **nunca** inlineia uma CTE recursiva. Consequência prática: uma view

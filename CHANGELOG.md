@@ -12,8 +12,8 @@ PATCH (série "Fonte API") · **Fonte API — etapa 4: Demonstrativo remontado**
 montado pela API do Monde em paralelo ao upload, conferido todo dia contra ele e lido pela DRE por competência através
 de uma chave de fonte que nasce em `upload`. Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md`;
 out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-4_Fonte_API_Demonstrativo.md`; spec
-`docs/specs/v6-6-4-m4-m6-desenho.md`. Migrations **0326**, **0327** e **0328** (aditivas, APLICADAS em 17/12) e
-**0329** (aditiva, semente da lista nominal). ADR-0189. **Nenhuma tela troca de fonte:** ligar a chave é ato do Yan,
+`docs/specs/v6-6-4-m4-m6-desenho.md`. Migrations **0326** a **0330**, todas aditivas e APLICADAS em 17/12 (0329: mês
+corrente cortado no dia, achado da medição real; 0330: semente da lista nominal). ADR-0189. **Nenhuma tela troca de fonte:** ligar a chave é ato do Yan,
 fora desta versão.
 
 ### Adicionado
@@ -38,7 +38,7 @@ fora desta versão.
   - classes `lista_nominal` / `em_transito` / `real`;
   - alarme `divergencia:demonstrativo`;
   - saúde `parada:demonstrativo` (28 h sem regeneração completa);
-  - lista nominal `monde.sb_lista_nominal_dem`, com as diferenças de 2024–2025 pelo valor medido (D3, 0329);
+  - lista nominal `monde.sb_lista_nominal_dem`, com as 34 diferenças de 2024–2025 pelo valor medido (D3, 0330);
   - alarme diário "ano fechado alterado" pela API (D6) com a chave em `api`.
 - **Promoção e chave** (0327): `monde.api_demonstrativo` (`LOGGED`) é copiada da sombra completa com guarda
   "encolheu". A troca de fonte passa por `monde_sb_fonte_definir('demonstrativo-competencia', …)`, com o critério D2
@@ -55,9 +55,20 @@ fora desta versão.
 
 ### Corrigido
 
+- **Mês corrente da sombra do Demonstrativo** (0329): o upload é exportado com emissão até o dia da exportação; a sombra
+  levava as contas já lançadas com emissão futura e dava 38 divergências no mês em curso. Os três blocos passam a cortar
+  no dia da regeneração, e a conferência trata o intervalo entre o dia da exportação e o da regeneração como trânsito.
+- **Reembolso sem `issue_date`** (89 de 10.388) travava a passada de `/refunds` na mesma página: fica fora do espelho.
 - **Sombra de Operação, regra `itens`** (0326, decisão do Yan de 16/12): conta com item sem venda de valor ≠ 0 vale só
   a soma dos itens da venda, como o robô. Conferido no ciclo seguinte: exatamente os 14 pares mudaram, e os 5 que o robô
   tem passam a bater.
+
+### Medição (M7, 17/12, leituras completas, só leitura)
+
+Sombra × upload com os três blocos, depois da 0329 e da 0330 (conferência real):
+- 2024–2025: 34 diferenças, todas na lista nominal, 0 real;
+- 2026, meses fechados: 6 reais sem causa (Σ|dif| ≈ R$ 2 mil) e 2 em trânsito;
+- dez/2026: 0 real.
 
 ## [6.6.3] — 2026-12-14
 
