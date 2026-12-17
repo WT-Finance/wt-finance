@@ -25,8 +25,9 @@ function res(data: unknown, error: { message: string } | null = null) {
 const payloadTodasUpload = BASES_COM_FONTE.map(base => ({ base, fonte: 'upload', espelho_ate: null, promovida_em: null }))
 
 describe('BASES_COM_FONTE', () => {
-  it('as 5 chaves são identificadores de base da ingestão', () => {
-    expect(BASES_COM_FONTE).toHaveLength(5)
+  it('as 6 chaves são identificadores de base da ingestão', () => {
+    expect(BASES_COM_FONTE).toHaveLength(6)
+    expect(BASES_COM_FONTE[5]).toBe('demonstrativo-competencia')
     for (const b of BASES_COM_FONTE) expect(BASES_INGESTAO as readonly string[]).toContain(b)
   })
 })
