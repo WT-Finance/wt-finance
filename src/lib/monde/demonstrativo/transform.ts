@@ -173,16 +173,25 @@ export function somaCentavosDem(linhas: readonly LinhaDemVenda[], campo: 'comiss
   return linhas.reduce((s, l) => s + (toCentavos(l[campo]) ?? 0), 0)
 }
 
-/** Um item de `/refunds` → linha de `dem_reembolso`. LANÇA `ErroDemonstrativo` nas guardas (repetição é tratada na página). */
-export function transformarReembolso(r: Obj): LinhaDemReembolso {
+/**
+ * Um item de `/refunds` → linha de `dem_reembolso`, ou `null` quando o item NÃO tem data de emissão (`issue_date`
+ * ausente ou `null`). Medido na M7 (17/12): 89 de 10.388 reembolsos vêm sem emissão (88 de cliente), e o Demonstrativo
+ * não os conta — excluí-los dá 107/108 mês × linha contra o upload; pelo vencimento, 92/108. Sem mês de competência,
+ * não entram na sombra (a regeneração já filtra por `emissao`), então nem são gravados (a coluna é NOT NULL).
+ * LANÇA `ErroDemonstrativo` nas demais guardas: sem id, sem `refund_type`, `amount` inválido ou `issue_date` PRESENTE
+ * mas inválida (repetição é tratada na página).
+ */
+export function transformarReembolso(r: Obj): LinhaDemReembolso | null {
   const id = toStr(r.id)
   if (!id) throw new ErroDemonstrativo('LINHA_INVALIDA', 'reembolso sem id.')
   const tipo = toStr(r.refund_type)
   const valor = reais(r.amount)
-  const emissao = soData(r.issue_date)
-  if (!tipo || valor === null || !emissao) {
-    throw new ErroDemonstrativo('LINHA_INVALIDA', `reembolso ${id} sem refund_type/amount/issue_date válidos.`)
+  if (!tipo || valor === null) {
+    throw new ErroDemonstrativo('LINHA_INVALIDA', `reembolso ${id} sem refund_type/amount válidos.`)
   }
+  if (r.issue_date === undefined || r.issue_date === null) return null
+  const emissao = soData(r.issue_date)
+  if (!emissao) throw new ErroDemonstrativo('LINHA_INVALIDA', `reembolso ${id} com issue_date inválida.`)
   return { id, tipo, valor, emissao, vencimento: soData(r.due_date) }
 }
 
@@ -194,14 +203,16 @@ export function transformarReembolso(r: Obj): LinhaDemReembolso {
  */
 export function transformarPaginaReembolsos(
   data: readonly Obj[], vistos: Set<string>,
-): { itens: LinhaDemReembolso[]; duplicados: number } {
+): { itens: LinhaDemReembolso[]; duplicados: number; semEmissao: number } {
   const porId = new Map<string, LinhaDemReembolso>()
   let duplicados = 0
+  let semEmissao = 0
   for (const r of data) {
     const item = transformarReembolso(r)
+    if (item === null) { semEmissao++; continue }
     if (porId.has(item.id) || vistos.has(item.id)) duplicados++
     porId.set(item.id, item)   // Map mantém a posição da 1ª ocorrência e o valor da última
   }
   for (const id of porId.keys()) vistos.add(id)
-  return { itens: [...porId.values()], duplicados }
+  return { itens: [...porId.values()], duplicados, semEmissao }
 }

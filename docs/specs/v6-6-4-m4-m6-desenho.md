@@ -38,7 +38,11 @@ amounts.agency_fee + amounts.agency_service_fee`. Guardas: `ID_REPETIDO`, `LINHA
 *(Revisor, M5:)* campo monetário ausente ou `null` = 0; **presente e não numérico = `LINHA_INVALIDA`**; em produto
 `active`, `commission` ou `commission.commission_amount` ausente/nulo = `LINHA_INVALIDA` (permissão de comissão perdida
 não vira 0 em silêncio). Reembolsos: id repetido (na página ou entre páginas) **vale o último**, contado em
-`reembolsos.duplicados` — sem erro (a lista pagina por cursor e pode repetir item).
+`reembolsos.duplicados` — sem erro (a lista pagina por cursor e pode repetir item). *(M7, carga real:)* reembolso
+**sem `issue_date`** (`null` ou ausente) fica **fora** — não é gravado nem conta como visto (se já estava no espelho, sai
+pela regra das duas passadas), contado em `reembolsos.sem_emissao`. Medido: 89 de 10.388 (88 de cliente); excluí-los dá
+107/108 mês × linha contra o upload, pelo vencimento 92/108. Antes disso o item travava a passada na mesma página a cada
+tick. `issue_date` presente e inválida segue `LINHA_INVALIDA`.
 
 **Pendências:** `monde.dem_venda_pendencia (data date PK, motivo text NOT NULL, marcado_em timestamptz NOT NULL DEFAULT now())`.
 - Semente na migration: todos os dias de `2024-01-01` a hoje (SP), motivo `inicial`.

@@ -49,6 +49,8 @@ export interface ResumoLeiturasDemonstrativo {
     itens: number
     /** Ocorrências repetidas de um mesmo id (na página ou entre páginas do tick): vale a última; não é erro. */
     duplicados: number
+    /** Itens sem `issue_date` (fora do Demonstrativo; não gravados) vistos neste tick. */
+    sem_emissao: number
     /** Passada em curso ao fim do tick (já avançada se a anterior fechou). */
     passada: number
     /** Número da passada que FECHOU neste tick (`null` = nenhuma). */
@@ -212,12 +214,13 @@ async function passoReembolsos(op: OpcoesLeiturasDemonstrativo, resumo: ResumoLe
       return
     }
     // Itens primeiro, controle DEPOIS: queda no meio relê a página (upsert idempotente), nunca pula uma.
-    const { itens: linhas, duplicados } = transformarPaginaReembolsos(pagina.data, vistos)
+    const { itens: linhas, duplicados, semEmissao } = transformarPaginaReembolsos(pagina.data, vistos)
     const r = objeto(await rpc(db, 'monde_dem_reembolso_gravar', { p_itens: linhas, p_passada: passada }))
     paginas++
     resumo.reembolsos.paginas++
     resumo.reembolsos.itens += linhas.length
     resumo.reembolsos.duplicados += duplicados
+    resumo.reembolsos.sem_emissao += semEmissao
     if (r && r.gravados !== undefined && Number(r.gravados) !== linhas.length) {
       resumo.erros.push(`reembolsos: enviei ${linhas.length} item(ns) e o banco gravou ${String(r.gravados)}.`)
     }
@@ -251,7 +254,7 @@ export async function executarLeiturasDemonstrativo(op: OpcoesLeiturasDemonstrat
   const agora = op.agora ?? (() => new Date())
   const resumo: ResumoLeiturasDemonstrativo = {
     vendas: { faixas: 0, paginas: 0, inseridas: 0, removidas: 0 },
-    reembolsos: { paginas: 0, itens: 0, duplicados: 0, passada: 1, passada_concluida: null },
+    reembolsos: { paginas: 0, itens: 0, duplicados: 0, sem_emissao: 0, passada: 1, passada_concluida: null },
     erros: [], orcamento_esgotado: false,
   }
   try {

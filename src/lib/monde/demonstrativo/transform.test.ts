@@ -192,9 +192,21 @@ describe('transformarPaginaReembolsos', () => {
     expect(p2.duplicados).toBe(1)
   })
 
+  it('sem issue_date (null ou ausente) NÃO lança: fica fora (não gravado, não visto) e `semEmissao` conta', () => {
+    const vistos = new Set<string>()
+    const semChave = item('r6'); delete (semChave as Record<string, unknown>).issue_date
+    const r = transformarPaginaReembolsos([item('r4', { issue_date: null }), item('r5'), semChave], vistos)
+    expect(r.itens.map((i) => i.id)).toEqual(['r5'])
+    expect(r.semEmissao).toBe(2)
+    expect(r.duplicados).toBe(0)
+    expect([...vistos]).toEqual(['r5'])
+  })
+
   it('LINHA_INVALIDA', () => {
     expect(falha(() => transformarPaginaReembolsos([item('r3', { amount: null })], new Set())).codigo).toBe('LINHA_INVALIDA')
-    expect(falha(() => transformarPaginaReembolsos([item('r4', { issue_date: null })], new Set())).codigo).toBe('LINHA_INVALIDA')
+    expect(falha(() => transformarPaginaReembolsos([item('r3b', { refund_type: null })], new Set())).codigo).toBe('LINHA_INVALIDA')
+    expect(falha(() => transformarPaginaReembolsos([item('r4', { issue_date: 'xx' })], new Set())).codigo).toBe('LINHA_INVALIDA')
+    expect(falha(() => transformarPaginaReembolsos([item('r4b', { issue_date: null, amount: 'abc' })], new Set())).codigo).toBe('LINHA_INVALIDA')
     expect(falha(() => transformarPaginaReembolsos([{ amount: 1 }], new Set())).codigo).toBe('LINHA_INVALIDA')
   })
 })
