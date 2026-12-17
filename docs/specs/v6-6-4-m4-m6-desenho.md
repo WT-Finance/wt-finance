@@ -219,3 +219,17 @@ coluna `promocao` do log. Cron próprio: o `monde_sb_ciclo` da v6.6.3 não é to
 ## 6. O que NÃO muda
 Nenhuma tela; nenhum cron da v6.6.0/6.6.2/6.6.3; o espelho de Vendas por produto (tabela, CHECK, transform, constantes);
 a promoção das 5 bases; o upload (RPA) e a expectativa do vigia. Ligar a chave é ato do Yan, fora da versão.
+
+## 7. Medição real e a 0329 (M7, 17/12)
+
+Com as leituras completas (pendências de venda em 0; passada de reembolsos fechada, 10.298 itens), a conferência deu
+79 `real`, dos quais 38 em dez/2026: o upload é exportado com **emissão até o dia da exportação** e a sombra levava as
+contas de emissão futura do mês (nas 8 maiores linhas a diferença é exatamente esse valor). A **0329**:
+- regeneração: `<= v_hoje` nos três blocos e no aviso de itens sem catálogo (meses fechados não mudam);
+- conferência: `v_dia_up` (dia SP de `max(carregado_em) − 30 min`) e `v_dia_reg` (dia SP do início da regeneração);
+  conta, venda ou reembolso com data em (LEAST, GREATEST] marca a chave do mês como `em_transito`.
+
+A **0330** semeia a lista nominal (D3) com as 34 diferenças de 2024–2025 (Σ −18.174,99). Ensaio revertido das duas:
+dez/2026 0 real; 2024–2025 34 `lista_nominal` e 0 real; 2026 fechado 6 `real` (Σ|dif| ≈ R$ 2 mil, sem causa) e 2
+`em_transito` (Desconto de maio e julho, com dia de venda pendente).
+

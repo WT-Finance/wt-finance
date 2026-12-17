@@ -8,6 +8,9 @@
 --   dessas contas (ex.: Salário 68.894,35; Prestadores PJ 71.166,66). Cortando a sombra em emissão <= 17/12, dez/2026 fica em
 --   56/58 linhas iguais (sobram Prejuízos e Taxa do Cartão, que nascem na liquidação do dia); cortando em 16/12, 50/58 — o upload
 --   inclui o próprio dia. Sem a correção, o alarme `divergencia:demonstrativo` abriria todo dia e o critério D2 nunca fecharia.
+--   ENSAIO REVERTIDO (0329 + 0330, produção, 17/12 19:15 UTC, regeneração + conferência NOVAS): dez/2026 0 `real` e 2 `em_transito`
+--   (as duas linhas que sobravam no corte simples caem no intervalo/corte); 2024–2025 34 `lista_nominal` e 0 `real`; 2026 fechado
+--   6 `real` sem causa (Σ|dif| ≈ R$ 2 mil) e 2 `em_transito`.
 --
 -- CORREÇÃO:
 --   1. `monde_sb_regenerar_demonstrativo()`: os três blocos (categorias pela emissão, venda pela data da venda, reembolsos pela
@@ -26,6 +29,9 @@
 --     existente. A sombra é UNLOGGED e refeita pelo cron `monde-sb-demonstrativo` (minuto 44); nenhuma tela a lê com a chave
 --     em `upload`.
 --   • SEM exigir_acesso no corpo POR DESENHO (service_role; proteção = GRANT), como na 0327.
+--   • COMMENT ON FUNCTION das duas funções reescrito (texto da 0327 + o corte/intervalo da 0329) — aditivo.
+--   • APLICAÇÃO (revisor-db M-1): logo depois do push, chamar `monde_sb_regenerar_demonstrativo()` via REST (service_role) antes de
+--     qualquer conferência — até o cron do minuto 44, a sombra guardada ainda é a de antes (com emissão futura).
 --   • DOWN (manual): `supabase/patches/0329-rollback-corpos-vivos.sql` (corpos vivos anteriores + REVOKE/GRANT; FORA de
 --     `supabase/migrations/` de propósito). A sombra volta no próximo ciclo.
 -- ---------------------------------------------------------------------------
@@ -412,3 +418,9 @@ $function$;
 
 REVOKE EXECUTE ON FUNCTION public.monde_sb_conferir_demonstrativo() FROM PUBLIC, anon, authenticated;
 GRANT  EXECUTE ON FUNCTION public.monde_sb_conferir_demonstrativo() TO service_role;
+
+COMMENT ON FUNCTION public.monde_sb_regenerar_demonstrativo() IS
+  'v6.6.4: refaz monde.sb_demonstrativo (sombra do Demonstrativo competencia) so da API, janela 2024-01-01 ate dezembro do ano corrente (SP), cortada no DIA da regeneracao (0329: emissao/data da venda <= hoje SP, como o upload, exportado com emissao ate o dia). (1) categorias: sb_conta x conta_categoria x categoria, nao cancelada/excluida, categoria nao repasse, sem par em dem_regra_exclusao (categoria, tipo da conta), mes = emissao, valor +cc.valor (receita) ou -cc.valor (despesa), grupo = dem_categoria_grupo (descricao, natureza) > financeiro.dim_categoria > Sem grupo, tipo = dem_grupo_tipo > natureza; (2) venda: dem_venda_produto x produto_catalogo (operacao = kind operation): Receitas da venda (Comissao, Over, Taxa DU, Taxa RAV, Taxa de Servico so de nao-operacao, Operacao propria so de operacao) e Descontos da venda (Desconto, Taxa CC DU, Taxa CC RAV), mes = data da venda, linha so se algum item contribuiu <> 0; (3) reembolsos por item (Reembolso Cliente se tipo customer, senao Fornecedor; >= 0 Receitas da venda, < 0 Descontos da venda; mes = emissao); agrega por (competencia, grupo, descricao) com bloco misto. TRUNCATE com lock_timeout 5 s (pulado/tabela_em_uso); projecao vazia => pulado antes de tocar a sombra. Log em sb_regeneracao_demonstrativo com avisos e completa (0 pendencias inicial, nenhuma pendencia de venda marcada ha mais de 12 h, dem_venda_produto nao vazia, passada completa de reembolso nas ultimas 6 h, projecao sb_conta regenerada nas ultimas 3 h). Lock 4017090 (try). SEM exigir_acesso no corpo POR DESENHO: rota de ingestao/cron (service_role).';
+
+COMMENT ON FUNCTION public.monde_sb_conferir_demonstrativo() IS
+  'v6.6.4: SO LEITURA. Sombra (monde.sb_demonstrativo, da ultima regeneracao ok) x upload (raw.demonstrativo_competencia), FULL JOIN em (competencia, grupo, descricao), ausente = 0, diferenca = sombra - upload, |dif| >= 0,005. Corte = LEAST(iniciada_em da regeneracao, max(carregado_em) do upload) - 30 min. Classe, nesta ordem: lista_nominal (chave em sb_lista_nominal_dem com a MESMA diferenca ao centavo); em_transito (insumo da linha mudou depois do corte: conta x categoria com atualizado_em/excluida_em > corte; venda: dia pendente no mes ou item do mes lido depois do corte; reembolso: item do mes com mudou_em > corte; 0329: conta, venda ou reembolso com data em (LEAST, GREATEST] do dia SP da exportacao do upload (max(carregado_em) - 30 min) e do dia SP da regeneracao); real (o resto; sem tolerancia em R$). Devolve {situacao, janela, contagens, divergentes: [{chave AAAA-MM|grupo|descricao, grao dem_linha_mes, mes, classe, lista_nominal, valor_upload, valor_sombra, diferenca}], truncado, regeneracao: {agora, ultima_completa_em}}: ate 500, reais primeiro e depois por |dif| decrescente. A chave regeneracao vem em TODA situacao (o chamador a retira antes de monde_sb_conferencia_gravar). Sem sombra/upload: situacao sem_sombra | sem_upload; lock da sombra ou do upload ocupado: pulado (motivo lock_ocupado | upload_em_curso). Le sob os locks compartilhados 4017090 e 4017010. SEM exigir_acesso no corpo POR DESENHO: rota de ingestao (service_role); protegida so por GRANT.';
