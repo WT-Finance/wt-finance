@@ -48,12 +48,13 @@ Banco na **0325** (da v6.6.3), livre **0326**. ADR livre **0189** (0188 = v6.6.3
   **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
   este (o Monde desativa após 10 entregas esgotadas seguidas).
 
-## Próxima — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (briefing PROPOSTA, aguarda o Yan)
+## Próxima — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (briefing APROVADO 17/12)
 
 **Briefing:** `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` (16/12, PROPOSTA; D1–D9 abertas no §4). Medido
 só com leitura contra o upload de 16/12: bloco de categorias **3.058/3.133 conta × mês ao centavo em 35 meses**; bloco da
 venda **não** sai do espelho da v6.6.0 (só produto ativo) — precisa de leitura própria com cancelados + `/refunds`.
-Próximo passo: o Yan responde D1–D9 → `/nova-versao v6-6-4-fonte-api-demonstrativo`.
+D1–D9 respondidas em 17/12 (§4-bis; divergem da recomendação D3 tudo pela API, D4 texto de hoje, D7 leitura a
+cada hora, D9 aceitar e esperar o upload). Próximo passo: mergear o #327 → `/nova-versao v6-6-4-fonte-api-demonstrativo`.
 
 Rota A (série decidida em 03/12; estudo em `docs/investigacoes/2026-11-24-demonstrativo-via-api-monde.md` e §7b de
 `2026-11-19-api-monde-v3-evolucao-e-bases-manuais.md`). **Decisão do Yan (16/12): a v6.6.4 inclui a correção da regra
@@ -64,8 +65,8 @@ Rota A (série decidida em 03/12; estudo em `docs/investigacoes/2026-11-24-demon
   valor da conta, que cobre `item_sem_valor`). O item sem venda não vira linha (o robô não o grava).
 - **Prova (antes de aplicar, só leitura + ensaio curto por base):** as 14 contas do padrão; as 5 que o robô tem passam a
   bater (hoje 5/5 divergem em R$ 59.354,96); NENHUM outro par conta × venda muda (antes × depois da sombra).
-- **Candidato, decisão do Yan no briefing:** a conferência por número exato não liga `N` a `N-1` (renumeração do Monde ao
-  desmembrar título) e classifica como "real" — normalizar o sufixo na prova, ou aceitar e esperar o upload seguinte.
+- **Renumeração `N` → `N-1` (D9, 17/12): aceitar e esperar o upload** — a conferência segue por número exato; o
+  alarme fica aberto até o upload seguinte daquela base. Fora do escopo da v6.6.4.
 
 ## Em produção — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, mergeado 16/12 às 15:58)
 

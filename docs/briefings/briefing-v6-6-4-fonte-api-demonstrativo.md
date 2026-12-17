@@ -1,9 +1,9 @@
-# JANUS · Briefing v6.6.4 — Fonte API, etapa 4: Demonstrativo pela API — **PROPOSTA (aguarda o Yan)**
+# JANUS · Briefing v6.6.4 — Fonte API, etapa 4: Demonstrativo pela API — **APROVADA**
 
-> **Status: PROPOSTA**, escrita pelo agente em 16/12/2026 a pedido do Yan ("Eu rascunho o briefing"), com as
-> decisões de produto abertas no §4 (cada uma com a recomendação entre parênteses). Ao responder, o Yan acrescenta um
-> §4-bis, que passa a valer sobre o §4, como na v6.6.3. **Checkpoint proposto:** a M2 (sondagem) volta ao Yan antes da
-> parte do bloco da venda (D3 e D7 dependem do custo e dos resíduos que ela medir).
+> **Status: APROVADA em 17/12/2026** — o Yan respondeu D1–D9 (§4-bis, que **vale sobre o §4**; o §4 fica como registro
+> da proposta escrita pelo agente em 16/12). Divergem da recomendação: **D3** (tudo pela API), **D4** (manter o texto do
+> carimbo), **D7** (leitura a cada hora) e **D9** (aceitar e esperar o upload). **Checkpoint:** se a leitura horária da
+> D7 não couber no orçamento da API, o número volta ao Yan antes de implementar a carga (§4-bis, D7).
 
 **PATCH** da série "Fonte API" (v6.6.0 Vendas → v6.6.2 espelho de contas → v6.6.3 bases financeiras → **v6.6.4
 Demonstrativo** → v6.6.5 Pessoas → v7.0.0 desliga uploads) · **Base:** `main` (v6.6.3 mergeada em 16/12, PR #323) ·
@@ -148,6 +148,33 @@ em `api`, `vw_dre_competencia` lê a sombra; voltar a `upload` é a mesma chave,
   (Recomendo: **a prova liga "N" a "N-1" quando o valor é o mesmo e classifica como "em trânsito"**. Vale para as
   bases da v6.6.3; o Demonstrativo não confere por número.)
 
+## 4-bis. Decisões do Yan (17/12/2026) — valem sobre o §4
+
+*Entre parênteses, o que cada decisão obriga na implementação.*
+
+- **D1 — Escopo: tudo, com a fonte desligada.** Bloco de categorias + bloco da venda + conferência diária + chave
+  desligada + correção `itens`. Nenhuma tela muda nesta versão; ligar é ato do Yan, fora de versão.
+- **D2 — Critério: o da v6.6.3 + lista nominal.** 2 semanas sem divergência real nova e meses fechados ao centavo; as
+  diferenças com causa explicada vão para uma lista nominal que não conta para o critério. Nenhuma tolerância em reais.
+- **D3 — 2024–2025: tudo pela API** (diverge da recomendação). O Demonstrativo inteiro passa a seguir o Monde vivo, e as
+  diferenças de 2024–2025 são aceitas como estão. (Leitura do agente, a confirmar pelo Yan: essas diferenças entram na
+  lista nominal da D2 com o valor medido, mesmo sem causa; de 2026 em diante só entra na lista o que tiver causa. A M2
+  continua tentando explicar o resíduo, porque a regra achada vale também para os meses novos.)
+- **D4 — Carimbo: manter o texto de hoje** (diverge da recomendação). "Competência · Última atualização em …", com a hora
+  do último ciclo da API no lugar da hora do upload, sem citar a fonte. (O mês corrente segue marcado parcial pela regra
+  de hoje, com a hora do último ciclo no lugar da hora da carga. Só vale com a chave em `api`.)
+- **D5 — Categoria nova: bandeja + e-mail, igual a hoje.** (A regeneração com a chave em `api` chama o mesmo
+  provisionamento da bandeja que a promoção do upload chama, e o e-mail de "par novo" sai uma vez por par.)
+- **D6 — Alarme "ano fechado alterado": manter, apurado uma vez por dia** na conferência, com o destino de hoje.
+- **D7 — Leituras novas a cada hora** (diverge da recomendação). Relatório Vendas por produto com cancelados e
+  `/refunds` acompanham o ciclo horário: número mais fresco, cerca de 24 vezes mais páginas no Histórico do Monde que a
+  leitura diária. (Condição técnica: a lista de reembolsos tem ~200 páginas, ~4–5 min a 1 chamada por 1,3 s, sob a MESMA
+  trava dos outros processos do Monde — mapa de minutos do ADR-0187. A M2 mede páginas e tempo por hora; se não couber
+  na janela, **volta ao Yan com o número**, sem reduzir a cadência por conta própria.)
+- **D8 — Welcome: sem filtro de empresa**, igual a hoje.
+- **D9 — Renumeração de título: aceitar e esperar o upload** (diverge da recomendação). A conferência das bases da
+  v6.6.3 segue comparando por número exato; o alarme fica aberto até o upload seguinte daquela base. (Sai do escopo.)
+
 ## 5. Riscos que quebram em silêncio (viram teste ou conferência)
 
 1. **Fonte mista:** DRE e Marketing leem as mesmas views. A troca de fonte é **dentro** de `vw_dre_competencia`, não
@@ -171,12 +198,12 @@ em `api`, `vw_dre_competencia` lê a sombra; voltar a `upload` é a mesma chave,
 
 | # | Missão | Saída |
 |---|---|---|
-| M1 | Briefing aprovado (D1–D9 respondidas, §4-bis) | este arquivo |
-| M2 | Sondagem só leitura e `GET`: (a) regra dos resíduos do bloco de categorias (grupo "Receita de Vendas" por tipo de conta?); (b) bloco da venda com cancelados, lido direto do relatório em 3 meses, e número de páginas por leitura; (c) `/refunds`: custo e paridade dos três reembolsos; (d) insumo da D3 | **checkpoint ao Yan** (D3, D7) |
+| M1 | Briefing aprovado (D1–D9 respondidas, §4-bis) | ✅ 17/12 |
+| M2 | Sondagem só leitura e `GET`: (a) regra dos resíduos do bloco de categorias (grupo "Receita de Vendas" por tipo de conta?) e o grupo de cada categoria contra o do upload; (b) bloco da venda com cancelados, lido direto do relatório em 3 meses; (c) `/refunds`: paridade dos três reembolsos e se há filtro incremental; (d) páginas e tempo de uma leitura horária (D7) contra o mapa de minutos do ADR-0187 | checkpoint ao Yan **só se a D7 não couber** |
 | M3 | Correção `itens` da sombra de Operação: `CREATE OR REPLACE` de `monde_sb_regenerar_operacao` a partir do **catálogo vivo**; prova com as 14 contas do padrão (as 5 do robô passam a bater; nenhum outro par conta × venda muda); ensaio curto, à noite | migration aditiva |
 | M4 | Migration aditiva: tabela-sombra do Demonstrativo, espelho de reembolsos e de produtos cancelados, regeneração no ciclo, conferência diária e alarme | banco |
-| M5 | Carga: relatório com cancelados (leitura própria) e `/refunds`, no ritmo da D7 | código |
-| M6 | Chave (desligada) em `vw_dre_competencia`, carimbo e mês parcial (D4), bandeja (D5), alarme de ano fechado (D6) e vigia, tudo atrás da chave | código |
+| M5 | Carga: relatório com cancelados (leitura própria) e `/refunds`, a cada hora (D7) | código |
+| M6 | Chave (desligada) em `vw_dre_competencia`, carimbo com o texto de hoje e mês parcial (D4), bandeja + e-mail (D5), alarme de ano fechado 1×/dia (D6) e vigia, tudo atrás da chave | código |
 | M7 | Medição real (sombra × upload em produção), revisores, gates, fechamento | PR |
 
 ## 7. Fora desta versão
@@ -187,6 +214,6 @@ em `api`, `vw_dre_competencia` lê a sombra; voltar a `upload` é a mesma chave,
 
 ## 8. Ações do Yan
 
-1. Responder D1–D9 (pode ser em uma linha cada; o agente escreve o §4-bis).
+1. ✅ D1–D9 respondidas (17/12). Confirmar a leitura do agente na D3 (diferenças de 2024–2025 na lista nominal).
 2. Mergear o PR #327 (traz este briefing e a investigação dos alarmes).
 3. Abrir a versão com `/nova-versao v6-6-4-fonte-api-demonstrativo`.
