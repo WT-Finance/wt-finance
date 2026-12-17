@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-17 (v6.6.4 fechada e em PR draft: 0326–0330 aplicadas; chave do Demonstrativo em upload; 6 resíduos de 2026 sem causa aguardam o Yan; v6.6.3 em produção).
+Última atualização: 2026-12-17 (v6.6.4 fechada, PR #328 draft: 0326–0330 aplicadas; chave do Demonstrativo em upload; 6 resíduos de 2026 sem causa aguardam o Yan; v6.6.3 em produção).
 
 ---
 
@@ -48,7 +48,7 @@ Banco na **0330** (da v6.6.4), livre **0331**. ADR livre **0190** (0189 = v6.6.4
   **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
   este (o Monde desativa após 10 entregas esgotadas seguidas).
 
-## Fechada, aguardando merge — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (PR draft, 17/12)
+## Fechada, aguardando merge — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (PR #328 draft, 17/12)
 
 Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-4_Fonte_API_Demonstrativo.md` · ADR-0189 · spec

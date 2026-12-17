@@ -1,7 +1,7 @@
 # Out-briefing — v6.6.4 · Fonte API, etapa 4: Demonstrativo remontado
 
 **PATCH** da série "Fonte API".
-- **PR:** draft.
+- **PR:** #328 (draft).
 - **Branch:** `feat/v6-6-4-fonte-api-demonstrativo`, base `main` (a v6.6.3 mergeou em 16/12, PR #323; o briefing veio no PR #327).
 - **Briefing:** `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` (APROVADO 17/12).
 - **Spec:** `docs/specs/v6-6-4-m4-m6-desenho.md`.
