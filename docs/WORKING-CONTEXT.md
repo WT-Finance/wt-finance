@@ -48,13 +48,41 @@ Banco na **0325** (da v6.6.3), livre **0326**. ADR livre **0189** (0188 = v6.6.3
   **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
   este (o Monde desativa após 10 entregas esgotadas seguidas).
 
-## Próxima — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (briefing APROVADO 17/12)
+## Em voo — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (aberta 17/12, plano aprovado 17/12)
 
-**Briefing:** `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` (16/12, PROPOSTA; D1–D9 abertas no §4). Medido
-só com leitura contra o upload de 16/12: bloco de categorias **3.058/3.133 conta × mês ao centavo em 35 meses**; bloco da
-venda **não** sai do espelho da v6.6.0 (só produto ativo) — precisa de leitura própria com cancelados + `/refunds`.
-D1–D9 respondidas em 17/12 (§4-bis; divergem da recomendação D3 tudo pela API, D4 texto de hoje, D7 leitura a
-cada hora, D9 aceitar e esperar o upload). Próximo passo: mergear o #327 → `/nova-versao v6-6-4-fonte-api-demonstrativo`.
+**Briefing:** `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` (APROVADO 17/12; D1–D9 no §4-bis, que vale
+sobre o §4). Worktree `.claude/worktrees/feat+v6-6-4-fonte-api-demonstrativo`, branch `feat/v6-6-4-fonte-api-demonstrativo`
+(de `origin/main` 54714c7f). Migrations livres a partir de **0326** (remoto = local = 0325 em 17/12, nenhuma worktree irmã
+acima); ADR **0189**; catálogo vivo = baseline (`schema-baseline` 16/16 em 17/12).
+
+**Plano aprovado pelo Yan (17/12) — o que a validação briefing × repo corrigiu:**
+- **A chave NÃO cabe só dentro de `vw_dre_competencia`.** Quatro leitores leem `raw.demonstrativo_competencia` direto:
+  `dre_comp_estrutura` (editor, 0260:178/187), `get_dre_competencia_mensal` (anos, cobertura, `carregado_em`, 0260:641-645),
+  `get_marketing_proporcao_receita` (`max(competencia)`, 0293:110) e `provisionar_dre_comp_par__nucleo` (0279:109/125).
+  Desenho: uma visão de fonte por baixo (molde `monde.vw_fonte_*` da 0325: `UNION ALL` com filtro pela chave) e os cinco
+  repontados por `CREATE OR REPLACE` a partir do catálogo vivo. `status_demonstrativo_competencia` e
+  `ingestao_soma_por_ano` seguem no upload (medem o arquivo).
+- **E-mail de par novo:** hoje 1 por CARGA com a contagem somada (`carga.ts:1540-1544`), não 1 por par; com a chave em
+  `api`, 1 por regeneração que achar par novo (na prática uma vez por par). O editor já provisiona a bandeja a cada abertura
+  (`estrutura-competencia/page.tsx:47`).
+- **Carimbo (D4):** a hora é a da v6.6.3, `fonte_bases().espelho_ate` (início da regeneração promovida), com o texto de hoje.
+- **Mês parcial:** `mesParcialCompetencia` só olha o mês da `cobertura_ate`; com a hora do ciclo o mês corrente fica parcial
+  até virar o mês e os anteriores não mudam (o risco 5 do briefing não se materializa).
+- **6ª base na chave:** `monde.sb_promover_bases` tem o "5" cravado (0325:1584-1740) → o Demonstrativo ganha promoção
+  própria (lock 4017010 por try-lock, `DELETE … WHERE`), sem tocar a das 5; `fonte_bases`, `monde_sb_fonte_definir` e
+  `monde_sb_pode_ligar` ganham o ramo.
+- **Risco achado:** `monde_sb_pode_ligar` dá `pode = true` para base sem critério (array vazio, 0325:1949) → a base nova
+  entra com critério próprio e a função falha fechada sem critério.
+- **Leituras horárias (D7):** processo novo no vigia exige patch destrutivo (CHECKs da 0311/0314) → as leituras rodam como
+  passo do tick de contas (molde da sombra v6.6.3), com cursor próprio; se não couber, volta ao Yan com o número.
+- Fixture `operacao-lista.csv` também falta (o oráculo de Operação é pulado, não vermelho); o estudo diz 12 linhas no bloco
+  da venda e o briefing 13 — a M2 fixa os nomes pelo upload.
+
+**Missões:** M2 sondagem (só GET, sessão read-only) e M3 correção `itens` (0326) primeiro, com fronteira de fase; depois
+M4 banco (0327+), M5 carga horária, M6 tudo atrás da chave, M7 medição + revisores + fechamento.
+
+🔴 **Yan:** (1) confirmar a leitura da D3 (§8.1 do briefing: diferenças de 2024–2025 na lista nominal com o valor medido,
+mesmo sem causa) — pesa na conferência (M4), não bloqueia M2/M3; (2) raiz atrasada: `git pull --ff-only` no checkout raiz.
 
 Rota A (série decidida em 03/12; estudo em `docs/investigacoes/2026-11-24-demonstrativo-via-api-monde.md` e §7b de
 `2026-11-19-api-monde-v3-evolucao-e-bases-manuais.md`). **Decisão do Yan (16/12): a v6.6.4 inclui a correção da regra
