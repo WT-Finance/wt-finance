@@ -120,7 +120,10 @@ bloco text ('categoria'|'venda'|'reembolso'|'misto'), PK (competencia, grupo, de
    boolean, contagens jsonb, avisos jsonb, passos jsonb, promocao jsonb)`. **Avisos:** categorias sem grupo (n + até 10
    nomes de categoria), itens sem catálogo, pendências de venda (n, mais antiga, n `inicial`), tipos de reembolso
    desconhecidos, última passada completa de reembolso, chaves mistas. **`completa`** = 0 pendências `inicial` E
-   `dem_venda_produto` não vazia E passada completa de reembolso nas últimas 6 h.
+   nenhuma pendência de venda marcada há mais de 12 h (leitura parada) E `dem_venda_produto` não vazia E passada
+   completa de reembolso nas últimas 6 h E projeção `sb_conta` (`monde.sb_regeneracao`, ciclo das :14) concluída nas
+   últimas 3 h. O gatilho mantém `inicial` em dia da semente ainda não lido (a re-marcação da v6.6.0 não o rebaixa).
+   *(Revisor-db da 0327, M-1/M-2/B-1.)*
 
 `public.monde_sb_ciclo_demonstrativo() → jsonb` (service_role; **pg_cron `monde-sb-demonstrativo` `44 * * * *`**,
 `SET statement_timeout = '5min'`, molde 0324:1291) — `pg_try_advisory_xact_lock(4017090)` (ocupado ⇒ log `pulado`); regenera;

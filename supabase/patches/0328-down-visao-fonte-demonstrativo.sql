@@ -5,6 +5,15 @@
 -- ---------------------------------------------------------------------------
 BEGIN;
 
+-- Guarda (revisor-db B-3): com a chave em api, voltar a DRE ao raw seria troca de fonte silenciosa.
+DO $guarda$
+BEGIN
+  IF COALESCE((SELECT f.fonte FROM monde.sb_fonte f WHERE f.base = 'demonstrativo-competencia'), 'upload') <> 'upload' THEN
+    RAISE EXCEPTION 'DOWN 0328 recusado: a chave demonstrativo-competencia precisa estar em upload (monde_sb_fonte_definir) antes.';
+  END IF;
+END
+$guarda$;
+
 CREATE OR REPLACE VIEW financeiro.vw_dre_competencia AS
 SELECT r.id,
     r.tipo,
