@@ -2350,7 +2350,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "4f66fe9a7df52d32e6042ae5f6685a61ff957f1a628d5baa54b11182d9f67df9",
+      "hash_corpo": "f3df47a8a977b509f509143951f3213b7a69876455e1016978ee1e213d512d8b",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -3440,7 +3440,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "96a8fa957a59149b757aef0d03a53ec0b374c435afc1f7d9044aee33747fb91e",
+      "hash_corpo": "18bed696338e71cfa45ecf8636b35e903994f6de353aa191d0416768109c3e91",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -4199,7 +4199,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "03f69653da49f4450229b704dffa93c48a7f2e4fb92193096e0d1116cb48b9da",
+      "hash_corpo": "06fb14fa29bef96687cf8348704acc3042df3a81fabfaf59e98a65dea4f91859",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -8082,7 +8082,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "04fd0f40e7aa72c2130f6cc95774f441f11eb2206a21159fc6fd45d7501e3330",
+      "hash_corpo": "24b51e713023ba954af0871e5d523f6c7af00029bd0299f981943668bd7297b2",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -24637,7 +24637,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0327",
+  "ultima_migration": "0328",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {
@@ -24932,7 +24932,7 @@
         }
       },
       "dono": "postgres",
-      "hash_definicao": "aa61cae605bfaeec145a1b4e7683a8bee662362426d3d4e62465e50a5683a91a",
+      "hash_definicao": "8b31a594c735f7fc2c3cd648435c3ce9e0018e5354875cc932a9051d14e5f95f",
       "reloptions": null,
       "tipo": "view"
     },
@@ -25074,6 +25074,24 @@
       },
       "dono": "postgres",
       "hash_definicao": "e3a841bdf7bc0cab4fad77e0aa90b28e9ee36aec2578413f0b4f5772809ac52e",
+      "reloptions": null,
+      "tipo": "view"
+    },
+    "monde.vw_fonte_demonstrativo": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_definicao": "d597a1c941170305aacdd587b166f612a2c5dd6a9c85dae85af120107c062bfe",
       "reloptions": null,
       "tipo": "view"
     },

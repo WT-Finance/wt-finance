@@ -29,6 +29,29 @@ export type Database = {
         }
         Returns: Json
       }
+      monde_dem_promocoes_desde: { Args: { p_id: number }; Returns: Json }
+      monde_dem_reembolso_fechar_passada: {
+        Args: { p_paginas: number; p_passada: number }
+        Returns: Json
+      }
+      monde_dem_reembolso_gravar: {
+        Args: { p_itens: Json; p_passada: number }
+        Returns: Json
+      }
+      monde_dem_venda_pendencias: { Args: { p_limite?: number }; Returns: Json }
+      monde_dem_venda_substituir: {
+        Args: {
+          p_ate: string
+          p_de: string
+          p_inicio_leitura: string
+          p_linhas: Json
+        }
+        Returns: Json
+      }
+      monde_sb_ciclo_demonstrativo: { Args: never; Returns: Json }
+      monde_sb_conferir_demonstrativo: { Args: never; Returns: Json }
+      monde_sb_dem_ano_fechado: { Args: never; Returns: Json }
+      monde_sb_regenerar_demonstrativo: { Args: never; Returns: Json }
     }
     Enums: {
       [_ in never]: never
