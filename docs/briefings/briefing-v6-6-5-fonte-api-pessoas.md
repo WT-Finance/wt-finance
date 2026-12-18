@@ -11,16 +11,16 @@ Demonstrativo → **v6.6.5 Pessoas** → v7.0.0 desliga uploads).
 - **ADR:** `0190` (conferido em 18/12).
 - **Rota A.**
 
-*Quinta e última base a sair da planilha antes da v7.0.0. A base de Pessoas passa a poder vir da API do Monde, em vez
+*Quinta etapa da série, antes da v7.0.0 desligar os uploads. A base de Pessoas passa a poder vir da API do Monde, em vez
 do upload manual. Ela é o cadastro com CPF/CNPJ, endereço e e-mail que o Faturamento Corporativo usa para emitir boleto,
 NF e cliente no Asaas. Como nas outras etapas: primeiro em sombra, conferida contra o upload; depois troca de fonte por
 chave reversível. Inclui as duas regras do Demonstrativo achadas no pós-merge da v6.6.4 (decisão de 18/12).*
 
 Referências obrigatórias:
 - `docs/investigacoes/2026-11-19-api-monde-v3-evolucao-e-bases-manuais.md`:
-  - §4.6: `/people` tem campo para as 17 colunas;
-  - §5: o evento `people.changed`;
-  - tabela de custo da leitura completa.
+  - §4.6: `/people` tem campo para as 17 colunas, e a tabela de custo da leitura completa;
+  - §7 (rodada de 23/11): o catálogo de webhooks, com `people.changed` e `people.deleted` assináveis (reconferido
+    em 18/12 por `GET /webhook_events`).
 - `docs/investigacoes/2026-08-04-scope-b-item-level-e-pessoas.md` §6: preenchimento por coluna, homônimos e a
   recomendação de ligar por id.
 - Migration `0160_base_pessoas.sql` (base e RPCs de hoje) e `0161` (gate do faturamento).
@@ -53,8 +53,6 @@ Referências obrigatórias:
        dedução já foi lançada na emissão. A mesma regra já vale para a categoria irmã "Carta de Crédito".
      - Prova: a linha passa de 16/18 para 18/18; só 2 contas em quase três anos (abr/24 R$ 3,18; mar/26 R$ 857).
        "Pagamento de venda" continua contando nas outras categorias.
-  - **Efeito colateral aceito:** 5 linhas da lista nominal de 2024–25 (0330) deixam de casar com alguma diferença.
-    Ficam como estão, porque apagar é destrutivo e elas não fazem mal.
 - **Protocolo da série:** Fase A em sombra, sem tela mudar. Ligar a chave é **ato do Yan, fora de versão**, depois do
   critério (o desta base é a D5).
 - **Invariantes da série:**
@@ -88,6 +86,9 @@ Referências obrigatórias:
   251 clientes. **199 acham pessoa pelo nome**, 52 não, e **2 caem em homônimo**.
   - Homônimo hoje = "o primeiro que aparece", sem ordem garantida.
   - A base toda tem 1.698 linhas a mais que nomes distintos.
+- **Quem é consultado de fato:** os nomes vêm da coluna Pessoa da planilha de faturamento importada, não do Cadastro.
+  Nos boletos já emitidos em produção (`app.fatura_emissao`, jul–dez/26): **67 nomes, todos com par em Pessoas, 1 em
+  homônimo**. Essa é a população que importa para o critério (D5) e para a regra de homônimo (D6).
 
 ### 2.3 A API `/people`
 - **Lista:** até **50 por página**, em **ordem alfabética** (o cursor carrega o nome).
@@ -95,6 +96,9 @@ Referências obrigatórias:
   página).
   - Não há leitura incremental: só leitura completa ou o webhook `people.changed`.
   - Leitura completa: **~1.330 páginas, ~30 min de trava da API** a 1,3 s por chamada.
+- **Webhook:** `people.changed` ("registro criado ou alterado") e `people.deleted` existem e são assináveis com a
+  chave atual, como os `bills.*` da v6.6.2. O catálogo também tem `refunds.changed`/`refunds.deleted` (ver D8).
+- **Cursor:** o cursor da paginação é o nome da pessoa codificado em base64, então nunca pode ir para log.
 - **Cidade:** vem só como id (`address.city.id`). Cidade, UF e país exigem `/cities/{id}`, que dá para guardar em cache.
 - **Dado sensível que a lista e o detalhe trazem e o upload não tem:** passaporte, nascimento, gênero, nome da mãe; e,
   só no detalhe, **cartões de crédito**, anexos, foto, contatos, vendedor e etiquetas.
@@ -149,17 +153,22 @@ Referências obrigatórias:
 1. **Regras do Demonstrativo (decididas)**, mais o que as D8–D10 aprovarem. Independente do resto: pode ser a primeira
    entrega.
 2. **Espelho de Pessoas** no schema `monde`:
-   - **Campos:** só os da D2, mais id do Monde, tipo (PF/PJ), data de criação e um hash do conteúdo.
+   - **Campos:** só os da D2, mais id do Monde, tipo (PF/PJ), data de criação e um hash do conteúdo. **Sem guardar o
+    payload cru**, ao contrário do costume da série (o cru traria tudo o que a D2 exclui).
    - **Leitura completa:** dividida em fatias com cursor (molde da passada de reembolsos), **gravando só o que mudou**.
    - **Remoção:** pessoa que falta em duas passadas seguidas, com guarda "encolheu" (< 90%: não apaga). A marcação de
      "vista" não pode reescrever a linha.
    - **Cidades:** em cache.
-3. **Webhook `people.changed`** na rota que já existe (`/api/monde/webhook`). Ele só marca a pessoa como pendente, e o
-   tick relê o detalhe (1 chamada por pessoa). Cadastrar no Monde é ato do Yan (D4).
+3. **Webhooks `people.changed` e `people.deleted`** na rota que já existe (`/api/monde/webhook`). Eles só marcam a
+   pessoa como pendente, e o tick relê o detalhe (1 chamada por pessoa). Cadastrar no Monde é ato do Yan (D4).
 4. **Sombra no formato de `raw.pessoas`**, conferência contra o upload (D5) e alarme de estado `sombra_api`
    (`divergencia:pessoas` / `parada:pessoas`).
 5. **Chave `pessoas` (desligada)** sob `buscar_pessoas`, por uma visão de fonte, **sem mudar o contrato da RPC** (os 17
    campos que o faturamento e o Zod esperam).
+
+**Exceção a "nenhuma tela muda":** se a D6 aplicar a regra de homônimo também ao upload, o faturamento passa a escolher
+o cadastro de um homônimo de outro jeito já nesta versão, com a chave desligada. A D11 (guarda do upload) também muda o
+comportamento de hoje.
 
 **Fase B — troca de fonte, por chave reversível** (ato do Yan, fora de versão, quando o critério da D5 bater). Com a chave
 em `api`, o faturamento passa a ler o cadastro do Monde de até um dia atrás, em vez do último upload. Voltar é a mesma
@@ -172,15 +181,18 @@ chave.
 - **D2 — Quais campos espelhar (dado pessoal).**
   - A API traz muito mais que o upload: passaporte, nascimento, nome da mãe e, no detalhe, cartões de crédito.
   - (Recomendo: **só o que alimenta as 17 colunas de hoje**, mais id, tipo e data de criação. **Nunca** passaporte,
-    nascimento, gênero, nome da mãe, cartões, anexos, foto ou contatos. Para PF, o `rg_ie` não é gravado.)
+    nascimento, gênero, nome da mãe, cartões, anexos, foto ou contatos. Para PF, o `rg_ie` não é gravado. **O payload
+    cru não é guardado**, nem no espelho nem em log: a série costuma guardar o cru como oráculo, mas aqui ele traria
+    tudo o que esta decisão exclui.)
 - **D3 — Frequência da leitura completa.**
   - Cada passada custa ~30 min de trava da API, dividida em fatias.
   - O tick de contas está no teto até a fila drenar (~22/12) e o de Vendas por produto já usa ~110 s.
   - (Recomendo: **1 passada completa por dia**, em fatias de até ~100 s nos ticks com folga. O que muda no dia chega pelo
     webhook (D4). O número real de páginas e o encaixe voltam ao Yan antes da carga, como checkpoint, se não couber.)
-- **D4 — Webhook `people.changed`.** É o único sinal de que uma pessoa mudou. (Recomendo: **ligar**, no molde do
-  `bills.*` da v6.6.2: o webhook só marca pendência e nunca grava o corpo. O cadastro no Monde é ato do Yan, depois do
-  deploy.)
+- **D4 — Webhooks `people.changed` e `people.deleted`.** São o único sinal de que uma pessoa mudou; confirmados
+  assináveis em 18/12. (Recomendo: **ligar**, no molde do `bills.*` da v6.6.2: o webhook só marca pendência e nunca
+  grava o corpo. O cadastro no Monde é ato do Yan, depois do deploy. Sem ele, a D3 sozinha deixa o cadastro até um
+  dia atrasado.)
 - **D5 — Gabarito e critério para ligar a chave.**
   - **Por que o protocolo da série não serve aqui:**
     - o upload de Pessoas é esporádico (o último foi em 01/12);
@@ -188,8 +200,9 @@ chave.
     - então uma diferença pode ser só uma alteração feita depois do upload.
   - **Gabarito:** o Yan sobe um export **completo** de Pessoas no dia em que a 1ª passada completa terminar.
   - **Critério:**
-    - por 2 semanas, **os clientes do Cadastro com par** (hoje 199 de 251) têm os campos fiscais iguais ao upload ao
-      caractere, depois de normalizar espaço e máscara;
+    - por 2 semanas, **os nomes que o faturamento consulta** têm os campos fiscais iguais ao upload ao caractere,
+      depois de normalizar espaço e máscara. A população são os nomes já faturados em produção (hoje 67, todos com
+      par) mais os clientes do Cadastro com par (hoje 199 de 251);
     - campos fiscais: CPF/CNPJ, endereço, número, complemento, bairro, CEP, cidade, UF e e-mail;
     - diferença explicada por alteração vista depois do upload (webhook ou passada) é trânsito;
     - para as outras ~66 mil pessoas, só estatística por campo, que não trava a chave.
@@ -199,19 +212,29 @@ chave.
     trocar de cadastro sem aviso.
   - (Recomendo: **regra fixa e igual nas duas fontes**: preferir o cadastro com CPF/CNPJ e endereço completos; no empate,
     o criado mais recentemente.)
-  - Vale também para o upload de hoje. Os 2 clientes do Cadastro afetados vão listados ao Yan antes.
+  - **Vale também para o upload de hoje?** Se sim, o boleto e a NF de um cliente homônimo podem sair com outro CPF/CNPJ
+    já nesta versão, com a chave desligada. É uma mudança em produção, não só sombra. Hoje são 1 nome faturado e 2
+    clientes do Cadastro; vão listados ao Yan antes de valer. A alternativa é aplicar a regra só atrás da chave.
 - **D7 — Ligar o Cadastro por id do Monde (a dívida da ligação por nome).**
   - O espelho terá o id de cada pessoa, e os 52 clientes sem par pelo nome talvez achem par por id.
   - (Recomendo: **fora desta versão**. Só guardar o id no espelho; ligar o Cadastro por id é decisão de produto à parte.)
-- **D8 — Escrita da passada de reembolsos (Demonstrativo).** Hoje são ~200 mil atualizações por dia sem mudança. (Recomendo:
-  **incluir**: gravar só o item que mudou e marcar a passada sem reescrever a linha.)
+- **D8 — Escrita da passada de reembolsos (Demonstrativo).** Hoje são ~200 mil atualizações por dia sem mudança.
+  (Recomendo: **incluir**: gravar só o item que mudou e marcar a passada sem reescrever a linha.)
+  - **Opção a mais:** existem os webhooks `refunds.changed`/`refunds.deleted`. Com eles, a passada completa poderia cair
+    para 1 por dia, o que poupa também ~45 min/dia de trava da API. Isso muda a D7 da v6.6.4 (passada de hora em hora)
+    e o cadastro do webhook é ato do Yan. (Recomendo: **deixar para depois**: só a gravação desta versão.)
 - **D9 — "Em trânsito" que mascara diferença estável (Demonstrativo).** (Recomendo: **incluir**: item da venda relido
   **sem mudança de valor** deixa de marcar o mês como trânsito, no molde do `mudou_em` dos reembolsos.)
-- **D10 — Os 3 resíduos de 2026 sem causa.**
-  - Os casos: Acréscimos Cobrados set/abr, Prejuízos set +2,00 e Apuração mar +0,01.
-  - (Recomendo: o Yan ou a controladoria abre as 3 faturas dos Acréscimos no Monde até a M2. O que não tiver causa entra
-    na **lista nominal por decisão**, na mesma migration das regras.)
-  - É exceção à regra da D3 da v6.6.4, que pede causa para 2026.
+- **D10 — Lista nominal do Demonstrativo: os 3 resíduos de 2026 sem causa e as 5 linhas que ficam sem par.**
+  - **Os 3 resíduos:** Acréscimos Cobrados set/abr, Prejuízos set +2,00 e Apuração mar +0,01. (Recomendo: o Yan ou a
+    controladoria abre as 3 faturas dos Acréscimos no Monde até a M2. O que não tiver causa entra na **lista nominal
+    por decisão**.) É exceção à regra da D3 da v6.6.4, que pede causa para 2026.
+  - **Como registrar:** a tabela só aceita duas origens (`d3_2024_2025` e `causa`; CHECK da 0327:895). Uma terceira
+    origem (`decisao`) exige ampliar o CHECK, o que é destrutivo e fica com o Yan em TTY. (Recomendo: **origem `causa`
+    com o motivo escrito "sem causa nos dados; aceita por decisão do Yan (D10)"**, aditiva, na mesma migration das
+    regras. A conferência trata as duas origens igual; o motivo guarda a distinção.)
+  - **As 5 linhas de 2024–25** que as regras novas deixam sem diferença para casar (0330). (Recomendo: **deixar como
+    estão**: apagar é destrutivo e uma linha sem par não faz nada.)
 - **D11 — Guarda no upload de Pessoas.** O upload segue vivo até a v7.0.0 e hoje aceita um arquivo que apagaria a base.
   (Recomendo: **recusar a promoção se o arquivo tiver menos de 90% das linhas atuais**, como a guarda "encolheu" das
   outras bases, e tomar uma trava na promoção.)
@@ -231,10 +254,12 @@ chave.
 8. **Volume de escrita:** 66 mil linhas nunca são reescritas por passada (§2.4–2.5). A carga inicial é por fatias, e o
    ensaio é curto e à noite.
 9. **Dado pessoal:** nada de nome, CPF, e-mail ou telefone em medição commitada, log, mensagem de erro ou amostra de
-   alarme. A amostra usa o código da pessoa no Monde.
+   alarme. A amostra usa o código da pessoa no Monde. O **cursor** da paginação também é dado pessoal (é o nome em
+   base64): não vai para log nem para `ingest_control` em texto aberto sem necessidade. A sonda da M2 tem de omiti-lo.
 10. **Trava da promoção:** `promover_carga_pessoas` faz `TRUNCATE` sem trava. A sombra e a conferência não podem ler a
     base no meio da troca (D11).
-11. **Demonstrativo:** a regra 1 tira a diferença de 5 linhas da lista nominal; elas não podem virar "real" por engano.
+11. **Demonstrativo:** as duas regras zeram a diferença de 5 linhas da lista nominal (4 pela regra 1, 1 pela regra 2).
+    Uma linha da lista sem diferença não pode gerar alarme nem "real".
     A conferência continua casando a lista nominal só por diferença igual ao centavo.
 
 ## 6. Missões (proposta — validar em plan mode)
