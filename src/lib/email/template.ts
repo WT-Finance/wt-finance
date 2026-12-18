@@ -640,6 +640,7 @@ export const ROTULO_BASE_SOMBRA = {
   centro:           'Centro de custo',
   'contas-receber': 'Contas a receber',
   operacao:         'Operação',
+  demonstrativo:    'Demonstrativo (competência)',
 } as const
 export type BaseSombra = keyof typeof ROTULO_BASE_SOMBRA
 
@@ -650,6 +651,14 @@ export const ROTULO_REGENERACAO_SOMBRA = {
   operacao:  'Sombra da Operação',
 } as const
 export type TipoRegeneracaoSombra = keyof typeof ROTULO_REGENERACAO_SOMBRA
+
+/** Alvos do alarme `parada` (v6.6.4): os dois tipos acima + a sombra do Demonstrativo, que tem regeneração, ciclo e
+ *  conferência próprios (`src/lib/monde/demonstrativo/conferencia.ts`) e por isso NÃO entra em `TipoRegeneracaoSombra`. */
+export const ROTULO_REGENERACAO_ALARME = {
+  ...ROTULO_REGENERACAO_SOMBRA,
+  demonstrativo: 'Sombra do Demonstrativo (competência)',
+} as const
+export type AlvoRegeneracaoAlarme = keyof typeof ROTULO_REGENERACAO_ALARME
 
 /** Conferência diária da SOMBRA das bases financeiras (v6.6.3) — a leitura pela API do Monde que roda em paralelo ao
  *  upload; a tela só a usa (cópia promovida) com a base em `api` na chave de fonte. Alarme de ESTADO, um incidente por (motivo, alvo): `divergencia` por base
@@ -670,7 +679,7 @@ export type AlarmeSombraApi =
   | {
       tipo:  'sombra_api'
       motivo: 'parada'
-      alvo:  TipoRegeneracaoSombra
+      alvo:  AlvoRegeneracaoAlarme
       /** Horas desde a última regeneração concluída — `null` = nunca houve. */
       horasSemRegenerar: number | null
       /** 'DD/MM/AAAA às HH:MM' (fuso SP) da última regeneração concluída — `null` = nunca houve. */
@@ -878,9 +887,9 @@ function montarCorpoAlarme(a: AlarmeIngestao): CorpoAlarme {
           }
         case 'parada':
           return {
-            titulo: `Regeneração da sombra parada — ${ROTULO_REGENERACAO_SOMBRA[a.alvo]}`,
+            titulo: `Regeneração da sombra parada — ${ROTULO_REGENERACAO_ALARME[a.alvo]}`,
             linhas: [
-              ['Sombra', ROTULO_REGENERACAO_SOMBRA[a.alvo]],
+              ['Sombra', ROTULO_REGENERACAO_ALARME[a.alvo]],
               a.horasSemRegenerar !== null
                 ? ['Sem regenerar há', duracaoPt(a.horasSemRegenerar * 60)]
                 : ['Sem regenerar há', 'nunca regenerou'],
@@ -946,8 +955,8 @@ function primeiraLinhaAlarme(a: AlarmeIngestao): string {
           return `A conferência diária entre o upload "${ROTULO_BASE_SOMBRA[a.alvo]}" e a SOMBRA dessa base (a leitura pela API do Monde que roda em paralelo) achou ${numPt(a.reais)} item(ns) com valor diferente (ou presente só de um lado) que NÃO foram alterados depois da exportação${a.semProva > 0 ? `, sendo ${numPt(a.semProva)} sem prova de alteração posterior à exportação por 3 conferências seguidas (por exemplo, a API não respondeu ou a conta não pôde ser relida — podem não ser divergência de fato)` : ''}. Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela mostra o valor da sombra, que diverge do upload nesses itens. O alarme fica aberto até a divergência acabar.`
         case 'parada':
           return a.horasSemRegenerar !== null
-            ? `A regeneração da SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" está PARADA há ${duracaoPt(a.horasSemRegenerar * 60)} (a sombra regenera de hora em hora, quando o espelho muda). Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela serve dado desatualizado.`
-            : `A SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" NUNCA foi regenerada. Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela não tem dado novo para mostrar.`
+            ? `A regeneração da SOMBRA "${ROTULO_REGENERACAO_ALARME[a.alvo]}" está PARADA há ${duracaoPt(a.horasSemRegenerar * 60)} (a sombra regenera de hora em hora, quando o espelho muda). Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela serve dado desatualizado.`
+            : `A SOMBRA "${ROTULO_REGENERACAO_ALARME[a.alvo]}" NUNCA foi regenerada. Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela não tem dado novo para mostrar.`
         case 'encolheu':
           return `A última regeneração da SOMBRA "${ROTULO_REGENERACAO_SOMBRA[a.alvo]}" ficou MENOR que a anterior em ${numPt(a.detalhes.length)} tabela(s) — a conferência dessa sombra foi suspensa até a próxima regeneração. Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela fica na cópia promovida anterior até a sombra voltar ao normal.`
         case 'promocao_encolheu':
@@ -972,7 +981,7 @@ function assuntoBaseAlarme(a: AlarmeIngestao): string {
     case 'sombra_api':
       switch (a.motivo) {
         case 'divergencia': return `${numPt(a.reais)} item(ns) da sombra divergem do upload — ${ROTULO_BASE_SOMBRA[a.alvo]}`
-        case 'parada':      return `Regeneração da sombra parada — ${ROTULO_REGENERACAO_SOMBRA[a.alvo]}`
+        case 'parada':      return `Regeneração da sombra parada — ${ROTULO_REGENERACAO_ALARME[a.alvo]}`
         case 'encolheu':    return `Sombra encolheu — ${ROTULO_REGENERACAO_SOMBRA[a.alvo]}`
         case 'promocao_encolheu': return `Promoção recusada (sombra encolheu) — ${ROTULO_BASE[a.alvo]}`
       }

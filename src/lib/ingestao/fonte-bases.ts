@@ -8,13 +8,14 @@ import type { BaseIngestao } from './bases'
 // pelo dado, o que cada tela mostra no carimbo. Regra de ouro: tudo que não for CLARAMENTE `api` é `upload` — o
 // comportamento de hoje (fail-safe).
 
-/** As 5 bases que têm chave de fonte. Mesmos identificadores da ingestão (`BASES_INGESTAO`). */
+/** As 6 bases que têm chave de fonte (a 6ª, o Demonstrativo, entrou na v6.6.4 — mesma ordem de `fonte_bases()`). Mesmos identificadores da ingestão (`BASES_INGESTAO`). */
 export const BASES_COM_FONTE = [
   'lancamentos-movimentacao',
   'lancamentos-aberto',
   'contas-receber',
   'lancamentos-centro-custo',
   'lancamentos-operacao',
+  'demonstrativo-competencia',
 ] as const satisfies readonly BaseIngestao[]
 
 export type BaseComFonte = (typeof BASES_COM_FONTE)[number]
@@ -39,6 +40,7 @@ export const FONTES_TODAS_UPLOAD: FontesBases = {
   'contas-receber': UPLOAD,
   'lancamentos-centro-custo': UPLOAD,
   'lancamentos-operacao': UPLOAD,
+  'demonstrativo-competencia': UPLOAD,
 }
 
 /** O que o carimbo de uma base mostra: o instante e de qual fonte. `iso: null` ⇒ não renderizar. */

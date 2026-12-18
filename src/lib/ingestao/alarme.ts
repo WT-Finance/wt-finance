@@ -21,7 +21,7 @@ import 'server-only'
 import { getAdminClient } from '@/lib/supabase/admin'
 import { enviarAlarmeIngestao } from '@/lib/email/alarme-ingestao'
 import {
-  ROTULO_BASE_SOMBRA, ROTULO_REGENERACAO_SOMBRA,
+  ROTULO_BASE_SOMBRA, ROTULO_REGENERACAO_SOMBRA, ROTULO_REGENERACAO_ALARME,
   type AlarmeIngestao, type TipoAlarmeIngestao,
   type AlarmeChecksumFalho, type AlarmeAnoFechadoAlterado, type AlarmeParNovoBandeja,
   type AlarmeProcessoSemResultado, type AlarmeCargaEsperadaNaoChegou,
@@ -338,7 +338,7 @@ export function comoAlarmeIngestao(tipoEsperado: string, detalhe: unknown): Alar
           ? (o as unknown as AlarmeSombraApi) : null
       }
       if (o.motivo === 'parada') {
-        return alvoDe(ROTULO_REGENERACAO_SOMBRA)
+        return alvoDe(ROTULO_REGENERACAO_ALARME)   // v6.6.4: inclui `demonstrativo`
           && (o.horasSemRegenerar === null || typeof o.horasSemRegenerar === 'number')
           && (o.ultimaRegeneracaoEm === null || typeof o.ultimaRegeneracaoEm === 'string')
           ? (o as unknown as AlarmeSombraApi) : null

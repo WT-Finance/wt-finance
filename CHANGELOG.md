@@ -6,6 +6,70 @@ A partir de v4.4.0 este projeto adota [Versionamento Semântico](https://semver.
 
 ---
 
+## [6.6.4] — 2026-12-17
+
+PATCH (série "Fonte API") · **Fonte API — etapa 4: Demonstrativo remontado**. O Demonstrativo por competência é
+montado pela API do Monde em paralelo ao upload, conferido todo dia contra ele e lido pela DRE por competência através
+de uma chave de fonte que nasce em `upload`. Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md`;
+out-briefing `docs/briefings/WT_Finance_Out_Briefing_v6-6-4_Fonte_API_Demonstrativo.md`; spec
+`docs/specs/v6-6-4-m4-m6-desenho.md`. Migrations **0326** a **0330**, todas aditivas e APLICADAS em 17/12 (0329: mês
+corrente cortado no dia, achado da medição real; 0330: semente da lista nominal). ADR-0189. **Nenhuma tela troca de fonte:** ligar a chave é ato do Yan,
+fora desta versão.
+
+### Adicionado
+
+- **Sombra do Demonstrativo** (0327): `monde.sb_demonstrativo`, montada em três blocos:
+  - categorias do espelho de contas, com 18 regras de exclusão declaradas em `monde.dem_regra_exclusao` e grupo pela
+    exceção (descrição, natureza) → `dim_categoria`;
+  - bloco da venda com produtos cancelados;
+  - reembolsos de cliente e de fornecedor.
+
+  É regenerada de hora em hora pelo pg_cron (`monde-sb-demonstrativo`, minuto 44, lock 4017090) e registrada em
+  `monde.sb_regeneracao_demonstrativo`, com `completa` só quando as leituras estão em dia.
+- **Espelhos próprios** (0327): `monde.dem_venda_produto` (ativos e cancelados, só os valores do bloco) e
+  `monde.dem_reembolso` (sem `description`). Os dias a reler (`monde.dem_venda_pendencia`) vêm de uma semente desde
+  2024 e espelham por gatilho as marcações da v6.6.0.
+- **Leituras no tick de Vendas por produto** (`src/lib/monde/demonstrativo/carga.ts`): faixas de vendas pendentes e
+  páginas de `/refunds` com cursor entre ticks (passada dividida, D7). Cliente próprio com prazo em ~110 s e ritmo da
+  API compartilhado com a carga da v6.6.0. Erro de conteúdo numa faixa pula a faixa; reembolso sem `issue_date` fica
+  fora (89 de 10.388, que o Demonstrativo não conta).
+- **Conferência diária sombra × upload** (`src/lib/monde/demonstrativo/conferencia.ts` +
+  `monde_sb_conferir_demonstrativo`), no tick `contas-conferencia`:
+  - classes `lista_nominal` / `em_transito` / `real`;
+  - alarme `divergencia:demonstrativo`;
+  - saúde `parada:demonstrativo` (28 h sem regeneração completa);
+  - lista nominal `monde.sb_lista_nominal_dem`, com as 34 diferenças de 2024–2025 pelo valor medido (D3, 0330);
+  - alarme diário "ano fechado alterado" pela API (D6) com a chave em `api`.
+- **Promoção e chave** (0327): `monde.api_demonstrativo` (`LOGGED`) é copiada da sombra completa com guarda
+  "encolheu". A troca de fonte passa por `monde_sb_fonte_definir('demonstrativo-competencia', …)`, com o critério D2
+  em `monde_sb_pode_ligar`. Par novo vindo da API vai para a bandeja e o e-mail que já existem (D5). A 6ª base aparece
+  em `fonte_bases()` e no script `scripts/monde/fonte-base.mjs`.
+
+### Alterado
+
+- `financeiro.vw_dre_competencia`, `get_dre_competencia_mensal`, `get_marketing_proporcao_receita`, `dre_comp_estrutura`
+  e `provisionar_dre_comp_par__nucleo` passam a ler `monde.vw_fonte_demonstrativo` (0328). É um `UNION ALL` com filtro
+  pela chave: com ela em `upload`, a saída é idêntica (ensaio revertido com 8/8 saídas de conteúdo igual) e o ramo da
+  API não executa.
+- `monde_sb_pode_ligar` falha fechada para todas as bases: lista de critérios vazia ou `ok` nulo reprova.
+
+### Corrigido
+
+- **Mês corrente da sombra do Demonstrativo** (0329): o upload é exportado com emissão até o dia da exportação; a sombra
+  levava as contas já lançadas com emissão futura e dava 38 divergências no mês em curso. Os três blocos passam a cortar
+  no dia da regeneração, e a conferência trata o intervalo entre o dia da exportação e o da regeneração como trânsito.
+- **Reembolso sem `issue_date`** (89 de 10.388) travava a passada de `/refunds` na mesma página: fica fora do espelho.
+- **Sombra de Operação, regra `itens`** (0326, decisão do Yan de 16/12): conta com item sem venda de valor ≠ 0 vale só
+  a soma dos itens da venda, como o robô. Conferido no ciclo seguinte: exatamente os 14 pares mudaram, e os 5 que o robô
+  tem passam a bater.
+
+### Medição (M7, 17/12, leituras completas, só leitura)
+
+Sombra × upload com os três blocos, depois da 0329 e da 0330 (conferência real):
+- 2024–2025: 34 diferenças, todas na lista nominal, 0 real;
+- 2026, meses fechados: 6 reais sem causa (Σ|dif| ≈ R$ 2 mil) e 2 em trânsito;
+- dez/2026: 0 real.
+
 ## [6.6.3] — 2026-12-14
 
 PATCH (série "Fonte API") · **Fonte API — etapa 3: bases financeiras**, montadas pelo espelho de contas do Monde em

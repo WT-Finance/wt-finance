@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-16 (v6.6.3 em produção; 1º upload no corpo novo OK; 3 alarmes `sombra_api` da 1ª conferência investigados — 2 renumerações no Monde, 1 provável exclusão antiga e 1 defeito da regra `itens` da sombra).
+Última atualização: 2026-12-17 (v6.6.4 fechada, PR #328 draft: 0326–0330 aplicadas; chave do Demonstrativo em upload; 6 resíduos de 2026 sem causa aguardam o Yan; v6.6.3 em produção).
 
 ---
 
@@ -18,7 +18,7 @@
 Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312**–**0318** TODAS
 APLICADAS (0314 destrutiva, pelo Yan em TTY em 04/12; 0315–0318 aditivas em 11/12, achados da conferência real).
-Banco na **0325** (da v6.6.3), livre **0326**. ADR livre **0189** (0188 = v6.6.3).
+Banco na **0330** (da v6.6.4), livre **0331**. ADR livre **0190** (0189 = v6.6.4).
 
 - Espelho PARALELO de contas (`monde.conta` e filhos, `movimentacao`, `categoria`) conferido contra Em aberto,
   Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` e crons `monde-contas`/
@@ -48,25 +48,36 @@ Banco na **0325** (da v6.6.3), livre **0326**. ADR livre **0189** (0188 = v6.6.3
   **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
   este (o Monde desativa após 10 entregas esgotadas seguidas).
 
-## Próxima — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (briefing APROVADO 17/12)
+## Fechada, aguardando merge — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (PR #328 draft, 17/12)
 
-**Briefing:** `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` (16/12, PROPOSTA; D1–D9 abertas no §4). Medido
-só com leitura contra o upload de 16/12: bloco de categorias **3.058/3.133 conta × mês ao centavo em 35 meses**; bloco da
-venda **não** sai do espelho da v6.6.0 (só produto ativo) — precisa de leitura própria com cancelados + `/refunds`.
-D1–D9 respondidas em 17/12 (§4-bis; divergem da recomendação D3 tudo pela API, D4 texto de hoje, D7 leitura a
-cada hora, D9 aceitar e esperar o upload). Próximo passo: mergear o #327 → `/nova-versao v6-6-4-fonte-api-demonstrativo`.
+Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` · out-briefing
+`docs/briefings/WT_Finance_Out_Briefing_v6-6-4_Fonte_API_Demonstrativo.md` · ADR-0189 · spec
+`docs/specs/v6-6-4-m4-m6-desenho.md`.
+- **Migrations:** **0326**–**0330**, todas aditivas e APLICADAS em 17/12.
+- **Numeração:** banco na **0330**, livre **0331**; ADR livre **0190**.
+- **Worktree:** `.claude/worktrees/feat+v6-6-4-fonte-api-demonstrativo`.
 
-Rota A (série decidida em 03/12; estudo em `docs/investigacoes/2026-11-24-demonstrativo-via-api-monde.md` e §7b de
-`2026-11-19-api-monde-v3-evolucao-e-bases-manuais.md`). **Decisão do Yan (16/12): a v6.6.4 inclui a correção da regra
-`itens` da sombra da Operação** (achado da 1ª conferência, conta 144291 — ver a v6.6.3 abaixo). Especificação técnica:
-- **Onde:** `public.monde_sb_regenerar_operacao` — partir do CATÁLOGO VIVO (corpo da 0324), `CREATE OR REPLACE` aditivo.
-- **O quê:** na CTE `par`, ramo `itens`, hoje `nv = 1 ⇒ abs(ct.valor_robo)` (conta inteira). Quando a conta tiver item SEM
-  venda com valor ≠ 0, usar `abs(iv.soma)` (só os itens da venda), como o robô; sem item sem venda, nada muda (mantém o
-  valor da conta, que cobre `item_sem_valor`). O item sem venda não vira linha (o robô não o grava).
-- **Prova (antes de aplicar, só leitura + ensaio curto por base):** as 14 contas do padrão; as 5 que o robô tem passam a
-  bater (hoje 5/5 divergem em R$ 59.354,96); NENHUM outro par conta × venda muda (antes × depois da sombra).
-- **Renumeração `N` → `N-1` (D9, 17/12): aceitar e esperar o upload** — a conferência segue por número exato; o
-  alarme fica aberto até o upload seguinte daquela base. Fora do escopo da v6.6.4.
+- O Demonstrativo por competência é remontado pela API em três blocos: categorias do espelho de contas com 18 regras,
+  venda com cancelados e reembolsos. A sombra tem cron próprio (`monde-sb-demonstrativo`, minuto 44) e **corta no dia**,
+  como o upload (0329).
+- A chave fica sob `vw_dre_competencia` e os 4 leitores, **em `upload`**: nenhuma tela mudou.
+- **Leituras:** passo do tick **vendas-produto**, com passada de reembolsos dividida com cursor (execução da D7).
+- **Conferência:** diária no `contas-conferencia`.
+- **Hoje (estado local):** espelhos completos (40.713 produtos; 10.298 reembolsos); regeneração completa.
+- **Conferência real (19:18 UTC):**
+  - 2024–25: 34 na lista nominal (0330, D3);
+  - 2026 fechado: **6 reais sem causa** (Σ|dif| ≈ R$ 2 mil; tabela no out-briefing §5);
+  - dez/2026: 0 real.
+- **Gates:** tsc/lint/build verdes; `npm test` final 3.451 verdes, só `oraculo-demonstrativo` vermelho (fixture perdida
+  desde a v6.0.0); `schema-baseline` 16/16. Rodadas anteriores sob carga tiveram o 57014 antigo do `rpc-contrato`
+  (Marketing/Geral prejuízos), sem relação com a versão.
+
+🔴 **Yan:**
+1. Merge do PR e depois `/pos-merge`.
+2. Decidir os 6 reais de 2026, um a um (causa → regra ou lista nominal `causa`). Sem isso, o alarme
+   `divergencia:demonstrativo` abre na 1ª conferência pós-deploy e a D2 não fecha.
+3. Ligar a chave só depois das 2 semanas da D2: `node scripts/monde/fonte-base.mjs --base demonstrativo-competencia`.
+4. Raiz atrasada: `git pull --ff-only` no checkout raiz.
 
 ## Em produção — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, mergeado 16/12 às 15:58)
 

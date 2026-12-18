@@ -35,6 +35,28 @@ export interface ChangelogEntrada {
 
 export const CHANGELOG_DIRETORIA: ChangelogEntrada[] = [
   {
+    versao: '6.6.4',
+    data: '2026-12-17T15:50', // horário real de autoria; reconciliar ao horário do merge no /pos-merge
+    itens: [
+      {
+        tipo: 'novidade',
+        texto:
+          'O Janus passou a montar também, direto do sistema Monde, o Demonstrativo por competência que alimenta a ' +
+          'DRE por competência e a proporção da receita em Marketing, em paralelo à planilha, e a comparar as duas ' +
+          'versões todos os dias, com aviso quando aparece diferença que não se explica por uma alteração feita ' +
+          'depois da planilha. Nenhuma tela muda de fonte agora: o Demonstrativo só passa a vir do Monde depois de ' +
+          'duas semanas de conferência sem divergência e por decisão do financeiro.',
+      },
+      {
+        tipo: 'correcao',
+        texto:
+          'A versão montada pelo Monde de Lançamentos por operação deixou de contar a mais as contas que misturam ' +
+          'itens de venda com outros itens (14 casos), e passou a bater com a planilha nesses lançamentos. A tela ' +
+          'continua lendo a planilha.',
+      },
+    ],
+  },
+  {
     versao: '6.6.3',
     data: '2026-12-16T15:58', // horário real do merge (PR #323), reconciliado no /pos-merge
     itens: [

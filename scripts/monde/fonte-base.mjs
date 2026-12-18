@@ -3,7 +3,7 @@
 // (`upload` = a carga por planilha/RPA; `api` = a cópia promovida da sombra lida pela API do Monde).
 // Quem troca a chave é o Yan; o agente NUNCA roda com --aplicar.
 //
-// Bases: lancamentos-movimentacao | lancamentos-aberto | contas-receber | lancamentos-centro-custo | lancamentos-operacao
+// Bases: lancamentos-movimentacao | lancamentos-aberto | contas-receber | lancamentos-centro-custo | lancamentos-operacao | demonstrativo-competencia
 //
 // Uso:
 //   node scripts/monde/fonte-base.mjs                          # confere TODAS as bases: fonte atual + critério de "pode ligar"
@@ -24,7 +24,7 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const require = createRequire(join(RAIZ, 'package.json'))
 if (existsSync(join(RAIZ, '.env.local'))) require('dotenv').config({ path: join(RAIZ, '.env.local'), quiet: true })
 
-const BASES = ['lancamentos-movimentacao', 'lancamentos-aberto', 'contas-receber', 'lancamentos-centro-custo', 'lancamentos-operacao']
+const BASES = ['lancamentos-movimentacao', 'lancamentos-aberto', 'contas-receber', 'lancamentos-centro-custo', 'lancamentos-operacao', 'demonstrativo-competencia']
 const FONTES = ['api', 'upload']
 
 const args = process.argv.slice(2)

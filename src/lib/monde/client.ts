@@ -40,6 +40,13 @@ export const STATUS_LISTA = 'opened,closed,canceled'
  */
 export const STATUS_RELATORIO_VENDAS = 'opened,closed'
 export const STATUS_PRODUTO_RELATORIO = 'active'
+/**
+ * v6.6.4 (Demonstrativo): o MESMO relatório, mas só vendas FECHADAS e com os produtos CANCELADOS junto — o
+ * Demonstrativo do Monde reconhece o que foi cancelado depois de faturado. Constantes próprias: o espelho da
+ * v6.6.0 (acima) fica intacto.
+ */
+export const STATUS_RELATORIO_DEMONSTRATIVO = 'closed'
+export const STATUS_PRODUTO_DEMONSTRATIVO = 'active,canceled'
 
 const RE_DATA = /^\d{4}-\d{2}-\d{2}$/
 const RE_DATA_HORA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/
@@ -89,7 +96,12 @@ export class ErroFormato extends Error {
   }
 }
 
+/** Relógio de ritmo da API (instante da última chamada) que vários clientes da MESMA invocação podem compartilhar. */
+export interface RitmoCompartilhado { ultima: number }
+
 export interface OpcoesCliente {
+  /** v6.6.4: ritmo compartilhado entre clientes com prazos diferentes. Default: um ritmo próprio. */
+  ritmo?: RitmoCompartilhado
   /** Instante (epoch ms) a partir do qual nenhuma chamada nova começa. Default: sem limite. */
   prazo?: number
   intervaloMs?: number
@@ -106,6 +118,10 @@ export interface ClienteMonde {
   listarAlteradasDesde(desde: string, cursor: string | null): Promise<PaginaVendas>
   /** v6.6.0: página de `/reports/sales_by_products` por data da venda (`de`/`ate` = `AAAA-MM-DD`, inclusivos). */
   relatorioVendasPorProduto(de: string, ate: string, cursor: string | null): Promise<PaginaRelatorioVendas>
+  /** v6.6.4: o mesmo relatório com os status do Demonstrativo (vendas fechadas; produtos ativos E cancelados). */
+  relatorioVendasDemonstrativo(de: string, ate: string, cursor: string | null): Promise<PaginaRelatorioVendas>
+  /** v6.6.4: página de `/refunds` (sem filtro incremental; a passada completa é dividida entre os ticks). */
+  reembolsos(cursor: string | null): Promise<PaginaLista>
   detalheVenda(id: string): Promise<{ detalhe: VendaDetalhe; raw: unknown }>
   /** `null` quando o Monde não tem a pessoa (404). */
   pessoa(id: string): Promise<Pessoa | null>
@@ -174,6 +190,24 @@ export function queryRelatorioVendasPorProduto(de: string, ate: string, cursor: 
   const base = `date_field=sale_date&date_from=${de}&date_to=${ate}` +
     `&status=${STATUS_RELATORIO_VENDAS}&product_status=${STATUS_PRODUTO_RELATORIO}&size=${TAMANHO_PAGINA}`
   return cursor ? `${base}&cursor=${encodeURIComponent(cursor)}` : `${base}&page=1`
+}
+
+/** Query do relatório para o Demonstrativo (v6.6.4): mesma forma da de Vendas por produto, só os status mudam. */
+export function queryRelatorioVendasDemonstrativo(de: string, ate: string, cursor: string | null): string {
+  if (!RE_DATA.test(de) || !RE_DATA.test(ate)) {
+    throw new Error(`[monde:sales_by_products] intervalo inválido: "${de}" a "${ate}" (esperado AAAA-MM-DD).`)
+  }
+  const base = `date_field=sale_date&date_from=${de}&date_to=${ate}` +
+    `&status=${STATUS_RELATORIO_DEMONSTRATIVO}&product_status=${STATUS_PRODUTO_DEMONSTRATIVO}&size=${TAMANHO_PAGINA}`
+  return cursor ? `${base}&cursor=${encodeURIComponent(cursor)}` : `${base}&page=1`
+}
+
+/**
+ * Query de `/refunds` (v6.6.4). A lista NÃO tem filtro (sondagem M2): só `size` + paginação — `page=1` na 1ª
+ * página, `cursor` nas demais.
+ */
+export function queryReembolsos(cursor: string | null): string {
+  return cursor ? `size=${TAMANHO_PAGINA}&cursor=${encodeURIComponent(cursor)}` : `size=${TAMANHO_PAGINA}&page=1`
 }
 
 /** Envelope da página do relatório. As linhas são validadas uma a uma no transform (`vendas-produto/transform.ts`). */
@@ -307,14 +341,14 @@ export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
   const dormir = opcoes.dormir ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const prazo = opcoes.prazo ?? Number.POSITIVE_INFINITY
   const metricas = { chamadas: 0, c429: 0 }
-  let ultima = Number.NEGATIVE_INFINITY
+  const ritmo = opcoes.ritmo ?? { ultima: Number.NEGATIVE_INFINITY }
   let paginasLista = 0
 
   async function aguardarVez(): Promise<void> {
-    const espera = ultima + intervalo - agora()
+    const espera = ritmo.ultima + intervalo - agora()
     if (espera > 0) await dormir(espera)
     if (agora() >= prazo) throw new OrcamentoEsgotado()
-    ultima = agora()
+    ritmo.ultima = agora()
   }
 
   /**
@@ -403,6 +437,18 @@ export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
       const json = await get(`/reports/sales_by_products?${queryRelatorioVendasPorProduto(de, ate, cursor)}`, 'sales_by_products')
       if (json === null) throw new ErroMonde(404, 'sales_by_products')
       return validar(zPaginaRelatorioVendas, json, 'sales_by_products')
+    },
+
+    async relatorioVendasDemonstrativo(de, ate, cursor) {
+      const json = await get(`/reports/sales_by_products?${queryRelatorioVendasDemonstrativo(de, ate, cursor)}`, 'sales_by_products')
+      if (json === null) throw new ErroMonde(404, 'sales_by_products')
+      return validar(zPaginaRelatorioVendas, json, 'sales_by_products')
+    },
+
+    async reembolsos(cursor) {
+      const json = await get(`/refunds?${queryReembolsos(cursor)}`, 'refunds')
+      if (json === null) throw new ErroMonde(404, 'refunds')
+      return validar(zPaginaLista, json, 'refunds')
     },
 
     async detalheVenda(id) {

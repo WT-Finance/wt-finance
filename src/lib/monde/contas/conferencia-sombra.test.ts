@@ -301,10 +301,10 @@ describe('executarConferenciaSombra — saúde (toda execução)', () => {
     for (const chave of ['parada:principal', 'parada:operacao', 'encolheu:principal', 'encolheu:operacao']) {
       expect(c.alarme.resolverIncidente).toHaveBeenCalledWith(TIPO_ALARME_SOMBRA, chave)
     }
-    // promoção: sem base com chave api ⇒ as cinco bases resolvem (voltou a upload)
+    // promoção: sem base com chave api ⇒ as seis bases resolvem (voltou a upload; a 6ª, Demonstrativo, desde a v6.6.4)
     for (const b of BASES_FONTE) expect(c.alarme.resolverIncidente).toHaveBeenCalledWith(TIPO_ALARME_SOMBRA, `promocao_encolheu:${b}`)
     expect(c.alarme.abrirIncidente).not.toHaveBeenCalled()
-    expect(r.saude.alarmes).toMatchObject({ abertos: 0, resolvidos: 9, falhas: 0 })
+    expect(r.saude.alarmes).toMatchObject({ abertos: 0, resolvidos: 10, falhas: 0 })
     expect(r.saude.promocaoEncolheu).toEqual([])
   })
 
@@ -390,7 +390,7 @@ describe('executarConferenciaSombra — saúde (toda execução)', () => {
       { base: 'lancamentos-operacao', situacao: 'pulado', linhas: null, linhas_antes: null },
     ] }))!)
     expect(Object.keys(a.promocaoEncolheu)).toEqual(['lancamentos-aberto'])
-    expect(a.promocaoResolver).toEqual(['lancamentos-movimentacao', 'contas-receber', 'lancamentos-centro-custo'])
+    expect(a.promocaoResolver).toEqual(['lancamentos-movimentacao', 'contas-receber', 'lancamentos-centro-custo', 'demonstrativo-competencia'])
   })
 
   it('parada: abre o alarme do tipo (notifica na abertura); a outra regeneração resolve', async () => {

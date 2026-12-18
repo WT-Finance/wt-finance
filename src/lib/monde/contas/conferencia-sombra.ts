@@ -29,10 +29,13 @@ import {
 // custo; a de `operacao_tipo_mes`, a operação) só vai ao banco, NUNCA ao log nem ao e-mail: a amostra usa só item COM número.
 
 export const TIPO_ALARME_SOMBRA = 'sombra_api' as const
+/** As 4 bases conferidas por ESTE arquivo (a sombra principal e a da Operação). O `demonstrativo` (v6.6.4) é `BaseSombra`
+ *  para alarme/rótulo, mas tem regeneração e conferência próprias em `../demonstrativo/conferencia.ts`. */
 export const BASES_SOMBRA = ['fluxo', 'centro', 'contas-receber', 'operacao'] as const
+export type BaseSombraConferida = (typeof BASES_SOMBRA)[number]
 
 /** De qual regeneração cada base depende. */
-export const REGENERACAO_DA_BASE: Record<BaseSombra, TipoRegeneracaoSombra> = {
+export const REGENERACAO_DA_BASE: Record<BaseSombraConferida, TipoRegeneracaoSombra> = {
   fluxo: 'principal', centro: 'principal', 'contas-receber': 'principal', operacao: 'operacao',
 }
 
@@ -193,7 +196,7 @@ export interface SaudeLida {
   agora: number
   regeneracao: Record<TipoRegeneracaoSombra, RegeneracaoLida[]>
   /** Instante (ms) da última conferência da base; `null` = nunca. */
-  conferencias: Record<BaseSombra, number | null>
+  conferencias: Record<BaseSombraConferida, number | null>
   /** Última promoção de cada base com chave `api` (0325). `[]` = nenhuma base em `api`; `null` = a chave `promocao` não veio
    *  ou não é lista (ILEGÍVEL: nenhum alarme de promoção abre nem resolve). */
   promocao: PromocaoLida[] | null
@@ -209,9 +212,10 @@ export interface PromocaoLida {
   linhasAntes: number | null
 }
 
-/** As cinco bases da chave de fonte (`monde.sb_fonte`, 0325). */
+/** As seis bases da chave de fonte (`monde.sb_fonte`, 0325; o Demonstrativo entrou na v6.6.4). */
 export const BASES_FONTE: readonly BaseIngestao[] = [
   'lancamentos-movimentacao', 'lancamentos-aberto', 'contas-receber', 'lancamentos-centro-custo', 'lancamentos-operacao',
+  'demonstrativo-competencia',
 ]
 
 /** `promocao` não derruba a saúde, mas NUNCA vira "voltou a upload" por palpite (fail-open): chave ausente/não-array ou item
@@ -266,7 +270,7 @@ export function lerSaude(data: unknown): SaudeLida | null {
   const operacao = lerRegeneracoes(o.operacao)
   const conf = objeto(o.conferencias)
   if (agora === null || principal === null || operacao === null || !conf) return null
-  const conferencias = {} as Record<BaseSombra, number | null>
+  const conferencias = {} as Record<BaseSombraConferida, number | null>
   for (const base of BASES_SOMBRA) {
     const v = conf[base]
     if (v === null || v === undefined) { conferencias[base] = null; continue }
