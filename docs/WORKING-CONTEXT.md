@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-17 (v6.6.4 fechada, PR #328 draft: 0326–0330 aplicadas; chave do Demonstrativo em upload; 6 resíduos de 2026 sem causa aguardam o Yan; v6.6.3 em produção).
+Última atualização: 2026-12-18 (v6.6.4 em produção desde 18/12 12:09; conferência do Demonstrativo: 2 causas com regra aguardam o OK do patch, 3 resíduos sem causa aguardam o Yan).
 
 ---
 
@@ -48,36 +48,48 @@ Banco na **0330** (da v6.6.4), livre **0331**. ADR livre **0190** (0189 = v6.6.4
   **Preso à credencial ATUAL (compartilhada):** ao trocar pela credencial própria, cadastrar de novo com ela e remover
   este (o Monde desativa após 10 entregas esgotadas seguidas).
 
-## Fechada, aguardando merge — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (PR #328 draft, 17/12)
+## Em produção — v6.6.4 "Fonte API, etapa 4: Demonstrativo remontado" (PR #328, mergeado 18/12 às 12:09)
 
 Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-4_Fonte_API_Demonstrativo.md` · ADR-0189 · spec
 `docs/specs/v6-6-4-m4-m6-desenho.md`.
 - **Migrations:** **0326**–**0330**, todas aditivas e APLICADAS em 17/12.
 - **Numeração:** banco na **0330**, livre **0331**; ADR livre **0190**.
-- **Worktree:** `.claude/worktrees/feat+v6-6-4-fonte-api-demonstrativo`.
+- **Deploy:** Vercel concluído 18/12 às 15:11 UTC.
 
 - O Demonstrativo por competência é remontado pela API em três blocos: categorias do espelho de contas com 18 regras,
   venda com cancelados e reembolsos. A sombra tem cron próprio (`monde-sb-demonstrativo`, minuto 44) e **corta no dia**,
   como o upload (0329).
 - A chave fica sob `vw_dre_competencia` e os 4 leitores, **em `upload`**: nenhuma tela mudou.
 - **Leituras:** passo do tick **vendas-produto**, com passada de reembolsos dividida com cursor (execução da D7).
-- **Conferência:** diária no `contas-conferencia`.
-- **Hoje (estado local):** espelhos completos (40.713 produtos; 10.298 reembolsos); regeneração completa.
-- **Conferência real (19:18 UTC):**
-  - 2024–25: 34 na lista nominal (0330, D3);
-  - 2026 fechado: **6 reais sem causa** (Σ|dif| ≈ R$ 2 mil; tabela no out-briefing §5);
-  - dez/2026: 0 real.
-- **Gates:** tsc/lint/build verdes; `npm test` final 3.451 verdes, só `oraculo-demonstrativo` vermelho (fixture perdida
-  desde a v6.0.0); `schema-baseline` 16/16. Rodadas anteriores sob carga tiveram o 57014 antigo do `rpc-contrato`
-  (Marketing/Geral prejuízos), sem relação com a versão.
+- **Conferência:** diária no `contas-conferencia`. O critério D2 (2 semanas sem divergência real nova) conta a partir do deploy.
+
+**Conferência de 18/12 (só leitura, upload de 17/12 às 16:53 em SP, regeneração 25):** 5 reais, 15 em trânsito,
+34 na lista nominal. A investigação pós-merge achou **duas causas com regra**, provadas contra o upload:
+- **Desconto de produto operação** (`kind = 'operation'`): o valor total da operação já vem líquido do desconto, que o
+  upload não repete na linha Desconto (como a Taxa de Serviço). Excluindo, **35/35 meses batem** (hoje 28/35).
+  - Explica jul/26 (−21.846,44, real), mai/26 (−15.495,25) e jun/26 (−1,58). Mai e jun aparecem como trânsito, mas
+    a diferença é estável desde a 1ª medição: o trânsito do bloco da venda mascara enquanto houver item do mês relido.
+  - Explica também 4 linhas da lista nominal de 2024–25 (abr/24 −536; jul/24 −1.257,67; set/24 −4.989,32;
+    jul/25 −388).
+- **Carta de Crédito × `sale_payment`** fica fora no upload nos 2 meses em que existe: abr/24 (−3,18, na lista nominal)
+  e mar/26 (−857, conta 201144).
+- **Sem causa pelos dados**, precisam de olho humano no Monde:
+  - Acréscimos Cobrados: set/26 +1.112,23 (faturas 221867 e 223625) e abr/26 +26,32 (fatura 207897). São de
+    natureza débito, mas há débito de fatura de cliente contando em 15 outros meses;
+  - Prejuízos set/26 +2,00: o upload tem R$ 2 que nenhuma conta da API tem;
+  - Apuração de Baixas C mar/26 +0,01 (conta 201300, fornecedor avulso).
 
 🔴 **Yan:**
-1. Merge do PR e depois `/pos-merge`.
-2. Decidir os 6 reais de 2026, um a um (causa → regra ou lista nominal `causa`). Sem isso, o alarme
-   `divergencia:demonstrativo` abre na 1ª conferência pós-deploy e a D2 não fecha.
+1. Autorizar o patch com as 2 regras (Desconto sem produto operação; Carta de Crédito × `sale_payment` em
+   `dem_regra_exclusao`). Rota C, migration aditiva. Sem ele o alarme `divergencia:demonstrativo` fica aberto e a D2
+   não fecha.
+2. Decidir os 3 sem causa (Acréscimos set/abr, Prejuízos set, Apuração mar): causa achada no Monde, ou lista nominal
+   por decisão. A D3 pede causa para 2026.
 3. Ligar a chave só depois das 2 semanas da D2: `node scripts/monde/fonte-base.mjs --base demonstrativo-competencia`.
-4. Raiz atrasada: `git pull --ff-only` no checkout raiz.
+4. Raiz e worktree (a sessão isolada não alcança a raiz), depois do merge do PR de pós-merge, na raiz:
+   `git pull --ff-only`, `git worktree remove .claude/worktrees/feat+v6-6-4-fonte-api-demonstrativo --force`,
+   `git worktree prune` e `git branch -d feat/v6-6-4-fonte-api-demonstrativo docs/pos-merge-v6-6-4`.
 
 ## Em produção — v6.6.3 "Fonte API, etapa 3: bases financeiras" (PR #323, mergeado 16/12 às 15:58)
 
