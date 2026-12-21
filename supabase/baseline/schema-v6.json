@@ -42,6 +42,13 @@
       "schedule": "*/15 * * * *",
       "username": "postgres"
     },
+    "monde-pessoas": {
+      "active": false,
+      "database": "postgres",
+      "hash_comando": "74950de40aec2a177ea929709c9555644bd198c4fd47424b6b3c50d290984bcd",
+      "schedule": "1,16,31,46 * * * *",
+      "username": "postgres"
+    },
     "monde-reconciliacao-1": {
       "active": true,
       "database": "postgres",
@@ -752,6 +759,118 @@
       "security_definer": true,
       "volatilidade": "VOLATILE"
     },
+    "monde.mascarar_documento(text)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "17fbe0658626b489e8e32f798583f69b517010dc9b3bf362bd17b5dff2036edf",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "text",
+      "security_definer": false,
+      "volatilidade": "IMMUTABLE"
+    },
+    "monde.pessoa_como_upload(uuid, text)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "49d0f4b123d80d3e539155569249548d50098573ed9ccfcef72c315b8b063b59",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": false,
+      "volatilidade": "STABLE"
+    },
+    "monde.pessoa_fiscal(jsonb)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "be59360689886df4af3784a18521764ddfbd5c30799b0144c9c775d5c2eecefe",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": false,
+      "volatilidade": "STABLE"
+    },
+    "monde.pessoa_resolver(text[])": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "6ff59c49d841cf447435d46b4c8773d17b921886b85ad1e582b5d9a0a431b1cb",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "record",
+      "security_definer": false,
+      "volatilidade": "STABLE"
+    },
+    "monde.pessoa_upsert(jsonb, bigint)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "55ba6b2b86b83c132af10574bae49e9cf09951f2dc493356b74a1498b5042566",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": false,
+      "volatilidade": "VOLATILE"
+    },
+    "monde.pessoa_vincular_auto()": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "0c8545a073b16450be74be2c329f1b844226bb2b0e334cfed01ec0312ff0f6a1",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": false,
+      "volatilidade": "VOLATILE"
+    },
+    "monde.pessoa_vinculo_item(text)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "62e7442ac9542c3337c38e18fc2ae5523e2972b68f7614870fd50762dc2e7ad7",
+      "linguagem": "sql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": false,
+      "volatilidade": "STABLE"
+    },
     "monde.sb_copiar_base(text)": {
       "acl": {
         "postgres": {
@@ -808,6 +927,22 @@
       },
       "dono": "postgres",
       "hash_corpo": "d3341a7f3674599736c1e42d0bca46a78fce557f506d3a55943ef5f1bcc7680c",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "monde.sb_fonte_definir_pessoas(text, text, boolean)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "cc653a543e37252cdd16793f31a2d7bf6447ddb98d9641475048aca30c18d2fa",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -2023,7 +2158,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "ec7b4aec906dff648a53b41bcde034f207e1442a92b8a597035bff7ace98b393",
+      "hash_corpo": "58261d25795e6101df4c9c10a198c2bea670eba58c385b72f19d356ac17120e5",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -2855,6 +2990,72 @@
       "security_definer": true,
       "volatilidade": "STABLE"
     },
+    "public.faturamento_pessoa_candidatos(text, integer)": {
+      "acl": {
+        "authenticated": {
+          "EXECUTE": false
+        },
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "a0d66dfa8b058e6f1c89925b6b8e9be8ab979610dec70bb7f76e8b2784c8d1a9",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
+    "public.faturamento_vinculo_definir(text, uuid)": {
+      "acl": {
+        "authenticated": {
+          "EXECUTE": false
+        },
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "e19f3a62848be551abb6d0ceadbe7f7c47606cfc8844b273442ee639c74005a5",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.faturamento_vinculos()": {
+      "acl": {
+        "authenticated": {
+          "EXECUTE": false
+        },
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "f3bf8fa9b40154eb82faafb5739f099c1727e58ac3d6a13b14cf435950d92920",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
     "public.fonte_bases()": {
       "acl": {
         "authenticated": {
@@ -2871,7 +3072,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "290f31b0991564c08d98cb17487a3f550d0570cdf431bf5af9907ac7f6fec044",
+      "hash_corpo": "5e0457da7ae9d46ce3d99fa6cadaa3d6e08aa6ddd591c2a2adf9742208597ac9",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -6240,6 +6441,44 @@
       "security_definer": true,
       "volatilidade": "VOLATILE"
     },
+    "public.monde_cidade_gravar(jsonb)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "d40aca30821a65a59dcb623088f57ae6c67a7476c42ce92747cc7830e0c175f4",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_cidade_pendentes(integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "bdbda71b84fede64322d8e76a9deb9080954b76b673ee10d722b3f1b2b2dade0",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
     "public.monde_comparacao_mensal(date, date)": {
       "acl": {
         "authenticated": {
@@ -6987,6 +7226,82 @@
       "security_definer": true,
       "volatilidade": "STABLE"
     },
+    "public.monde_pessoa_aplicar(jsonb, uuid[], timestamp with time zone)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "fb87f414b97a34f2d34c1aa525411c28aedc64b92edae2dbbdbfebd3aa83433b",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_pessoa_cron_definir(boolean)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "ef9bde2cba745f4d18d134e274c865edec54c4af073a7f334ccf45e77c9bf696",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_pessoa_fechar_passada(bigint, integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "1e3faa31cf8a1776ec3749ef05c980889f3204c1fc00f5aae874f08081f9cbaa",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_pessoa_gravar(jsonb, bigint)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "4c9a40ec088e6bb00ae132d98a160082e03d005b3954e7a6570ee4a037e2d234",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
     "public.monde_pessoa_obter(uuid[])": {
       "acl": {
         "postgres": {
@@ -7005,6 +7320,25 @@
       "retorno": "jsonb",
       "security_definer": true,
       "volatilidade": "VOLATILE"
+    },
+    "public.monde_pessoa_pendencias(integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "01710a08cbefe592f2fd7c09e56c837d1c8701cd992ac0e9e89619d2b3e3befe",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
     },
     "public.monde_pessoa_registrar(jsonb)": {
       "acl": {
@@ -7092,7 +7426,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "f2b7751953ad31d4be64f25d960d405944f4b7a886f5d4cb8d61ac456a489595",
+      "hash_corpo": "19d2f4a28d9d9e6be36307dbbe6a81e1a0fa263718d4b473be46f9c85e3d25b5",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -7158,6 +7492,25 @@
       "security_definer": true,
       "volatilidade": "VOLATILE"
     },
+    "public.monde_sb_conferir_pessoas()": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "29ef6eacb55db4c5e0fd036e870fddacc6eed6ce2040f01e85feb229e368548e",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
+    },
     "public.monde_sb_dem_ano_fechado()": {
       "acl": {
         "postgres": {
@@ -7187,7 +7540,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "b6a0254f95ccd8e4a0a217f6a4c0dcdafe593edd5372a3e4d6afc872c0c9bc75",
+      "hash_corpo": "836a5a90c6494f41bc46f991df0cf9583a6cb4946143be31a1bebbe1ed015b42",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -7320,7 +7673,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "36c097d0dda20e3c1e6bf2aaeea940eef1dbce2e6424e9c42d620951cac73496",
+      "hash_corpo": "0467fc55fb25ce2db0a522481d916c70e9978b5cb0eda72f36a67ae2778e8f20",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -7665,7 +8018,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "3c4805514a777044161421ad96fdc99adb9d0882fa7bdefc86d38ef6bcbfcce2",
+      "hash_corpo": "c5ffcfcd411fead9688a973d9f3bab49147fcde6a6ca5bc31037fe07227fdb40",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -11389,6 +11742,71 @@
       "indices": {
         "cliente_corporativo_pkey": "CREATE UNIQUE INDEX cliente_corporativo_pkey ON app.cliente_corporativo USING btree (id)",
         "uq_cliente_corp_empresa_norm": "CREATE UNIQUE INDEX uq_cliente_corp_empresa_norm ON app.cliente_corporativo USING btree (app.norm_nome(empresa))"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "app.cliente_pessoa_vinculo": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "chave": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "definido_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "definido_por": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "origem": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "pessoa_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        }
+      },
+      "constraints": {
+        "cliente_pessoa_vinculo_origem_check": "CHECK (origem = ANY (ARRAY['auto'::text, 'manual'::text]))",
+        "cliente_pessoa_vinculo_pkey": "PRIMARY KEY (chave)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "cliente_pessoa_vinculo_pkey": "CREATE UNIQUE INDEX cliente_pessoa_vinculo_pkey ON app.cliente_pessoa_vinculo USING btree (chave)",
+        "ix_cliente_pessoa_vinculo_pessoa": "CREATE INDEX ix_cliente_pessoa_vinculo_pessoa ON app.cliente_pessoa_vinculo USING btree (pessoa_id)"
       },
       "policies": {},
       "rls_forcado": false,
@@ -16459,6 +16877,76 @@
       "tipo": "tabela",
       "triggers": {}
     },
+    "monde.cidade": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "ibge": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "lido_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "nome": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "pais": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "uf": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        }
+      },
+      "constraints": {
+        "cidade_pkey": "PRIMARY KEY (id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "cidade_pkey": "CREATE UNIQUE INDEX cidade_pkey ON monde.cidade USING btree (id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
     "monde.conta": {
       "acl": {
         "postgres": {
@@ -18494,6 +18982,284 @@
       "dono": "postgres",
       "indices": {
         "pessoa_pkey": "CREATE UNIQUE INDEX pessoa_pkey ON monde.pessoa USING btree (id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.pessoa_api": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "bairro": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "celular": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "cep": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "cidade_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "uuid"
+        },
+        "codigo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "bigint"
+        },
+        "complemento": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "criado_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "timestamp with time zone"
+        },
+        "documento": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "email": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "endereco": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "faltas": {
+          "default": "0",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "smallint"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "inscricao_estadual": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "inscricao_municipal": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "lido_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "mudou_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "nome": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "numero": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "passada": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "bigint"
+        },
+        "razao_social": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "telefone": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        },
+        "tipo": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "text"
+        }
+      },
+      "constraints": {
+        "pessoa_api_pkey": "PRIMARY KEY (id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "pessoa_api_cidade_idx": "CREATE INDEX pessoa_api_cidade_idx ON monde.pessoa_api USING btree (cidade_id) WHERE (cidade_id IS NOT NULL)",
+        "pessoa_api_documento_idx": "CREATE INDEX pessoa_api_documento_idx ON monde.pessoa_api USING btree (documento) WHERE (documento IS NOT NULL)",
+        "pessoa_api_nome_idx": "CREATE INDEX pessoa_api_nome_idx ON monde.pessoa_api USING btree (nome)",
+        "pessoa_api_norm_nome_idx": "CREATE INDEX pessoa_api_norm_nome_idx ON monde.pessoa_api USING btree (app.norm_nome(nome))",
+        "pessoa_api_pkey": "CREATE UNIQUE INDEX pessoa_api_pkey ON monde.pessoa_api USING btree (id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.pessoa_pendencia": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "evento": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "marcado_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        }
+      },
+      "constraints": {
+        "pessoa_pendencia_pkey": "PRIMARY KEY (id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "pessoa_pendencia_marcado_idx": "CREATE INDEX pessoa_pendencia_marcado_idx ON monde.pessoa_pendencia USING btree (marcado_em, id)",
+        "pessoa_pendencia_pkey": "CREATE UNIQUE INDEX pessoa_pendencia_pkey ON monde.pessoa_pendencia USING btree (id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.pessoa_visto": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "uuid"
+        },
+        "passada": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "bigint"
+        }
+      },
+      "constraints": {
+        "pessoa_visto_pkey": "PRIMARY KEY (passada, id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "pessoa_visto_pkey": "CREATE UNIQUE INDEX pessoa_visto_pkey ON monde.pessoa_visto USING btree (passada, id)"
       },
       "policies": {},
       "rls_forcado": false,
@@ -24929,7 +25695,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0331",
+  "ultima_migration": "0332",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {

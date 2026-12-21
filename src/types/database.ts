@@ -404,6 +404,15 @@ export type Database = {
       estante_remover_livro: { Args: { p_id: number }; Returns: Json }
       excluir_cliente_corp: { Args: { p_id: number }; Returns: Json }
       fatura_emissao_existentes: { Args: { p_refs: string[] }; Returns: Json }
+      faturamento_pessoa_candidatos: {
+        Args: { p_busca: string; p_limite?: number }
+        Returns: Json
+      }
+      faturamento_vinculo_definir: {
+        Args: { p_empresa: string; p_pessoa_id?: string }
+        Returns: Json
+      }
+      faturamento_vinculos: { Args: never; Returns: Json }
       fonte_bases: { Args: never; Returns: Json }
       gerencial_desfazer_linha: { Args: { p_diario_id: number }; Returns: Json }
       gerencial_desfazer_lote: { Args: { p_lote: number }; Returns: Json }
@@ -934,6 +943,8 @@ export type Database = {
       monde_cabecalho_registrar: { Args: { p_cabecalhos: Json }; Returns: Json }
       monde_catalogo_obter: { Args: never; Returns: Json }
       monde_catalogo_registrar: { Args: { p_produtos: Json }; Returns: number }
+      monde_cidade_gravar: { Args: { p_itens: Json }; Returns: Json }
+      monde_cidade_pendentes: { Args: { p_limite: number }; Returns: Json }
       monde_comparacao_mensal: {
         Args: { p_from: string; p_to: string }
         Returns: Json
@@ -1056,7 +1067,21 @@ export type Database = {
         Returns: Json
       }
       monde_ingest_status: { Args: never; Returns: Json }
+      monde_pessoa_aplicar: {
+        Args: { p_excluidos: string[]; p_inicio_leitura: string; p_itens: Json }
+        Returns: Json
+      }
+      monde_pessoa_cron_definir: { Args: { p_ativo: boolean }; Returns: Json }
+      monde_pessoa_fechar_passada: {
+        Args: { p_paginas: number; p_passada: number }
+        Returns: Json
+      }
+      monde_pessoa_gravar: {
+        Args: { p_itens: Json; p_passada: number }
+        Returns: Json
+      }
       monde_pessoa_obter: { Args: { p_ids: string[] }; Returns: Json }
+      monde_pessoa_pendencias: { Args: { p_limite: number }; Returns: Json }
       monde_pessoa_registrar: { Args: { p_pessoas: Json }; Returns: number }
       monde_refresh_mv: { Args: never; Returns: undefined }
       monde_sb_ciclo: { Args: never; Returns: Json }
@@ -1065,6 +1090,7 @@ export type Database = {
         Returns: Json
       }
       monde_sb_conferir: { Args: { p_base: string }; Returns: Json }
+      monde_sb_conferir_pessoas: { Args: never; Returns: Json }
       monde_sb_conferir_operacao: { Args: never; Returns: Json }
       monde_sb_fonte_definir: {
         Args: {
