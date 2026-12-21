@@ -142,8 +142,11 @@ Spec §1:
 ### Gates (fechamento)
 - `npx tsc --noEmit` e `npm run lint`: limpos.
 - `npm run build`: verde.
-- `npm test`: **3.521 verdes, 6 pulados**. Único vermelho: `oraculo-demonstrativo.test.ts`, por ENOENT da fixture
-  `demonstrativo-cru.xlsx`, perdida desde a v6.0.0 (vermelho conhecido).
+- `npm test` (rodada final, 21/12 ~18:00 UTC): **3.526 verdes, 6 pulados, 1 vermelho + 1 arquivo vermelho**.
+  - Arquivo vermelho: `oraculo-demonstrativo.test.ts`, por ENOENT da fixture `demonstrativo-cru.xlsx`, perdida
+    desde a v6.0.0 (vermelho conhecido).
+  - Vermelho: "Rendimento potencial do float", por timeout 57014 em `get_operacoes_weddings` no banco. É a mesma
+    família dos timeouts antigos da rodada completa (§10) e passou isolado (4/4).
 - Depois das correções da revisão:
   - áreas tocadas 1.027/1.027;
   - contrato (`rpc-contrato`, casos novos do vínculo e de `fonte_bases`), `schema-baseline` e `bases-paridade`
@@ -158,7 +161,9 @@ Spec §1:
   - coluna "Pessoa no Monde", com todos "aguardando a 1ª leitura" (o espelho está vazio até o cron ser ligado);
   - aviso no rodapé enquanto a fonte for `upload`;
   - largura da tabela em tela normal e cheia.
-- O combobox só tem candidatos depois da 1ª releitura.
+- **A escolha manual só aparece depois da 1ª releitura.** Antes dela, todo cliente está em "aguardando a 1ª leitura"
+  e não tem "escolher" (`permiteEscolher`). Por isso o combobox e a volta do foco do teclado **não rodaram em
+  browser nenhum**, e a conferência deles fica para depois do deploy (§10, item 4.5).
 
 ## 7. Parecer da revisão
 
@@ -225,10 +230,12 @@ Corrigido em `1f1a8d22`:
   Salvar não tira o foco do campo (`readOnly` + `aria-disabled`). Alvo de clique de 24 px pelo `::after`, sem mudar
   a altura da linha.
 - **MÉDIO 1:** `gravar()` com `try/finally` (spinner eterno com sessão expirada).
-- **MÉDIO 2:** pessoa do webhook sem nome válido sai da fila como excluída, contada em `ignorados`. Cidade com forma
-  inesperada vira ausente. Antes, as duas viravam erro a cada tick.
+- **MÉDIO 2:** pessoa do webhook sem nome válido sai da fila como excluída, contada em `ignorados` e registrada
+  **uma vez** em `erros`, só com o id. Cidade com forma inesperada vira ausente. Antes, as duas viravam erro a cada
+  tick.
 - **MÉDIO 3:** rua, CEP, documento e telefone que chegam como número são coagidos. Antes, a pessoa sumia do espelho em
-  silêncio.
+  silêncio. Item da listagem fora da forma ainda fica de fora, mas agora o tick registra uma linha em `erros` com a
+  contagem (pedido do advisor, abaixo).
 - **MÉDIO 4:** o e-mail do alarme de Pessoas (assunto, título, linhas, amostra) fala de boleto e NF, não de tela.
 - **BAIXOS:**
   - 401/403 na lista não zera a passada;
@@ -242,6 +249,24 @@ Registrados:
 - Erro da conferência de Pessoas marca a execução inteira de `contas-conferencia` como `erro`, o mesmo acoplamento da
   sombra e do Demonstrativo.
 - `reembolso(id)` usa `encodeURIComponent` e não `caminhoPorId`. É seguro (uuid vindo do banco), mas inconsistente.
+
+### Advisor no fechamento (depois das correções)
+Pontos levantados e o que foi feito:
+- **A correção do MÉDIO 2 trocava um erro barulhento por exclusão calada.** Se o formato de `GET /people/{id}` fosse
+  diferente da lista, toda pessoa avisada pelo webhook sairia do espelho.
+  - Sondagem só GET em 21/12 18:01 UTC: a lista (50/50) e o detalhe (5/5) passam no schema da carga, e o detalhe vem
+    sem envelope. A saída tinha só contagens, nomes de campo e tipos.
+  - Mesmo assim, `ignorados > 0` agora vira uma linha em `erros` (o tick fica `erro` no Log de Ingestão), no webhook
+    e na passada.
+- **Os casos de contrato da aba passavam no vazio:** o espelho real está vazio, então nenhum item tinha `pessoa`.
+  - Ensaio revertido em 18:03 UTC, com duas pessoas e dois clientes fictícios.
+  - `faturamento_vinculos` (com um vínculo `auto` e um `manual`) e `faturamento_pessoa_candidatos` (2 linhas)
+    passam no Zod.
+  - O documento sai mascarado, e as chaves da pessoa são só nome, código, documento, cidade, UF e id.
+- **O Esc saía da escolha durante a gravação**, com o Cancelar travado. Corrigido: enquanto salva, o teclado do
+  combobox fica inerte, e só o Tab segue.
+- **O combobox e o foco nunca rodaram em browser.** Declarado no §6, e a conferência passou para depois do deploy
+  (§10).
 
 ### Auto-auditoria do orquestrador (depois das correções)
 - **Briefing × realidade:**
@@ -259,6 +284,9 @@ Registrados:
   decisões"). **Mudou o rumo:** gerou 4 perguntas extras (D10 confirmado, D5 × vínculo, campos da D7, nome nos
   documentos).
 - **Orquestrador, implementação:** a contagem fina não foi preservada (sessão compactada).
+- **Orquestrador, fechamento:** 1 consulta antes de declarar concluído. **Mudou o rumo:** 2 bloqueios (forma real de
+  `/people/{id}` e contrato com pessoa preenchida), 1 correção (Esc durante a gravação) e a conferência de teclado
+  declarada como não verificada (§7).
 - **Retornos dos subagentes:**
   - `revisor` (TS): "Advisor: nenhuma";
   - `revisor-db` 0331: "não consultei advisor";
@@ -292,6 +320,10 @@ Registrados:
       `1b18e1f6` no Monde. O formato do corpo só se confirma na 1ª entrega.
    3. **Export completo de Pessoas** no dia em que a 1ª releitura terminar (critério D5).
    4. **Vínculos manuais** na aba Cadastro, para os homônimos e os sem par.
+   5. **Conferir o teclado na escolha** (nunca exercitado em browser):
+      - Tab até "escolher", Enter, digitar, setas e Enter: o foco volta à linha;
+      - Esc e Cancelar também devolvem o foco à linha;
+      - durante "Salvando", o Esc não fecha.
 5. **D10:** abrir no Monde as faturas 221867, 223625 e 207897 (Acréscimos Cobrados). Os R$ 2,00 de Prejuízos (set/26)
    e os R$ 0,01 da Apuração (mar/26) seguem sem causa pelos dados. O alarme do Demonstrativo fica aberto.
 6. **Confirmar a classe `vinculo_auto`** (extensão técnica da D5): divergência entre o vínculo automático e o upload

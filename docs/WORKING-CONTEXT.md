@@ -40,6 +40,8 @@ Divergências briefing × repo e decisões técnicas: out-briefing §9.
   3. subir o export completo de Pessoas no dia em que a 1ª releitura terminar (~11 ticks);
   4. fazer os vínculos manuais na aba Cadastro;
   5. com a 1ª execução de Pessoas registrada, rodar `SELECT public.ingestao_expectativa_definir('monde-pessoas', true);`.
+  6. conferir o teclado na escolha da aba Cadastro (escolher, Esc, Cancelar devolvem o foco; Esc inerte ao salvar),
+     que nunca rodou em browser: a escolha só existe depois da 1ª releitura.
 - **🔴 Yan, sem prazo:**
   - **D10:** abrir as faturas 221867, 223625 e 207897. O alarme do Demonstrativo fica aberto com 4 reais sem causa,
     e a chave dele não liga.
