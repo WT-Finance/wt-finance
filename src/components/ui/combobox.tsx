@@ -145,6 +145,8 @@ export function Combobox<T>({
   }
 
   function aoTeclar(e: KeyboardEvent<HTMLInputElement>) {
+    // Salvando: nada de navegar, escolher ou sair (o Esc fecharia a escolha com o Cancelar travado). Tab segue normal.
+    if (desabilitado) return
     const n = opcoes.length
     if (e.key === 'ArrowDown') {
       e.preventDefault()

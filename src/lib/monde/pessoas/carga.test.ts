@@ -146,7 +146,7 @@ describe('passo 1 — pendências do webhook', () => {
     expect(r.orcamento_esgotado).toBe(true)
     expect(lista).not.toHaveBeenCalled()
   })
-  it('item sem nome: sai da fila como excluído, contado em ignorados, SEM erro (antes virava erro a cada tick)', async () => {
+  it('item sem nome: sai da fila como excluído, contado em ignorados, com UMA linha de erro só com o id (antes: erro eterno)', async () => {
     const { db, de } = criarDb({}, { monde_pessoa_pendencias: () => ({ ids: [UUID(1), UUID(2)], total: 2 }) })
     const { cliente } = criarCliente({ porId: (id) => (id === UUID(1) ? pessoa(1, { name: null }) : pessoa(2)) })
     const r = await rodar(db, cliente)
@@ -155,7 +155,9 @@ describe('passo 1 — pendências do webhook', () => {
     expect(a[0].args.p_excluidos).toEqual([UUID(1)])
     expect((a[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([UUID(2)])
     expect(r.webhook).toEqual({ pendentes: 2, lidos: 1, excluidos: 0, ignorados: 1 })
-    expect(r.erros).toEqual([])
+    expect(r.erros).toHaveLength(1)
+    expect(r.erros[0]).toContain(UUID(1))
+    expect(r.erros[0]).toMatch(/fora da forma/)
   })
   it('API fora do ar (5xx): para o tick, nada de passada', async () => {
     const { db } = criarDb({}, { monde_pessoa_pendencias: () => ({ ids: [UUID(1)], total: 1 }) })
@@ -365,6 +367,7 @@ describe('passo 3 — passada diária', () => {
     expect(r.passada.itens).toBe(1)
     expect(r.passada.ignorados).toBe(2)
     expect(r.erros.some((e) => /gravou 0/.test(e))).toBe(true)
+    expect(r.erros.some((e) => /2 item\(ns\) da listagem fora da forma/.test(e))).toBe(true)
   })
 
   it('erro de RPC não lança: vai para erros', async () => {

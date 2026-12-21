@@ -213,7 +213,7 @@ async function passoWebhook(op: OpcoesCargaPessoas, reserva: number, agora: () =
   const inicio = agora().toISOString()
   const itens: ItemPessoaApi[] = []
   const excluidos: string[] = []
-  let ignorados = 0
+  const foraDaForma: string[] = []
   let continuar = true
   for (const id of ids) {
     if (cliente.restaMs() <= reserva) { resumo.orcamento_esgotado = true; continuar = false; break }
@@ -223,7 +223,7 @@ async function passoWebhook(op: OpcoesCargaPessoas, reserva: number, agora: () =
       const item = mapearPessoa(obj)
       // Fora da forma (sem nome válido): a passada também o deixaria de fora e o apagaria do espelho. Sai da fila agora,
       // contado — antes ficava pendente para sempre e virava erro (e o tick, `erro`) a cada 15 min.
-      if (item === null) { excluidos.push(id); ignorados++ }
+      if (item === null) { excluidos.push(id); foraDaForma.push(id) }
       else itens.push(item)
     } catch (e) {
       if (e instanceof OrcamentoEsgotado) { resumo.orcamento_esgotado = true; continuar = false; break }
@@ -234,12 +234,19 @@ async function passoWebhook(op: OpcoesCargaPessoas, reserva: number, agora: () =
   }
 
   if (itens.length === 0 && excluidos.length === 0) return continuar
+  const ignorados = foraDaForma.length
   try {
     const r = objeto(await rpc(db, 'monde_pessoa_aplicar', { p_itens: itens, p_excluidos: excluidos, p_inicio_leitura: inicio }))
     resumo.webhook.lidos += itens.length
     resumo.webhook.excluidos += excluidos.length - ignorados
     resumo.webhook.ignorados += ignorados
     if (!r) resumo.erros.push('pessoas (webhook): retorno de monde_pessoa_aplicar ilegível.')
+    // VISÍVEL, uma vez (a pendência já saiu da fila — não vira erro eterno): se a forma do detalhe mudar, todo id avisado
+    // sairia do espelho calado. Só o id (uuid do Monde), nunca nome/documento.
+    if (ignorados > 0) {
+      const amostra = foraDaForma.slice(0, 5).join(', ')
+      resumo.erros.push(`pessoas (webhook): ${ignorados} pessoa(s) relida(s) fora da forma (sem nome válido ou id não-uuid) e tirada(s) do espelho: ${amostra}${ignorados > 5 ? ', …' : ''}.`)
+    }
     op.onLog?.(`pessoas: webhook: ${itens.length} lida(s), ${excluidos.length - ignorados} excluída(s), ${ignorados} fora da forma`)
   } catch (e) {
     resumo.erros.push(erroSeguro('pessoas (webhook)', e))
@@ -436,6 +443,10 @@ export async function executarCargaPessoas(op: OpcoesCargaPessoas): Promise<Resu
       if (e instanceof OrcamentoEsgotado) resumo.orcamento_esgotado = true
       else resumo.erros.push(erroSeguro('pessoas (passada)', e))
     }
+  }
+  // Visível uma vez por tick (o item segue fora do espelho; a passada do dia seguinte o conta de novo, se continuar assim).
+  if (resumo.passada.ignorados > 0) {
+    resumo.erros.push(`pessoas: ${resumo.passada.ignorados} item(ns) da listagem fora da forma (sem nome válido ou id não-uuid) ficaram de fora do espelho.`)
   }
   return resumo
 }
