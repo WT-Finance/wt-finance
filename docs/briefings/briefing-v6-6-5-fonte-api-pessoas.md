@@ -1,7 +1,11 @@
-# JANUS · Briefing v6.6.5 — Fonte API, etapa 5: Pessoas pela API — **PROPOSTA**
+# JANUS · Briefing v6.6.5 — Fonte API, etapa 5: Pessoas pela API — **APROVADA**
 
-> **Status: PROPOSTA em 18/12/2026.** D1–D11 estão abertas (§4). Quando o Yan responder, o agente grava o §4-bis
-> (que passa a valer sobre o §4) e o Yan abre a versão com `/nova-versao v6-6-5-fonte-api-pessoas`.
+> **Status: APROVADA em 21/12/2026.** O Yan respondeu D1–D11 por seleção. O §4-bis **vale sobre o §4**; o §4 fica como
+> registro da proposta escrita pelo agente em 18/12.
+> - **Divergem da recomendação:** D6 (homônimo só atrás da chave), D7 (Cadastro por id **nesta versão**, com tela),
+>   D8 (mais os webhooks de reembolsos), D10 (sem causa não aceita; as 5 linhas de 2024–25 serão apagadas, pelo Yan em
+>   TTY) e D11 (não mexer no upload).
+> - **Leituras do agente a confirmar** estão marcadas no §4-bis e repetidas no §8.
 
 **PATCH** da série "Fonte API" (v6.6.0 Vendas → v6.6.2 espelho de contas → v6.6.3 bases financeiras → v6.6.4
 Demonstrativo → **v6.6.5 Pessoas** → v7.0.0 desliga uploads).
@@ -14,7 +18,8 @@ Demonstrativo → **v6.6.5 Pessoas** → v7.0.0 desliga uploads).
 *Quinta etapa da série, antes da v7.0.0 desligar os uploads. A base de Pessoas passa a poder vir da API do Monde, em vez
 do upload manual. Ela é o cadastro com CPF/CNPJ, endereço e e-mail que o Faturamento Corporativo usa para emitir boleto,
 NF e cliente no Asaas. Como nas outras etapas: primeiro em sombra, conferida contra o upload; depois troca de fonte por
-chave reversível. Inclui as duas regras do Demonstrativo achadas no pós-merge da v6.6.4 (decisão de 18/12).*
+chave reversível. Diferente das outras etapas, uma tela muda já nesta versão: o Cadastro de Clientes ganha o vínculo
+com a pessoa do Monde (D7). Inclui as duas regras do Demonstrativo achadas no pós-merge da v6.6.4 (decisão de 18/12).*
 
 Referências obrigatórias:
 - `docs/investigacoes/2026-11-19-api-monde-v3-evolucao-e-bases-manuais.md`:
@@ -168,7 +173,8 @@ Referências obrigatórias:
 
 **Exceção a "nenhuma tela muda":** se a D6 aplicar a regra de homônimo também ao upload, o faturamento passa a escolher
 o cadastro de um homônimo de outro jeito já nesta versão, com a chave desligada. A D11 (guarda do upload) também muda o
-comportamento de hoje.
+comportamento de hoje. *(Proposta de 18/12. Com as respostas de 21/12, a única exceção é a tela do Cadastro de
+Clientes, D7 no §4-bis.)*
 
 **Fase B — troca de fonte, por chave reversível** (ato do Yan, fora de versão, quando o critério da D5 bater). Com a chave
 em `api`, o faturamento passa a ler o cadastro do Monde de até um dia atrás, em vez do último upload. Voltar é a mesma
@@ -239,6 +245,69 @@ chave.
   (Recomendo: **recusar a promoção se o arquivo tiver menos de 90% das linhas atuais**, como a guarda "encolheu" das
   outras bases, e tomar uma trava na promoção.)
 
+## 4-bis. Decisões do Yan (21/12, por seleção) — valem sobre o §4
+
+- **D1 — Fase A inteira, chave desligada e as regras do Demonstrativo.** Como recomendado.
+- **D2 — Só as 17 colunas de hoje**, mais id do Monde, tipo e data de criação. Nunca passaporte, nascimento, gênero,
+  nome da mãe, cartões, anexos, foto ou contatos; `rg_ie` só de empresa; sem payload cru.
+  - Obriga: lista fechada de colunas no espelho, com sonda estática (molde de `lista-fechada-centro-custo.test.ts`).
+    A carga descarta o resto antes de gravar.
+- **D3 — Uma passada completa por dia, em fatias.** Obriga: checkpoint ao Yan se a M2 mostrar que não cabe no mapa de
+  minutos.
+- **D4 — Ligar `people.changed` e `people.deleted`.** Obriga: a rota `/api/monde/webhook` aceita os eventos de Pessoas
+  e só marca pendência. O cadastro no Monde é ato do Yan, depois do deploy.
+- **D5 — Export completo no dia da 1ª passada, depois 2 semanas nos nomes que o faturamento consulta.**
+  - **População medida em 21/12:** 68 nomes faturados em produção (62 estão no Cadastro, 6 fora), mais os clientes
+    do Cadastro com par.
+  - **Obriga, por causa da D7** *(leitura do agente, a confirmar)*: a conferência compara **o que o faturamento
+    receberia com a chave ligada**, ou seja, pelo id para quem tem vínculo e pelo nome para os demais.
+  - **Classe própria para vínculo manual** *(leitura do agente, a confirmar)*: se o vínculo manual escolhe uma pessoa
+    diferente da que o upload devolve pelo nome (homônimo ou sem par pelo nome), a diferença é "vínculo manual", não
+    divergência real. Sem essa classe, a chave nunca liga, e o "primeiro que aparece" do upload nem é estável.
+- **D6 — Regra fixa de homônimo só atrás da chave** *(diverge da recomendação)*.
+  - Com a chave em `upload`, o faturamento segue com "o primeiro que aparece", e boleto e NF não mudam.
+  - Obriga: a regra (cadastro completo primeiro; no empate, o mais recente) só vale no ramo `api`. Com a D7, ela só
+    decide para quem não tem vínculo por id.
+- **D7 — Ligar o Cadastro de Clientes por id do Monde nesta versão** *(diverge)*: vínculo automático com escolha
+  manual. O faturamento só cruza pelo id **quando a chave for ligada** (pergunta extra de 21/12). O que obriga:
+  - **Vínculo automático:** quando o nome do Cadastro (`empresa`) acha **exatamente 1** pessoa no espelho.
+    - Roda depois que a 1ª passada completa terminar, porque os ids só existem a partir dela; por isso não é `UPDATE`
+      em migration.
+    - Pode rodar de novo e **nunca sobrescreve uma escolha manual**.
+  - **Escolha manual:** na aba Cadastro de `/financeiro/faturamento-corp`, para homônimos e sem par pelo nome (hoje 2
+    e 52).
+    - O gate é o mesmo da tela (`financeiro/faturamento-corp`), que hoje já recebe as 17 colunas por
+      `buscar_pessoas`, então não abre dado novo.
+    - Campos mostrados na escolha *(leitura do agente, a confirmar)*: nome, código do Monde, CPF/CNPJ com máscara
+      parcial e cidade/UF.
+    - **É a exceção a "nenhuma tela muda"** e pede `verificador-visual` no fechamento.
+  - **A ligação planilha → Cadastro continua pelo nome.** O id vale só para quem está no Cadastro (62 dos 68
+    faturados); os 6 de fora seguem pelo nome.
+  - **Pessoa vinculada que some do Monde:** a emissão **falha fechada**, como hoje quando a RPC erra. Nunca cai calada
+    para o nome.
+  - **Com a chave em `upload`, nada muda no faturamento.**
+- **D8 — Gravar só o que mudou, mais os webhooks `refunds.changed` e `refunds.deleted`** *(diverge)*.
+  - A leitura de um reembolso só (`GET /refunds/{id}`) existe na API.
+  - Obriga: o webhook marca o reembolso como pendente e o tick relê só ele.
+  - A passada completa **segue de hora em hora até a 1ª entrega de `refunds.*` ser vista**, porque o cadastro é ato do
+    Yan depois do deploy. Só então cai para uma por dia.
+  - Isso substitui a D7 da v6.6.4; a ADR-0190 registra.
+- **D9 — Incluir a correção do trânsito.** Como recomendado.
+- **D10 — "Investigar; sem causa não aceitar"** (resposta escrita do Yan, confirmada em 21/12 "como está").
+  - **Os 3 resíduos de 2026 seguem como divergência real** e nada entra na lista nominal.
+  - O alarme `divergencia:demonstrativo` fica aberto e **mudo** para divergência nova, que só aparece na tela de
+    alarmes. A chave do Demonstrativo não liga até haver causa.
+  - **Quem investiga:** o Yan ou a controladoria abre as 3 faturas no Monde; os +2,00 de Prejuízos e o +0,01 da
+    Apuração o agente investiga pelos dados na M2.
+- **D10, as 5 linhas de 2024–25 — Apagar** (Yan em TTY, 21/12).
+  - Obriga: migration **destrutiva** própria, escrita na pasta só na hora de aplicar. Isso só acontece **depois** de as
+    regras estarem aplicadas e de uma regeneração mostrar diferença zero nas 5 linhas.
+  - O agente prepara o pré-voo e o comando; o Yan roda `npm run db:migrate -- --destrutiva`.
+- **D11 — Não mexer no upload** *(diverge)*. Nem limite de tamanho nem trava.
+  - Obriga: a sombra e a conferência convivem com a promoção sem trava. O `TRUNCATE` bloqueia a leitura até o commit,
+    e a conferência registra o `carregado_em` que leu.
+  - A validação fraca do upload fica como risco aceito até a v7.0.0.
+
 ## 5. Riscos que quebram em silêncio (viram teste ou conferência)
 
 1. **Ordem alfabética com cursor:** pessoa renomeada no meio da passada muda de lugar e pode ser lida duas vezes ou
@@ -256,35 +325,51 @@ chave.
 9. **Dado pessoal:** nada de nome, CPF, e-mail ou telefone em medição commitada, log, mensagem de erro ou amostra de
    alarme. A amostra usa o código da pessoa no Monde. O **cursor** da paginação também é dado pessoal (é o nome em
    base64): não vai para log nem para `ingest_control` em texto aberto sem necessidade. A sonda da M2 tem de omiti-lo.
-10. **Trava da promoção:** `promover_carga_pessoas` faz `TRUNCATE` sem trava. A sombra e a conferência não podem ler a
-    base no meio da troca (D11).
+10. **Promoção sem trava (D11: fica assim):** `promover_carga_pessoas` faz `TRUNCATE` sem trava. A conferência não
+    pode concluir nada de uma leitura feita durante a troca: ela registra o `carregado_em` que leu e refaz se ele
+    mudou no meio.
 11. **Demonstrativo:** as duas regras zeram a diferença de 5 linhas da lista nominal (4 pela regra 1, 1 pela regra 2).
     Uma linha da lista sem diferença não pode gerar alarme nem "real".
-    A conferência continua casando a lista nominal só por diferença igual ao centavo.
+    A conferência continua casando a lista nominal só por diferença igual ao centavo. A remoção (D10) só vem depois
+    de uma regeneração com as regras aplicadas mostrar diferença zero nas 5 linhas.
+12. **Vínculo manual sobrescrito (D7):** o vínculo automático roda de novo a cada passada e nunca toca num vínculo
+    escolhido à mão. A origem do vínculo (automático × manual) fica registrada.
+13. **Pessoa vinculada excluída no Monde (D7):** `people.deleted` ou a regra das duas passadas tira a pessoa do
+    espelho. O cliente fica sinalizado na tela do Cadastro, e a emissão com a chave ligada falha fechada.
+14. **Alarme mudo (D10):** com os 3 resíduos sem causa, `divergencia:demonstrativo` fica aberto, e divergência nova do
+    Demonstrativo não manda e-mail. Quem acompanha é a tela de alarmes e a conferência diária.
+15. **Webhooks como sinal, não como verdade (D4, D8):** entrega perdida não pode deixar dado velho para sempre. A
+    passada completa diária continua sendo a rede.
 
 ## 6. Missões (proposta — validar em plan mode)
 
 | # | Missão | Saída |
 |---|---|---|
-| M1 | Briefing aprovado (D1–D11 respondidas, §4-bis) | — |
-| M2 | Sondagem só leitura e `GET`: (a) páginas e tempo de uma passada completa de `/people`, medida em janela livre; (b) mapeamento das 17 colunas × API, com paridade nos 199 clientes do Cadastro (só contagens); (c) volume de `/cities` para o cache; (d) formato do evento `people.changed` na documentação; (e) encaixe da D3 no mapa de minutos | checkpoint ao Yan **só se a D3 não couber** |
-| M3 | Demonstrativo: as 2 regras (`CREATE OR REPLACE` a partir do **catálogo vivo** + `INSERT` na regra), mais D8–D10 conforme respostas; ensaio curto à noite; prova 35/35 e 18/18 | migration aditiva |
-| M4 | Migration aditiva: espelho de Pessoas (tabelas, gravação só do que mudou, passada/cursor, cache de cidades), sombra/visão de fonte, conferência e alarme, chave desligada | banco |
-| M5 | Carga: passada em fatias (D3) e webhook `people.changed` na rota existente (D4) | código |
-| M6 | `buscar_pessoas` atrás da chave sem mudar o contrato, regra de homônimo (D6), guarda e trava do upload (D11) | código |
-| M7 | Upload de gabarito pelo Yan (D5), medição real, revisores, gates, fechamento | PR |
+| M1 | Briefing aprovado (D1–D11 respondidas, §4-bis) | ✅ 21/12 |
+| M2 | Sondagem só leitura e `GET`: (a) páginas e tempo de uma passada completa de `/people`, medida em janela livre; (b) mapeamento das 17 colunas × API, com paridade nos nomes faturados e no Cadastro (só contagens); (c) volume de `/cities` para o cache; (d) formato dos eventos `people.*` e `refunds.*` e a leitura `GET /refunds/{id}`; (e) encaixe da D3 no mapa de minutos; (f) investigação pelos dados dos +2,00 de Prejuízos e do +0,01 da Apuração (D10) | checkpoint ao Yan **só se a D3 não couber** |
+| M3 | Demonstrativo: as 2 regras (`CREATE OR REPLACE` a partir do **catálogo vivo** + `INSERT` na regra), gravação só do que mudou nos reembolsos e webhook `refunds.*` com a passada caindo para 1/dia só após a 1ª entrega (D8), correção do trânsito (D9); ensaio curto à noite; prova 35/35 e 18/18. Depois de aplicadas e regeneradas: destrutiva das 5 linhas, pelo Yan em TTY (D10) | migration aditiva + destrutiva (Yan) |
+| M4 | Migration aditiva: espelho de Pessoas com lista fechada de colunas (D2) e gravação só do que mudou, passada/cursor, cache de cidades, vínculo Cadastro × pessoa com origem automático/manual (D7), sombra/visão de fonte, conferência com a classe "vínculo manual" (D5) e alarme, chave desligada | banco |
+| M5 | Carga: passada diária em fatias (D3), webhooks `people.*` na rota existente (D4) e vínculo automático depois de cada passada completa (D7) | código |
+| M6 | `buscar_pessoas` atrás da chave sem mudar o contrato; no ramo `api`, cruza por id para quem tem vínculo e aplica a regra de homônimo aos demais (D6, D7); escolha manual da pessoa na aba Cadastro (D7) | código + UI |
+| M7 | Upload de gabarito pelo Yan (D5), medição real, revisores (incl. `verificador-visual` pela aba Cadastro), gates, fechamento | PR |
 
 ## 7. Fora desta versão
 
-- Ligar a chave (Fase B): ato do Yan, depois do critério da D5.
-- Ligar o Cadastro de Clientes por id do Monde (D7).
+- Ligar a chave (Fase B): ato do Yan, depois do critério da D5. É ela que faz o faturamento cruzar pelo id (D7).
+- Guarda de tamanho e trava no upload de Pessoas (D11: não mexer); a validação fraca fica como risco aceito até a v7.0.0.
 - Desligar os uploads (v7.0.0); escrita ou conciliação pela API.
-- Ligar a chave do Demonstrativo: o relógio de 2 semanas só começa com esta versão em produção e as decisões da D10.
+- Ligar a chave do Demonstrativo: só depois de haver causa para os 3 resíduos de 2026 (D10) e das 2 semanas do critério.
 
 ## 8. Ações do Yan
 
-1. Responder D1–D11.
+1. ✅ D1–D11 respondidas (21/12). Confirmar as leituras do agente marcadas no §4-bis: a classe "vínculo manual" e a
+   comparação pelo caminho da chave ligada (D5); os campos mostrados na escolha da pessoa (D7).
 2. Até a M2: abrir no Monde as 3 faturas dos Acréscimos Cobrados (221867, 223625, 207897) e dizer se há causa (D10).
 3. Fora da versão, mas antes da carga inicial: ver no painel da Supabase o Disk IO e a CPU do incidente de 17→18/12
    (19:00–07:00 em SP); e conferir a máquina do robô, que não subiu nenhuma base em 18/12.
-4. Depois da aprovação: mergear o PR deste briefing e abrir a versão com `/nova-versao v6-6-5-fonte-api-pessoas`.
+4. Mergear o PR deste briefing e abrir a versão com `/nova-versao v6-6-5-fonte-api-pessoas`.
+5. Durante a versão: rodar no terminal a migration destrutiva das 5 linhas, quando o agente entregar o comando (D10).
+6. Depois do deploy:
+   - cadastrar no Monde os webhooks `people.changed`, `people.deleted`, `refunds.changed` e `refunds.deleted` (D4, D8);
+   - subir o export completo de Pessoas no dia em que a 1ª passada terminar (D5);
+   - escolher na aba Cadastro a pessoa dos clientes sem vínculo automático (D7).
