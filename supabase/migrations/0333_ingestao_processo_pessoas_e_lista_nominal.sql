@@ -118,6 +118,8 @@ $$;
 ALTER FUNCTION public.ingestao_execucao_abrir(text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.ingestao_execucao_abrir(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ingestao_execucao_abrir(text) TO service_role;
+COMMENT ON FUNCTION public.ingestao_execucao_abrir(text) IS
+  'v6.0.0/M6 (lista ampliada na v6.6.0, na v6.6.2 e na v6.6.5): abre uma execução (status=em_curso) para um processo agendado conhecido (monde-incremental, monde-reconciliacao, cdi-mensal, ingestao-vigia, monde-vendas-produto, monde-vendas-conferencia, monde-contas, monde-contas-conferencia, monde-pessoas) e devolve o id (uuid) para a chamada seguinte a ingestao_execucao_concluir. SEM exigir_acesso no corpo POR DESENHO: chamada pela rota do cron/vigia (service_role), sem sessão de usuário; protegida só por GRANT, service_role-only.';
 
 -- ── expectativa do processo novo, INATIVA ────────────────────────────────────────────────
 INSERT INTO ingestao.expectativa (tipo, alvo, tolerancia, ativo, descricao)
@@ -151,15 +153,138 @@ BEGIN
 END;
 $$;
 
+-- ── Guard de EFETIVIDADE (revisor-db, molde 0314) ───────────────────────────────────────────
+-- Confere o CONJUNTO EXATO de literais dos dois CHECKs (de pg_get_constraintdef, em ordem COLLATE "C"), o ELSE false,
+-- que a função aceita `monde-pessoas` (assinatura provada por to_regprocedure) e que a expectativa nova existe inativa.
+-- Uma lista copiada à mão com um nome trocado ou um espaço a mais aborta aqui, com tudo revertido.
+DO $$
+DECLARE
+  v_exec_esperado text[] := ARRAY[
+    'cdi-mensal', 'ingestao-vigia', 'monde-contas', 'monde-contas-conferencia', 'monde-incremental',
+    'monde-pessoas', 'monde-reconciliacao', 'monde-vendas-conferencia', 'monde-vendas-produto'
+  ];   -- já em ordem COLLATE "C"
+  v_expec_esperado text[] := ARRAY[
+    'base', 'cdi-mensal', 'demonstrativo-competencia', 'ingestao-vigia', 'lancamentos-aberto',
+    'lancamentos-movimentacao', 'lancamentos-operacao', 'monde-contas', 'monde-contas-conferencia',
+    'monde-incremental', 'monde-pessoas', 'monde-reconciliacao', 'monde-vendas-conferencia', 'monde-vendas-produto',
+    'processo', 'vendas-produto'
+  ];   -- os literais do CASE inteiro ('processo'/'base' inclusive), em ordem COLLATE "C"
+  v_def  text;
+  v_lits text[];
+  v_proc regprocedure;
+  v_n    integer;
+BEGIN
+  SELECT pg_get_constraintdef(c.oid) INTO v_def
+    FROM pg_constraint c
+   WHERE c.conname = 'ingestao_execucao_processo_valido' AND c.conrelid = to_regclass('ingestao.execucao');
+  IF v_def IS NULL THEN
+    RAISE EXCEPTION 'patch pessoas: constraint ingestao_execucao_processo_valido ausente';
+  END IF;
+  v_lits := ARRAY(SELECT m.g[1] FROM regexp_matches(v_def, '''([^'']+)''', 'g') AS m(g) ORDER BY m.g[1] COLLATE "C");
+  IF v_lits IS DISTINCT FROM v_exec_esperado THEN
+    RAISE EXCEPTION 'patch pessoas: ingestao_execucao_processo_valido não tem EXATAMENTE os 9 processos (literais: %; def: %)', v_lits, v_def;
+  END IF;
+
+  SELECT pg_get_constraintdef(c.oid) INTO v_def
+    FROM pg_constraint c
+   WHERE c.conname = 'ingestao_expectativa_alvo_valido' AND c.conrelid = to_regclass('ingestao.expectativa');
+  IF v_def IS NULL THEN
+    RAISE EXCEPTION 'patch pessoas: constraint ingestao_expectativa_alvo_valido ausente';
+  END IF;
+  v_lits := ARRAY(SELECT m.g[1] FROM regexp_matches(v_def, '''([^'']+)''', 'g') AS m(g) ORDER BY m.g[1] COLLATE "C");
+  IF v_lits IS DISTINCT FROM v_expec_esperado THEN
+    RAISE EXCEPTION 'patch pessoas: ingestao_expectativa_alvo_valido não tem EXATAMENTE os literais esperados (literais: %; def: %)', v_lits, v_def;
+  END IF;
+  IF v_def !~ 'ELSE false' THEN
+    RAISE EXCEPTION 'patch pessoas: ingestao_expectativa_alvo_valido perdeu o ELSE false (fail-open): %', v_def;
+  END IF;
+
+  v_proc := to_regprocedure('public.ingestao_execucao_abrir(text)');
+  IF v_proc IS NULL THEN
+    RAISE EXCEPTION 'patch pessoas: public.ingestao_execucao_abrir(text) não encontrada';
+  END IF;
+  IF pg_get_functiondef(v_proc) NOT LIKE '%''monde-pessoas''%'
+     OR pg_get_functiondef(v_proc) NOT LIKE '%''monde-contas-conferencia''%'
+     OR pg_get_functiondef(v_proc) NOT LIKE '%''monde-vendas-produto''%'
+     OR pg_get_functiondef(v_proc) NOT LIKE '%''ingestao-vigia''%' THEN
+    RAISE EXCEPTION 'patch pessoas: ingestao_execucao_abrir não aceita os processos esperados';
+  END IF;
+
+  SELECT count(*) INTO v_n FROM ingestao.expectativa
+   WHERE tipo = 'processo' AND alvo = 'monde-pessoas' AND NOT ativo;
+  IF v_n <> 1 THEN
+    RAISE EXCEPTION 'patch pessoas: esperada 1 expectativa inativa de monde-pessoas, achei %', v_n;
+  END IF;
+END
+$$;
+
 COMMIT;
 
 NOTIFY pgrst, 'reload schema';
 
 -- ---------------------------------------------------------------------------
--- DOWN (manual, se precisar desfazer):
---   (A) recriar os dois CHECKs e o array de ingestao_execucao_abrir com os 8 processos (corpo da 0314), e
---       DELETE FROM ingestao.expectativa WHERE tipo = 'processo' AND alvo = 'monde-pessoas';
---       (antes, apagar as linhas de ingestao.execucao com processo = 'monde-pessoas', senão o ADD CONSTRAINT falha).
---   (B) reinserir as 5 linhas com o motivo/origem da 0330 (as linhas estão literalmente na 0330, ON CONFLICT DO NOTHING):
---       INSERT INTO monde.sb_lista_nominal_dem (competencia, grupo, descricao, diferenca, motivo, origem) SELECT … da 0330.
+-- DOWN (manual, se precisar desfazer) — mesma classe destrutiva: aplicação HUMANA em TTY. SQL literal (revisor-db):
+-- (A) volta aos 8 processos (corpo e comentário da 0314) e tira a expectativa; só passa se NÃO houver execução de
+--     monde-pessoas — apagá-las antes (são registros técnicos do tick, sem dado de pessoa), senão o ADD CONSTRAINT falha.
+-- (B) devolve as 5 linhas da lista nominal com o motivo/origem IDÊNTICOS aos da 0330 (linhas 17, 18, 23, 28 e 44).
+--     Só faça (B) se as regras 1 e 2 da 0331 também forem desfeitas: com elas no ar, essas linhas não casam nada.
+--
+--   BEGIN;
+--   SET LOCAL lock_timeout = '5s';
+--   DELETE FROM ingestao.execucao WHERE processo = 'monde-pessoas';
+--   DELETE FROM ingestao.expectativa WHERE tipo = 'processo' AND alvo = 'monde-pessoas';
+--   ALTER TABLE ingestao.execucao DROP CONSTRAINT IF EXISTS ingestao_execucao_processo_valido;
+--   ALTER TABLE ingestao.execucao ADD CONSTRAINT ingestao_execucao_processo_valido CHECK (
+--     processo IN (
+--       'monde-incremental', 'monde-reconciliacao', 'cdi-mensal', 'ingestao-vigia',
+--       'monde-vendas-produto', 'monde-vendas-conferencia',
+--       'monde-contas', 'monde-contas-conferencia'
+--     )
+--   );
+--   ALTER TABLE ingestao.expectativa DROP CONSTRAINT IF EXISTS ingestao_expectativa_alvo_valido;
+--   ALTER TABLE ingestao.expectativa ADD CONSTRAINT ingestao_expectativa_alvo_valido CHECK (
+--     CASE tipo
+--       WHEN 'processo' THEN alvo IN (
+--         'monde-incremental', 'monde-reconciliacao', 'cdi-mensal', 'ingestao-vigia',
+--         'monde-vendas-produto', 'monde-vendas-conferencia',
+--         'monde-contas', 'monde-contas-conferencia'
+--       )
+--       WHEN 'base' THEN alvo IN (
+--         'demonstrativo-competencia', 'vendas-produto', 'lancamentos-movimentacao',
+--         'lancamentos-aberto', 'lancamentos-operacao'
+--       )
+--       ELSE false
+--     END
+--   );
+--   CREATE OR REPLACE FUNCTION public.ingestao_execucao_abrir(p_processo text)
+--   RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+--   DECLARE
+--     v_id uuid;
+--   BEGIN
+--     IF p_processo IS NULL OR NOT (p_processo = ANY (ARRAY[
+--          'monde-incremental', 'monde-reconciliacao', 'cdi-mensal', 'ingestao-vigia',
+--          'monde-vendas-produto', 'monde-vendas-conferencia',
+--          'monde-contas', 'monde-contas-conferencia'
+--        ]::text[])) THEN
+--       RAISE EXCEPTION 'PROCESSO_INVALIDO: % não é um processo agendado conhecido (anexo v6.0.0/M6 §3)', p_processo
+--         USING ERRCODE = '22023';
+--     END IF;
+--     INSERT INTO ingestao.execucao (processo, status) VALUES (p_processo, 'em_curso') RETURNING id INTO v_id;
+--     RETURN v_id;
+--   END;
+--   $$;
+--   ALTER FUNCTION public.ingestao_execucao_abrir(text) OWNER TO postgres;
+--   REVOKE ALL ON FUNCTION public.ingestao_execucao_abrir(text) FROM PUBLIC, anon, authenticated;
+--   GRANT EXECUTE ON FUNCTION public.ingestao_execucao_abrir(text) TO service_role;
+--   COMMENT ON FUNCTION public.ingestao_execucao_abrir(text) IS
+--     'v6.0.0/M6 (lista ampliada na v6.6.0 e na v6.6.2): abre uma execução (status=em_curso) para um processo agendado conhecido (monde-incremental, monde-reconciliacao, cdi-mensal, ingestao-vigia, monde-vendas-produto, monde-vendas-conferencia, monde-contas, monde-contas-conferencia) e devolve o id (uuid) para a chamada seguinte a ingestao_execucao_concluir. SEM exigir_acesso no corpo POR DESENHO: chamada pela rota do cron/vigia (service_role), sem sessão de usuário; protegida só por GRANT, service_role-only.';
+--   INSERT INTO monde.sb_lista_nominal_dem (competencia, grupo, descricao, diferenca, motivo, origem) VALUES
+--     (DATE '2024-04-01', 'Descontos da venda', 'Desconto', -536.00, 'D3: diferença de 2024 sem causa identificada; medida em 17/12/2026 (upload 17/12 18:53, sombra regeneração 8): upload -580123.53 × sombra -580659.53', 'd3_2024_2025'),
+--     (DATE '2024-04-01', 'Impostos e Deduções da Receita Bruta', 'Reembolso / Carta de Crédito', -3.18, 'D3: diferença de 2024 sem causa identificada; medida em 17/12/2026 (upload 17/12 18:53, sombra regeneração 8): upload -165.00 × sombra -168.18', 'd3_2024_2025'),
+--     (DATE '2024-07-01', 'Descontos da venda', 'Desconto', -1257.67, 'D3: diferença de 2024 sem causa identificada; medida em 17/12/2026 (upload 17/12 18:53, sombra regeneração 8): upload -849715.55 × sombra -850973.22', 'd3_2024_2025'),
+--     (DATE '2024-09-01', 'Descontos da venda', 'Desconto', -4989.32, 'D3: diferença de 2024 sem causa identificada; medida em 17/12/2026 (upload 17/12 18:53, sombra regeneração 8): upload -482241.64 × sombra -487230.96', 'd3_2024_2025'),
+--     (DATE '2025-07-01', 'Descontos da venda', 'Desconto', -388.00, 'D3: diferença de 2025 sem causa identificada; medida em 17/12/2026 (upload 17/12 18:53, sombra regeneração 8): upload -1016845.88 × sombra -1017233.88', 'd3_2024_2025')
+--   ON CONFLICT DO NOTHING;
+--   COMMIT;
+--   NOTIFY pgrst, 'reload schema';
 -- ---------------------------------------------------------------------------

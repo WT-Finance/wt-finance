@@ -52,7 +52,8 @@ import { rotuloProcesso } from '@/components/admin/ingestao/tipos'
 //
 // v6.6.5 (Pessoas pela API — mais um PROCESSO, nenhuma base nova):
 //   • `monde-pessoas` entra nos mesmos três lugares pela destrutiva `0333_ingestao_processo_pessoas_e_lista_nominal.sql`
-//     (patch em supabase/patches/ até a hora; aplicação pelo Yan em TTY) — 9 processos; a 0314 fica com a lista de 8.
+//     (nasceu em supabase/patches/; movida para migrations/ com a 0332 aplicada, para o Yan aplicar em TTY) — 9
+//     processos; a 0314 fica com a lista de 8.
 const RAIZ = join(__dirname, '..', '..', '..')
 const PASTA_MIGRATIONS = join(RAIZ, 'supabase/migrations')
 const SQL = readFileSync(join(PASTA_MIGRATIONS, '0274_role_ingestor_e_escopo_api_chave.sql'), 'utf8')
