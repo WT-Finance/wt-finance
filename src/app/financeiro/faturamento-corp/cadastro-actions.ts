@@ -146,7 +146,8 @@ export async function listarVinculosPessoa(): Promise<RespostaVinculo<{ dados: F
     const dados = parseRpc(faturamentoVinculosSchema, res, 'faturamento_vinculos')
     if (!dados) return { ok: false, motivo: 'Resposta inesperada do servidor.' }
     return { ok: true, dados }
-  } catch {
+  } catch (e) {
+    console.error(`[faturamento_vinculos] exceção: ${e instanceof Error ? e.name : 'desconhecida'}`)
     return { ok: false, motivo: 'Não foi possível carregar os vínculos.' }
   }
 }
@@ -165,7 +166,8 @@ export async function buscarPessoasMonde(busca: string): Promise<RespostaVinculo
     const pessoas = parseRpc(faturamentoPessoaCandidatosSchema, res, 'faturamento_pessoa_candidatos')
     if (!pessoas) return { ok: false, motivo: 'Resposta inesperada do servidor.' }
     return { ok: true, pessoas }
-  } catch {
+  } catch (e) {
+    console.error(`[faturamento_pessoa_candidatos] exceção: ${e instanceof Error ? e.name : 'desconhecida'}`)
     return { ok: false, motivo: 'Não foi possível buscar agora.' }
   }
 }
@@ -185,7 +187,8 @@ export async function definirVinculoPessoa(empresa: string, pessoaId?: string | 
     const item = parseRpc(vinculoClienteSchema, res, 'faturamento_vinculo_definir')
     if (!item) return { ok: false, motivo: 'Resposta inesperada do servidor.' }
     return { ok: true, item }
-  } catch {
+  } catch (e) {
+    console.error(`[faturamento_vinculo_definir] exceção: ${e instanceof Error ? e.name : 'desconhecida'}`)
     return { ok: false, motivo: 'Não foi possível salvar o vínculo agora.' }
   }
 }

@@ -29,6 +29,8 @@ interface ComboboxProps<T> {
   minimoCaracteres?: number
   debounceMs?:       number
   autoFocus?:        boolean
+  /** Bloqueia digitar e escolher SEM tirar o foco do campo (readOnly + aria-disabled, não `disabled`): quem salva a
+   *  escolha e falha devolve o usuário de teclado ao mesmo campo. */
   desabilitado?:     boolean
   mensagemErro?:     string
   /** Esc com a lista já fechada (ex.: sair do modo de escolha). */
@@ -137,6 +139,7 @@ export function Combobox<T>({
   }
 
   function escolher(o: T) {
+    if (desabilitado) return
     setAberto(false)
     onEscolher(o)
   }
@@ -181,19 +184,20 @@ export function Combobox<T>({
         role="combobox"
         aria-label={rotulo}
         aria-expanded={aberto}
-        aria-controls={idLista}
+        aria-controls={aberto ? idLista : undefined}
         aria-autocomplete="list"
         aria-activedescendant={comOpcoes && ativo >= 0 ? idOpcao(ativo) : undefined}
         autoComplete="off"
         autoFocus={autoFocus}
-        disabled={desabilitado}
+        readOnly={desabilitado}
+        aria-disabled={desabilitado || undefined}
         placeholder={placeholder}
         value={texto}
         onChange={e => aoDigitar(e.target.value)}
         onKeyDown={aoTeclar}
         onFocus={() => { if (texto.trim().length > 0) abrir() }}
         onBlur={() => setAberto(false)}
-        className={`${CAMPO_COMPACTO} w-full min-w-0 py-1! text-xs!${className ?? ''}`}
+        className={`${CAMPO_COMPACTO} w-full min-w-0 py-1! text-xs!${desabilitado ? ' opacity-60' : ''}${className ? ` ${className}` : ''}`}
       />
       {aberto && pos && alvo && createPortal(
         <div

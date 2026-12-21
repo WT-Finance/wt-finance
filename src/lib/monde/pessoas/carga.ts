@@ -52,7 +52,9 @@ export interface OpcoesCargaPessoas {
 }
 
 export interface ResumoCargaPessoas {
-  webhook: { pendentes: number; lidos: number; excluidos: number }
+  /** `ignorados` = avisados pelo webhook que voltaram sem `id`/`name` válidos: saem do espelho e da fila (a passada faria o
+   *  mesmo — item fora da forma não entra), contados aqui em vez de virar erro a cada tick. */
+  webhook: { pendentes: number; lidos: number; excluidos: number; ignorados: number }
   cidades: { pendentes: number; lidas: number; gravadas: number; sem_dados: number; ausentes: number }
   passada: {
     /** Passada em curso ao fim do tick (já avançada se a anterior fechou). */
@@ -114,7 +116,8 @@ export function mapearPessoa(bruto: unknown): ItemPessoaApi | null {
   const r = zPessoaMonde.safeParse(bruto)
   if (!r.success) return null
   const p = r.data
-  if (p.name.trim() === '') return null
+  // id fora da forma uuid faria o banco recusar o lote INTEIRO (a página ficaria presa até o alarme `parada`).
+  if (p.name.trim() === '' || !RE_UUID.test(p.id)) return null
   const a = p.address ?? null
   const cidade = vazioParaNulo(a?.city?.id ?? null)
   const criado = vazioParaNulo(p.created_at)
@@ -210,6 +213,7 @@ async function passoWebhook(op: OpcoesCargaPessoas, reserva: number, agora: () =
   const inicio = agora().toISOString()
   const itens: ItemPessoaApi[] = []
   const excluidos: string[] = []
+  let ignorados = 0
   let continuar = true
   for (const id of ids) {
     if (cliente.restaMs() <= reserva) { resumo.orcamento_esgotado = true; continuar = false; break }
@@ -217,7 +221,9 @@ async function passoWebhook(op: OpcoesCargaPessoas, reserva: number, agora: () =
       const obj = await cliente.pessoaPorId(id)
       if (obj === null) { excluidos.push(id); continue }
       const item = mapearPessoa(obj)
-      if (item === null) resumo.erros.push(`pessoa ${id}: item sem id/nome válido — segue pendente`)
+      // Fora da forma (sem nome válido): a passada também o deixaria de fora e o apagaria do espelho. Sai da fila agora,
+      // contado — antes ficava pendente para sempre e virava erro (e o tick, `erro`) a cada 15 min.
+      if (item === null) { excluidos.push(id); ignorados++ }
       else itens.push(item)
     } catch (e) {
       if (e instanceof OrcamentoEsgotado) { resumo.orcamento_esgotado = true; continuar = false; break }
@@ -231,9 +237,10 @@ async function passoWebhook(op: OpcoesCargaPessoas, reserva: number, agora: () =
   try {
     const r = objeto(await rpc(db, 'monde_pessoa_aplicar', { p_itens: itens, p_excluidos: excluidos, p_inicio_leitura: inicio }))
     resumo.webhook.lidos += itens.length
-    resumo.webhook.excluidos += excluidos.length
+    resumo.webhook.excluidos += excluidos.length - ignorados
+    resumo.webhook.ignorados += ignorados
     if (!r) resumo.erros.push('pessoas (webhook): retorno de monde_pessoa_aplicar ilegível.')
-    op.onLog?.(`pessoas: webhook: ${itens.length} lida(s), ${excluidos.length} excluída(s)`)
+    op.onLog?.(`pessoas: webhook: ${itens.length} lida(s), ${excluidos.length - ignorados} excluída(s), ${ignorados} fora da forma`)
   } catch (e) {
     resumo.erros.push(erroSeguro('pessoas (webhook)', e))
   }
@@ -275,8 +282,11 @@ async function passoCidades(
       })
     } catch (e) {
       if (e instanceof OrcamentoEsgotado) { resumo.orcamento_esgotado = true; continuar = false; break }
+      // Forma inesperada de UMA cidade: marcada ausente (sai da fila por 7 dias) em vez de voltar a cada tick com erro.
+      if (e instanceof ErroFormato) { resumo.cidades.sem_dados++; itens.push({ id, ausente: true }); continue }
       resumo.erros.push(erroSeguro(`cidade ${id}`, e))
-      if (!(e instanceof ErroFormato)) { continuar = false; break }
+      continuar = false
+      break
     }
   }
   if (itens.length > 0) {
@@ -330,7 +340,8 @@ async function passoPassada(op: OpcoesCargaPessoas, reserva: number, agora: () =
     } catch (e) {
       if (e instanceof OrcamentoEsgotado) { resumo.orcamento_esgotado = true; return }
       // Cursor recusado (4xx no MEIO da passada; 429 já vira ErroTransitorio): recomeça a passada, mesmo número.
-      if (cursor !== null && e instanceof ErroMonde && !(e instanceof ErroTransitorio) && e.status >= 400 && e.status < 500) {
+      // Só os status de "cursor inválido": 401/403 (chave expirada, sem permissão) caem no erro comum e NÃO zeram a passada.
+      if (cursor !== null && e instanceof ErroMonde && !(e instanceof ErroTransitorio) && [400, 404, 410, 422].includes(e.status)) {
         resumo.erros.push(`pessoas: cursor recusado pela API (HTTP ${e.status}) — a passada ${passada} recomeça do início.`)
         await limpar()
         return
@@ -396,7 +407,7 @@ export async function executarCargaPessoas(op: OpcoesCargaPessoas): Promise<Resu
   const agora = op.agora ?? (() => new Date())
   const reserva = op.reservaMs ?? 0
   const resumo: ResumoCargaPessoas = {
-    webhook: { pendentes: 0, lidos: 0, excluidos: 0 },
+    webhook: { pendentes: 0, lidos: 0, excluidos: 0, ignorados: 0 },
     cidades: { pendentes: 0, lidas: 0, gravadas: 0, sem_dados: 0, ausentes: 0 },
     passada: { numero: 1, paginas: 0, itens: 0, ignorados: 0, concluida: null, adiada: false, encolheu: false },
     erros: [], orcamento_esgotado: false,

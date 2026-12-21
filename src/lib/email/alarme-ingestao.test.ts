@@ -341,3 +341,37 @@ describe('enviarAlarmeIngestao — MODO TESTE fail-closed no ponto único', () =
     expect(sendMailMock.mock.calls[0][0].subject).toContain('[ALARME DE TESTE]')
   })
 })
+
+// v6.6.5 — Pessoas não tem tela: o alarme de estado fala de boleto/NF, não de "a tela mostra", e a amostra é
+// `código · campos · classe` (nunca nome nem documento). O texto plano e o bloco estruturado (html) têm de concordar.
+describe('templateAlarmeIngestao — sombra_api de Pessoas (v6.6.5)', () => {
+  const divergencia: AlarmeIngestao = {
+    tipo: 'sombra_api', motivo: 'divergencia', alvo: 'pessoas', reais: 2, emTransito: 1, semProva: 0,
+    amostra: ['12345 · cep,cidade · real', '67890 · email · real'],
+  }
+  const parada: AlarmeIngestao = { tipo: 'sombra_api', motivo: 'parada', alvo: 'pessoas', horasSemRegenerar: 30, ultimaRegeneracaoEm: '20/12/2026 às 09:00' }
+  const nunca: AlarmeIngestao = { tipo: 'sombra_api', motivo: 'parada', alvo: 'pessoas', horasSemRegenerar: null, ultimaRegeneracaoEm: null }
+
+  it('divergência: efeito em boleto/NF e amostra rotulada por campos, em html e text', () => {
+    const t = templateAlarmeIngestao(divergencia, { teste: false, link: null })
+    for (const corpo of [t.html, t.text]) {
+      expect(corpo).toContain('boleto e NF')
+      expect(corpo).not.toContain('a tela mostra')
+      expect(corpo).toContain('12345 · cep,cidade · real')
+    }
+    expect(t.html).toContain('código no Monde · campos que divergem · classe')
+    expect(t.html).not.toContain('número · mês')
+  })
+  it('parada: fala de releitura (não "regeneração da sombra") e do efeito em boleto/NF', () => {
+    const t = templateAlarmeIngestao(parada, { teste: false, link: null })
+    for (const corpo of [t.html, t.text]) {
+      expect(corpo).toContain('boleto e NF')
+      expect(corpo).not.toContain('a tela mostra')
+      expect(corpo).not.toContain('Regeneração da sombra parada')
+    }
+    expect(t.html).toContain('Sem releitura completa há')
+    expect(t.assunto).toContain('Releitura de Pessoas parada')
+    expect(templateAlarmeIngestao(divergencia, { teste: false, link: null }).assunto).toContain('cadastro(s) do Monde divergem')
+    expect(templateAlarmeIngestao(nunca, { teste: false, link: null }).html).toContain('nunca completou')
+  })
+})

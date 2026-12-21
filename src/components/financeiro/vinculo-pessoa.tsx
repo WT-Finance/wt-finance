@@ -4,7 +4,7 @@
 // espelho do Monde e deixa escolher/trocar/desfazer à mão. Só o CONTEÚDO da célula — o <td> é da tabela.
 // Documento sempre PARCIAL (mascarado no banco). Situação desconhecida (valor novo) ⇒ exibição neutra.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Combobox } from '@/components/ui/combobox'
 import { buscarPessoasMonde, definirVinculoPessoa } from '@/app/financeiro/faturamento-corp/cadastro-actions'
@@ -13,7 +13,9 @@ import {
   detalhePessoa, textoPessoa, rotuloSituacao, situacaoConhecida, permiteEscolher, permiteDesfazer,
 } from '@/lib/faturamento/vinculo'
 
-const BOTAO_LINK = 'foco-neutro rounded text-3xs text-[var(--text-muted)] underline-offset-2 hover:text-zinc-800 hover:underline disabled:opacity-50'
+// Texto pequeno (tabela densa), mas a ÁREA de clique tem 24 px de altura: o ::after expande o alvo sem mudar o desenho
+// nem a altura da linha (WCAG 2.5.8). O `gap-2` entre botões vizinhos mantém os alvos sem sobreposição.
+const BOTAO_LINK = "foco-neutro relative rounded text-3xs text-[var(--text-muted)] underline-offset-2 after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] hover:text-zinc-800 hover:underline disabled:opacity-50"
 
 async function buscarOpcoes(termo: string): Promise<VinculoPessoa[]> {
   const r = await buscarPessoasMonde(termo)
@@ -43,14 +45,36 @@ export function VinculoPessoaCell({ empresa, item, carregando, falhou, onAtualiz
   const [escolhendo, setEscolhendo] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  // Foco do teclado: ao sair da escolha (escolheu, Esc, Cancelar) o combobox desmonta e o foco cairia no <body>.
+  // Volta ao botão "escolher/trocar" da mesma célula; se ele não existir mais, à própria célula.
+  const refBotao = useRef<HTMLButtonElement>(null)
+  const refCelula = useRef<HTMLDivElement>(null)
+  const refDevolverFoco = useRef(false)
+  useEffect(() => {
+    if (escolhendo || !refDevolverFoco.current) return
+    refDevolverFoco.current = false
+    ;(refBotao.current ?? refCelula.current)?.focus()
+  })
+
+  function sairDaEscolha() {
+    refDevolverFoco.current = true
+    setEscolhendo(false); setErro(null)
+  }
 
   async function gravar(pessoaId: string | null) {
     setSalvando(true); setErro(null)
-    const r = await definirVinculoPessoa(empresa, pessoaId)
-    setSalvando(false)
-    if (!r.ok) { setErro(r.motivo); return }
-    setEscolhendo(false)
-    onAtualizado(r.item)
+    try {
+      const r = await definirVinculoPessoa(empresa, pessoaId)
+      if (!r.ok) { setErro(r.motivo); return }
+      refDevolverFoco.current = true
+      setEscolhendo(false)
+      onAtualizado(r.item)
+    } catch {
+      // Sessão expirada (requireAreaAction lança), rede, deploy no meio: sem isto o spinner ficava eterno.
+      setErro('Não foi possível salvar agora.')
+    } finally {
+      setSalvando(false)
+    }
   }
 
   if (!item) {
@@ -72,12 +96,12 @@ export function VinculoPessoaCell({ empresa, item, carregando, falhou, onAtualiz
           chave={p => p.id}
           renderOpcao={p => <OpcaoPessoa p={p} />}
           onEscolher={p => void gravar(p.id)}
-          onFechar={() => { setEscolhendo(false); setErro(null) }}
+          onFechar={sairDaEscolha}
           desabilitado={salvando}
           autoFocus
         />
         <div className="flex items-center gap-2">
-          <button type="button" className={BOTAO_LINK} disabled={salvando} onClick={() => { setEscolhendo(false); setErro(null) }}>Cancelar</button>
+          <button type="button" className={BOTAO_LINK} disabled={salvando} onClick={sairDaEscolha}>Cancelar</button>
           {salvando && <Loader2 size={10} className="animate-spin text-zinc-400" aria-label="Salvando" />}
         </div>
         {erro && <p role="alert" className="text-3xs text-danger">{erro}</p>}
@@ -86,7 +110,7 @@ export function VinculoPessoaCell({ empresa, item, carregando, falhou, onAtualiz
   }
 
   return (
-    <div className="min-w-0 space-y-0.5 py-0.5">
+    <div ref={refCelula} tabIndex={-1} className="min-w-0 space-y-0.5 py-0.5 outline-none">
       {mostraPessoa ? (
         <>
           <div className="flex min-w-0 items-center gap-1.5">
@@ -106,7 +130,7 @@ export function VinculoPessoaCell({ empresa, item, carregando, falhou, onAtualiz
       {(permiteEscolher(item.situacao) || permiteDesfazer(item.situacao)) && (
         <div className="flex items-center gap-2">
           {permiteEscolher(item.situacao) && (
-            <button type="button" className={BOTAO_LINK} disabled={salvando} onClick={() => { setEscolhendo(true); setErro(null) }}>
+            <button ref={refBotao} type="button" className={BOTAO_LINK} disabled={salvando} onClick={() => { setEscolhendo(true); setErro(null) }}>
               {mostraPessoa ? 'trocar' : 'escolher'}
             </button>
           )}

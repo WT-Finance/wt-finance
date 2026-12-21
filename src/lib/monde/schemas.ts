@@ -147,12 +147,16 @@ export const zReembolsoDetalhe = z.object({ id: z.string() }).passthrough()
  * passaporte, nascimento, gênero, nome da mãe, observações, cartões e anexos passam pelo `.passthrough()` mas NUNCA são lidos.
  * `id`/`name` são exigidos: item sem eles fica fora (contado no resumo da carga). Os demais podem vir nulos ou ausentes.
  */
+/** Texto que às vezes chega como NÚMERO (número da rua, CEP, documento, telefone): coagido a texto. Sem isso, um único
+ *  campo numérico reprovava a pessoa INTEIRA no safeParse e ela sumia do espelho em silêncio (2 faltas ⇒ apagada). */
+const zTextoOuNumeroOpc = z.union([z.string(), z.number().transform(String)]).nullable().optional()
+
 const zEndereco = z.object({
-  street: zTextoOpc,
-  street_number: zTextoOpc,
-  additional_info: zTextoOpc,
-  neighborhood: zTextoOpc,
-  postal_code: zTextoOpc,
+  street: zTextoOuNumeroOpc,
+  street_number: zTextoOuNumeroOpc,
+  additional_info: zTextoOuNumeroOpc,
+  neighborhood: zTextoOuNumeroOpc,
+  postal_code: zTextoOuNumeroOpc,
   city: z.object({ id: zTextoOpc }).passthrough().nullable().optional(),
 }).passthrough()
 
@@ -162,13 +166,13 @@ export const zPessoaMonde = z.object({
   code: z.union([z.number(), z.string()]).nullable().optional(),
   person_kind: zTextoOpc,
   name: z.string().min(1),
-  legal_name: zTextoOpc,
-  cpf_cnpj: zTextoOpc,
+  legal_name: zTextoOuNumeroOpc,
+  cpf_cnpj: zTextoOuNumeroOpc,
   email: zTextoOpc,
-  phone_number: zTextoOpc,
-  mobile_number: zTextoOpc,
-  rg_ie: zTextoOpc,
-  city_inscription: zTextoOpc,
+  phone_number: zTextoOuNumeroOpc,
+  mobile_number: zTextoOuNumeroOpc,
+  rg_ie: zTextoOuNumeroOpc,
+  city_inscription: zTextoOuNumeroOpc,
   created_at: zTextoOpc,
   address: zEndereco.nullable().optional(),
 }).passthrough()

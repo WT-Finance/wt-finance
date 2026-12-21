@@ -115,6 +115,13 @@ describe('mapearPessoa — lista fechada (D2)', () => {
     const m = mapearPessoa(pessoa(1, { created_at: 'ontem', code: 'abc', address: { city: { id: 'nao-uuid' } } }))!
     expect(m).toMatchObject({ criado_em: null, codigo: null, cidade_id: null })
   })
+  it('id fora da forma uuid ⇒ null (o banco recusaria o lote inteiro)', () => {
+    expect(mapearPessoa({ ...pessoa(1), id: 'abc-123' })).toBeNull()
+  })
+  it('texto que chega como número (rua, CEP, documento, telefone) é coagido — a pessoa não cai fora', () => {
+    const m = mapearPessoa(pessoa(1, { cpf_cnpj: 12345678000190, phone_number: 1133334444, address: { street_number: 120, postal_code: 1310100 } }))
+    expect(m).toMatchObject({ documento: '12345678000190', telefone: '1133334444', numero: '120', cep: '1310100' })
+  })
 })
 
 describe('passo 1 — pendências do webhook', () => {
@@ -127,7 +134,7 @@ describe('passo 1 — pendências do webhook', () => {
     expect(a).toHaveLength(1)
     expect(a[0].args).toMatchObject({ p_excluidos: [UUID(2)], p_inicio_leitura: AGORA.toISOString() })
     expect((a[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([UUID(1)])
-    expect(r.webhook).toEqual({ pendentes: 2, lidos: 1, excluidos: 1 })
+    expect(r.webhook).toEqual({ pendentes: 2, lidos: 1, excluidos: 1, ignorados: 0 })
     expect(r.erros).toEqual([])
   })
   it('orçamento esgotado no meio: aplica o que leu e para o tick', async () => {
@@ -139,13 +146,16 @@ describe('passo 1 — pendências do webhook', () => {
     expect(r.orcamento_esgotado).toBe(true)
     expect(lista).not.toHaveBeenCalled()
   })
-  it('item sem nome: id fica pendente (sem aplicar) e o erro só traz o id', async () => {
-    const { db, de } = criarDb({}, { monde_pessoa_pendencias: () => ({ ids: [UUID(1)], total: 1 }) })
-    const { cliente } = criarCliente({ porId: () => pessoa(1, { name: null }) })
+  it('item sem nome: sai da fila como excluído, contado em ignorados, SEM erro (antes virava erro a cada tick)', async () => {
+    const { db, de } = criarDb({}, { monde_pessoa_pendencias: () => ({ ids: [UUID(1), UUID(2)], total: 2 }) })
+    const { cliente } = criarCliente({ porId: (id) => (id === UUID(1) ? pessoa(1, { name: null }) : pessoa(2)) })
     const r = await rodar(db, cliente)
-    expect(de('monde_pessoa_aplicar')).toHaveLength(0)
-    expect(r.erros).toHaveLength(1)
-    expect(r.erros[0]).toContain(UUID(1))
+    const a = de('monde_pessoa_aplicar')
+    expect(a).toHaveLength(1)
+    expect(a[0].args.p_excluidos).toEqual([UUID(1)])
+    expect((a[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([UUID(2)])
+    expect(r.webhook).toEqual({ pendentes: 2, lidos: 1, excluidos: 0, ignorados: 1 })
+    expect(r.erros).toEqual([])
   })
   it('API fora do ar (5xx): para o tick, nada de passada', async () => {
     const { db } = criarDb({}, { monde_pessoa_pendencias: () => ({ ids: [UUID(1)], total: 1 }) })
@@ -178,6 +188,18 @@ describe('passo 2 — cidades', () => {
       { id: UUID(901), ausente: true },
     ])
     expect(r.cidades).toEqual({ pendentes: 2, lidas: 2, gravadas: 1, sem_dados: 1, ausentes: 1 })
+  })
+  it('forma inesperada de UMA cidade: marcada ausente (sai da fila), sem erro, e as outras seguem', async () => {
+    const { db, de } = criarDb({}, { monde_cidade_pendentes: () => ({ ids: [UUID(901), CIDADE], total: 2 }) })
+    const { cliente } = criarCliente({
+      cidade: (id) => (id === UUID(901) ? new ErroFormato('cities') : { id, name: 'Campinas', state: { acronym: 'SP' }, country: null }),
+    })
+    const r = await rodar(db, cliente)
+    expect(de('monde_cidade_gravar')[0].args.p_itens).toEqual([
+      { id: UUID(901), ausente: true },
+      { id: CIDADE, nome: 'Campinas', ibge: null, uf: 'SP', pais: null },
+    ])
+    expect(r.erros).toEqual([])
   })
   it('pede no máximo o limite configurado de cidades ao banco', async () => {
     const { db, de } = criarDb()
@@ -312,6 +334,14 @@ describe('passo 3 — passada diária', () => {
     const r = await rodar(db, criarCliente({ lista: () => new ErroMonde(400, 'people') }).cliente)
     expect(controle.get(CONTROLE_PESSOA_CURSOR)).toBe('')
     expect(controle.get(CONTROLE_PESSOA_PAGINAS)).toBe('0')
+    expect(JSON.stringify(r)).not.toContain(CURSOR_SECRETO)
+  })
+  it('401/403 na lista (chave expirada, sem permissão): erro comum, a passada NÃO recomeça', async () => {
+    const { db, controle } = criarDb({ [CONTROLE_PESSOA_CURSOR]: CURSOR_SECRETO, [CONTROLE_PESSOA_PAGINAS]: '3' })
+    const r = await rodar(db, criarCliente({ lista: () => new ErroMonde(403, 'people') }).cliente)
+    expect(controle.get(CONTROLE_PESSOA_CURSOR)).toBe(CURSOR_SECRETO)
+    expect(controle.get(CONTROLE_PESSOA_PAGINAS)).toBe('3')
+    expect(r.erros).toEqual(['pessoas (lista): ErroMonde (HTTP 403)'])
     expect(JSON.stringify(r)).not.toContain(CURSOR_SECRETO)
   })
 
