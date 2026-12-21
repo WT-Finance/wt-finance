@@ -13,7 +13,7 @@
 
 ---
 
-## Em voo — v6.6.5 "Fonte API, etapa 5: Pessoas pela API" (branch `feat/v6-6-5-fonte-api-pessoas`) — FECHADA, PR draft
+## Em voo — v6.6.5 "Fonte API, etapa 5: Pessoas pela API" (branch `feat/v6-6-5-fonte-api-pessoas`) — FECHADA, PR #331 (draft)
 
 Briefing APROVADO `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md` (PR #330) · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-5_Fonte_API_Pessoas.md` · spec `docs/specs/v6-6-5-desenho.md` · ADR-0190.

@@ -1,7 +1,7 @@
 # Out-briefing — v6.6.5 · Fonte API, etapa 5: Pessoas pela API
 
 **PATCH** da série "Fonte API".
-- **PR:** a abrir no fechamento (draft).
+- **PR:** #331 (draft).
 - **Branch:** `feat/v6-6-5-fonte-api-pessoas`, base `main` (o briefing veio no PR #330, mergeado em 21/12).
 - **Briefing:** `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md` (APROVADO 21/12; o §4-bis vale sobre o §4).
 - **Spec:** `docs/specs/v6-6-5-desenho.md`.
