@@ -254,7 +254,7 @@ async function passoPendenciasWebhook(op: OpcoesLeiturasDemonstrativo, agora: ()
  * `timestamptz` em texto do Postgres (ex.: `2026-12-21 12:23:21.787991-03`) → epoch ms; `null` se não reconhece.
  * `Date.parse` não aceita espaço, fração de 6 dígitos nem offset de 2 dígitos, então normaliza antes. Sem offset ⇒ UTC.
  */
-function instanteDeControle(texto: string | null): number | null {
+export function instanteDeControle(texto: string | null): number | null {
   if (texto === null) return null
   const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d+))?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/.exec(texto.trim())
   if (!m) return null

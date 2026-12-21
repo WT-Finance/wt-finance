@@ -142,6 +142,48 @@ export const zPaginaCatalogo = z.object({
 /** v6.6.5: `GET /refunds/{id}` devolve o item SOLTO (sem envelope `data`). Só a forma mínima; o resto passa ao transform. */
 export const zReembolsoDetalhe = z.object({ id: z.string() }).passthrough()
 
+/**
+ * v6.6.5 (Pessoas): item de `/people` (lista e `/people/{id}`). SÓ os campos que o espelho grava (lista fechada da D2);
+ * passaporte, nascimento, gênero, nome da mãe, observações, cartões e anexos passam pelo `.passthrough()` mas NUNCA são lidos.
+ * `id`/`name` são exigidos: item sem eles fica fora (contado no resumo da carga). Os demais podem vir nulos ou ausentes.
+ */
+const zEndereco = z.object({
+  street: zTextoOpc,
+  street_number: zTextoOpc,
+  additional_info: zTextoOpc,
+  neighborhood: zTextoOpc,
+  postal_code: zTextoOpc,
+  city: z.object({ id: zTextoOpc }).passthrough().nullable().optional(),
+}).passthrough()
+
+export const zPessoaMonde = z.object({
+  id: z.string().min(1),
+  /** Código curto do Monde (número na API; texto aceito). */
+  code: z.union([z.number(), z.string()]).nullable().optional(),
+  person_kind: zTextoOpc,
+  name: z.string().min(1),
+  legal_name: zTextoOpc,
+  cpf_cnpj: zTextoOpc,
+  email: zTextoOpc,
+  phone_number: zTextoOpc,
+  mobile_number: zTextoOpc,
+  rg_ie: zTextoOpc,
+  city_inscription: zTextoOpc,
+  created_at: zTextoOpc,
+  address: zEndereco.nullable().optional(),
+}).passthrough()
+export type PessoaMonde = z.infer<typeof zPessoaMonde>
+
+/** v6.6.5: `GET /cities/{id}` — só o que o cache de cidades grava. */
+export const zCidadeMonde = z.object({
+  id: z.string(),
+  name: zTextoOpc,
+  ibge: z.union([z.string(), z.number()]).nullable().optional(),
+  state: z.object({ acronym: zTextoOpc, name: zTextoOpc }).passthrough().nullable().optional(),
+  country: z.object({ name: zTextoOpc, code: zTextoOpc }).passthrough().nullable().optional(),
+}).passthrough()
+export type CidadeMonde = z.infer<typeof zCidadeMonde>
+
 export const zCamposPersonalizados = z.object({
   data: z.array(z.object({ id: z.coerce.number(), name: z.string() }).passthrough()),
 }).passthrough()

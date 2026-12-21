@@ -217,6 +217,26 @@ describe('POST /api/monde/webhook — depois de autenticado', () => {
     expect((await chamar({ corpo })).status).toBe(500)
   })
 
+  it('people.changed ⇒ monde_webhook_registrar com os ids (e NÃO a RPC de contas)', async () => {
+    const { status } = await chamar({ entrega: 'entrega-p1', corpo: JSON.stringify(aviso({ event: 'people.changed', resource: 'people' })) })
+    expect(status).toBe(200)
+    expect(rpcMock).toHaveBeenCalledTimes(1)
+    expect(rpcMock).toHaveBeenCalledWith('monde_webhook_registrar', {
+      p_entrega_id: 'entrega-p1',
+      p_evento: 'people.changed',
+      p_ocorrida_em: OCORRIDA,
+      p_ids: [ID1, ID2],
+    })
+  })
+
+  it('people.deleted também chama monde_webhook_registrar; erro da RPC ⇒ 500', async () => {
+    const corpo = JSON.stringify(aviso({ event: 'people.deleted' }))
+    expect((await chamar({ corpo })).status).toBe(200)
+    expect(rpcMock).toHaveBeenCalledWith('monde_webhook_registrar', expect.objectContaining({ p_evento: 'people.deleted' }))
+    rpcMock.mockResolvedValue({ data: null, error: { message: 'boom' } })
+    expect((await chamar({ corpo })).status).toBe(500)
+  })
+
   it('duplicada ⇒ 2xx igual', async () => {
     rpcMock.mockResolvedValue({ data: { duplicada: true, enfileiradas: 0 }, error: null })
     expect((await chamar()).status).toBe(200)

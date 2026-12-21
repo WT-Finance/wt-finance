@@ -45,7 +45,8 @@ chamadas omite `cursor`, `name`, documento e contatos. Nada abaixo traz nome, do
 - contas :10 (216 s);
 - a fila histórica de contas **drenou** (0).
 - **Janela livre:** de ~:00:12 até :07:00 de cada quarto de hora.
-- **Tick de Pessoas:** minutos **2/17/32/47**, com ~170 s de leitura. A passada diária sai em **~11 ticks**; não precisa
+- **Tick de Pessoas:** minutos **1/16/31/46** (corrigido na M4 por medição: o :02 colidia com o incremental longo e a
+  conferência de :05), com até 160 s de leitura. A passada diária sai em **~11 ticks**; não precisa
   de checkpoint.
 
 **(f) D10: os dois resíduos pequenos, investigados pelos dados**
@@ -113,7 +114,7 @@ chamadas omite `cursor`, `name`, documento e contatos. Nada abaixo traz nome, do
 ## 5. M5/M6 — carga e app
 
 - **M5:**
-  - modo `pessoas` na rota `/api/monde/ingest` (`MODOS`) e cron em 2/17/32/47, nascido desligado;
+  - modo `pessoas` na rota `/api/monde/ingest` (`MODOS`) e cron em 1/16/31/46, nascido desligado;
   - em cada tick: pendências do webhook, depois cidades pendentes, depois a passada do dia em fatias de ~170 s;
   - no fim da passada: fecha, vincula automático e marca o dia;
   - a rota do webhook ganha o despacho evento → RPC.

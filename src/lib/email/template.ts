@@ -641,6 +641,8 @@ export const ROTULO_BASE_SOMBRA = {
   'contas-receber': 'Contas a receber',
   operacao:         'Operação',
   demonstrativo:    'Demonstrativo (competência)',
+  // v6.6.5: Pessoas (Cadastro do Monde) — conferência dos campos fiscais dos nomes faturados (D5), não de valores.
+  pessoas:          'Pessoas (Cadastro do Monde)',
 } as const
 export type BaseSombra = keyof typeof ROTULO_BASE_SOMBRA
 
@@ -657,6 +659,8 @@ export type TipoRegeneracaoSombra = keyof typeof ROTULO_REGENERACAO_SOMBRA
 export const ROTULO_REGENERACAO_ALARME = {
   ...ROTULO_REGENERACAO_SOMBRA,
   demonstrativo: 'Sombra do Demonstrativo (competência)',
+  // v6.6.5: o "regenerar" de Pessoas é a releitura completa diária da lista (D3), em pedaços pelos ticks.
+  pessoas: 'Espelho de Pessoas (releitura diária)',
 } as const
 export type AlvoRegeneracaoAlarme = keyof typeof ROTULO_REGENERACAO_ALARME
 
@@ -954,6 +958,11 @@ function primeiraLinhaAlarme(a: AlarmeIngestao): string {
         case 'divergencia':
           return `A conferência diária entre o upload "${ROTULO_BASE_SOMBRA[a.alvo]}" e a SOMBRA dessa base (a leitura pela API do Monde que roda em paralelo) achou ${numPt(a.reais)} item(ns) com valor diferente (ou presente só de um lado) que NÃO foram alterados depois da exportação${a.semProva > 0 ? `, sendo ${numPt(a.semProva)} sem prova de alteração posterior à exportação por 3 conferências seguidas (por exemplo, a API não respondeu ou a conta não pôde ser relida — podem não ser divergência de fato)` : ''}. Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela mostra o valor da sombra, que diverge do upload nesses itens. O alarme fica aberto até a divergência acabar.`
         case 'parada':
+          if (a.alvo === 'pessoas') {
+            return a.horasSemRegenerar !== null
+              ? `A releitura completa do "${ROTULO_REGENERACAO_ALARME[a.alvo]}" não termina há ${duracaoPt(a.horasSemRegenerar * 60)} (ela roda 1 vez por dia, em pedaços, nos ticks de Pessoas). Efeito: nenhum enquanto Pessoas estiver em upload; se estiver em API Monde, boleto e NF usam cadastro possivelmente desatualizado (as mudanças avisadas pelo webhook continuam chegando).`
+              : `O "${ROTULO_REGENERACAO_ALARME[a.alvo]}" NUNCA completou uma releitura. Efeito: nenhum enquanto Pessoas estiver em upload.`
+          }
           return a.horasSemRegenerar !== null
             ? `A regeneração da SOMBRA "${ROTULO_REGENERACAO_ALARME[a.alvo]}" está PARADA há ${duracaoPt(a.horasSemRegenerar * 60)} (a sombra regenera de hora em hora, quando o espelho muda). Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela serve dado desatualizado.`
             : `A SOMBRA "${ROTULO_REGENERACAO_ALARME[a.alvo]}" NUNCA foi regenerada. Efeito nas telas: nenhum enquanto a base estiver em upload; se ela estiver em API Monde, a tela não tem dado novo para mostrar.`

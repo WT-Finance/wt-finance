@@ -1,7 +1,7 @@
-// Receptor dos avisos (webhooks) do Monde — espelho de contas (v6.6.2, M5) e reembolsos do Demonstrativo (v6.6.5).
+// Receptor dos avisos (webhooks) do Monde — espelho de contas (v6.6.2, M5), reembolsos do Demonstrativo e Pessoas (v6.6.5).
 // runtime nodejs, server-only. O aviso é FINO (só ids): esta rota é SÓ SINAL — registra na fila os ids avisados
-// (contas `bills.*` → RPC `monde_ct_webhook_registrar`; reembolsos `refunds.*` → RPC `monde_webhook_registrar`);
-// o dado em si é buscado depois na API pelo tick correspondente (espelho / `vendas-produto`).
+// (contas `bills.*` → RPC `monde_ct_webhook_registrar`; reembolsos `refunds.*` e pessoas `people.*` → RPC
+// `monde_webhook_registrar`); o dado em si é buscado depois na API pelo tick correspondente (espelho / `vendas-produto` / `pessoas`).
 // NUNCA chama a API do Monde e NUNCA usa o corpo como dado além dos ids.
 //
 // Autenticação própria (HMAC), por isso está em `API_AUTH_PROPRIA` (src/proxy.ts):
@@ -24,6 +24,8 @@ import { instanteMonde } from '@/lib/monde/contas/transform'
 const EVENTOS_DE_CONTA = new Set(['bills.changed', 'bills.deleted'])
 /** v6.6.5: eventos de reembolso (Demonstrativo); fila própria, RPC `monde_webhook_registrar`. */
 const EVENTOS_DE_REEMBOLSO = new Set(['refunds.changed', 'refunds.deleted'])
+/** v6.6.5 (D4): eventos de pessoa; mesma RPC dos reembolsos (`monde_webhook_registrar`), fila própria no banco. */
+const EVENTOS_DE_PESSOA = new Set(['people.changed', 'people.deleted'])
 
 /** Teto do corpo: um aviso tem até 100 ids (~10 KiB). */
 const MAX_BYTES = 262_144
@@ -132,7 +134,8 @@ export async function POST(req: Request): Promise<Response> {
   // 6. Evento alheio: confirmado sem processar.
   const eDeConta = EVENTOS_DE_CONTA.has(aviso.data.event)
   const eDeReembolso = EVENTOS_DE_REEMBOLSO.has(aviso.data.event)
-  if (!eDeConta && !eDeReembolso) return resposta(200, { ok: true, ignorado: true })
+  const eDePessoa = EVENTOS_DE_PESSOA.has(aviso.data.event)
+  if (!eDeConta && !eDeReembolso && !eDePessoa) return resposta(200, { ok: true, ignorado: true })
 
   const entregaId = req.headers.get('x-monde-delivery')
   if (!entregaId) return resposta(400, { error: 'X-Monde-Delivery ausente' })
