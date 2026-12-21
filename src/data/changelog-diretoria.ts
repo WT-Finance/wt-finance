@@ -35,6 +35,34 @@ export interface ChangelogEntrada {
 
 export const CHANGELOG_DIRETORIA: ChangelogEntrada[] = [
   {
+    versao: '6.6.5',
+    data: '2026-12-21T14:47', // hora real de autoria; reconciliar ao horário do merge no /pos-merge
+    itens: [
+      {
+        tipo: 'novidade',
+        texto:
+          'O Janus passou a ler também, direto do sistema Monde, o cadastro de clientes (CPF/CNPJ, endereço e e-mail) ' +
+          'que o Faturamento Corporativo usa para emitir boleto e nota fiscal, em paralelo à planilha, e a comparar as ' +
+          'duas versões todos os dias para os clientes faturados. Nada muda no boleto nem na nota agora: o cadastro só ' +
+          'passa a vir do Monde depois de duas semanas de conferência sem divergência e por decisão do financeiro.',
+      },
+      {
+        tipo: 'melhoria',
+        texto:
+          'Na aba Cadastro do Faturamento Corporativo, cada cliente passa a mostrar a qual cadastro do Monde ele ' +
+          'corresponde. Quando há nomes iguais ou o nome não é encontrado, o financeiro pode escolher o cadastro certo ' +
+          'na própria tela. Essa escolha passa a valer para boleto e nota quando o cadastro vier do Monde.',
+      },
+      {
+        tipo: 'melhoria',
+        texto:
+          'A versão do Demonstrativo por competência montada pelo Monde passou a tratar como a planilha os descontos ' +
+          'de operações próprias e os pagamentos lançados como carta de crédito, e agora bate com ela nesses meses. ' +
+          'A DRE continua lendo a planilha.',
+      },
+    ],
+  },
+  {
     versao: '6.6.4',
     data: '2026-12-18T12:09', // horário real do merge (PR #328), reconciliado no /pos-merge
     itens: [

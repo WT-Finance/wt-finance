@@ -80,6 +80,12 @@ servidor ao final. Parecer entra no out-briefing.
    `string | null` não atribuível a `string` num argumento de RPC, o defeito é do TIPO, não do
    código: trate o nulo na fronteira (omitir a chave quando o parâmetro tem `DEFAULT NULL`;
    sentinela só com equivalência provada no corpo da função) — **nunca com cast**.
+   ⚠️ **Formato do gerador fixado ≠ formato do arquivo vigente (v6.6.5).** O CLI 2.122.1 emite
+   `Args: Record<PropertyKey, never>` onde o arquivo tem `Args: never`; regenerar inteiro dá ~430 linhas de
+   diferença sem mudança real. Desde a v6.6.4 as RPCs novas entram À MÃO no formato do arquivo — e a mão errou:
+   11 entradas do Demonstrativo foram parar no bloco `graphql_public`. Se não regenerar, **conferir o CONJUNTO de
+   funções por schema** contra a saída do gerador (num arquivo temporário, nunca por cima): os dois têm de ser
+   iguais. Candidato a enforcement (destino 1): teste que compare esse conjunto com o catálogo vivo.
    **`supabase/baseline/schema-v6.json` — conferir que está no estado da última migration** (v6.0.0/M8).
    A regra é regenerar a CADA migration aplicada (`npm run db:baseline`, commitado junto da
    migration — skill `banco-e-rpc`); aqui só se confirma: o metadado `ultima_migration` do arquivo é a

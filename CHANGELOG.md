@@ -6,6 +6,80 @@ A partir de v4.4.0 este projeto adota [Versionamento Semântico](https://semver.
 
 ---
 
+## [6.6.5] — 2026-12-21
+
+PATCH (série "Fonte API") · **Fonte API — etapa 5: Pessoas pela API**. O cadastro de Pessoas (CPF/CNPJ, endereço,
+e-mail) que o Faturamento Corporativo usa para boleto e NF passa a ser lido da API do Monde em paralelo ao upload e
+conferido todo dia contra ele, com a chave de fonte em `upload`. Também entram o vínculo do Cadastro de Clientes por
+id da pessoa (aba Cadastro) e duas regras novas do Demonstrativo. Briefing
+`docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md`; out-briefing
+`docs/briefings/WT_Finance_Out_Briefing_v6-6-5_Fonte_API_Pessoas.md`; spec `docs/specs/v6-6-5-desenho.md`.
+Migrations **0331** e **0332** (aditivas, APLICADAS em 21/12) e **0333** (destrutiva, aplicada pelo Yan em TTY).
+ADR-0190. **Nada muda no boleto, na NF nem nas telas de número:** ligar a chave é ato do Yan, fora desta versão.
+
+### Adicionado
+
+- **Espelho de Pessoas** (0332): `monde.pessoa_api` com lista fechada das 17 colunas do upload, mais id do Monde,
+  tipo, data de criação, hash, `mudou_em` e `faltas` (D2). Nunca guarda passaporte, nascimento, nome da mãe, cartões,
+  anexos, foto nem a resposta crua. A gravação aceita só as 18 chaves; chave a mais recusa o lote.
+- **Tick `pessoas`** (`src/lib/monde/pessoas/carga.ts`, rota `/api/monde/ingest?mode=pessoas`): cron `monde-pessoas`
+  em 1/16/31/46, **inativo**, com 160 s de leitura e até 45 s de espera pela trava. Cada tick processa:
+  - as pendências do webhook `people.*`, relidas por id;
+  - o cache de cidades `monde.cidade` (UF e país), no máximo 40 por tick e 30% do orçamento; cidade 404 ou sem nome
+    fica ausente por 7 dias;
+  - a releitura completa do dia, em pedaços, com cursor entre ticks (D3).
+
+  A releitura fecha com guarda "encolheu", e o banco recusa fechar uma passada que não é a vigente.
+- **Webhook `people.*` e `refunds.*`** (`src/app/api/monde/webhook/route.ts` → `monde_webhook_registrar`): só marca o
+  item para reler; o conteúdo do aviso nunca é gravado (D4, D8).
+- **Conferência diária de Pessoas** (`src/lib/monde/pessoas/conferencia.ts` + `monde_sb_conferir_pessoas`), no tick
+  `contas-conferencia`, a partir das 07h SP:
+  - compara os campos fiscais dos nomes faturados e dos clientes do Cadastro com par;
+  - classes `igual`, `em_transito`, `vinculo_manual`, `vinculo_auto` e `real`;
+  - alarmes `divergencia:pessoas` e `parada:pessoas` (28 h sem releitura completa);
+  - com espelho de mais de 28 h, devolve `sem_sombra`.
+- **Chave de fonte `pessoas`** em `upload` (D1, D6): `buscar_pessoas` ramifica pela chave (ramo upload idêntico, md5
+  igual nos 68 nomes faturados).
+  - Com a chave em `api`, o caminho é nome → Cadastro → vínculo → pessoa, devolvida sob o nome consultado. O nome
+    nos documentos continua o da planilha.
+  - Homônimo sem vínculo segue uma regra fixa: o cadastro mais completo e, no empate, o mais recente.
+  - Critério de ligar em `monde_sb_pode_ligar('pessoas')`, com 6 critérios (D5). `pessoas` aparece em
+    `fonte_bases()` e em `scripts/monde/fonte-base.mjs`.
+- **Vínculo do Cadastro com a pessoa do Monde** (D7):
+  - **Tabela:** `app.cliente_pessoa_vinculo`, chaveada pelo nome normalizado, sobrevive à reimportação e ao "Apagar
+    todos".
+  - **Preenchimento:** automático quando o nome acha exatamente uma pessoa; manual na aba Cadastro, nunca
+    sobrescrito pelo automático.
+  - **Tela:** coluna "Pessoa no Monde" com escolha por combobox, que mostra nome, código, documento parcial e
+    cidade/UF.
+  - **RPCs:** `faturamento_vinculos`, `faturamento_pessoa_candidatos` e `faturamento_vinculo_definir`, com o gate
+    `financeiro/faturamento-corp` + `app.exigir_acesso`.
+- **`Combobox`** em `src/components/ui/combobox.tsx` (WAI-ARIA, debounce, portal, tela cheia).
+- **Processo `monde-pessoas` no vigia** (0333, destrutiva): CHECKs de `ingestao.execucao`/`expectativa`,
+  `ingestao_execucao_abrir` e expectativa inativa.
+
+### Alterado
+
+- **Demonstrativo, regra 1** (0331): desconto de produto que é operação sai da linha Desconto. Desconto fica 35/35
+  meses igual ao upload (eram 28).
+- **Demonstrativo, regra 2** (0331): `sale_payment` em "Reembolso / Carta de Crédito" entra como 19ª exclusão. Carta
+  fica 17/17.
+- **Reembolsos do Demonstrativo** (0331, D8):
+  - gravam só o que mudou, com a marca de "visto" em tabela `UNLOGGED` por passada;
+  - ganham webhook `refunds.*` com releitura por id;
+  - a passada completa cai para 1/dia depois da 1ª entrega do webhook.
+- **Lista nominal do Demonstrativo** (0333): saem as 5 linhas de 2024–25 que as regras explicaram (34 → 29), com
+  guarda por valor.
+
+### Corrigido
+
+- **"Em trânsito" do Demonstrativo** (0331, D9): item de venda relido com o mesmo valor deixa de marcar o mês como em
+  trânsito. Antes, uma diferença estável podia passar um dia escondida.
+- **`src/types/database.ts`**: 11 RPCs do Demonstrativo (v6.6.4) estavam no bloco `graphql_public` e foram para
+  `public`. O conjunto de funções agora é igual ao do gerador.
+
+---
+
 ## [6.6.4] — 2026-12-17
 
 PATCH (série "Fonte API") · **Fonte API — etapa 4: Demonstrativo remontado**. O Demonstrativo por competência é

@@ -9,47 +9,42 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-21 (v6.6.5: M2–M6 feitas — 0331 e 0332 APLICADAS; 0333 destrutiva aguardando o Yan; M7 a seguir).
+Última atualização: 2026-12-21 (v6.6.5 fechada em PR draft — 0331 e 0332 APLICADAS; 0333 destrutiva revisada aguardando o Yan em TTY).
 
 ---
 
-## Em voo — v6.6.5 "Fonte API, etapa 5: Pessoas pela API" (branch `feat/v6-6-5-fonte-api-pessoas`)
+## Em voo — v6.6.5 "Fonte API, etapa 5: Pessoas pela API" (branch `feat/v6-6-5-fonte-api-pessoas`) — FECHADA, PR draft
 
-Briefing APROVADO `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md` (PR #330, mergeado 21/12; o §4-bis vale sobre o
-§4). Migrations a partir de **0331**; ADR **0190**. Plano aprovado pelo Yan em 21/12.
+Briefing APROVADO `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md` (PR #330) · out-briefing
+`docs/briefings/WT_Finance_Out_Briefing_v6-6-5_Fonte_API_Pessoas.md` · spec `docs/specs/v6-6-5-desenho.md` · ADR-0190.
+Divergências briefing × repo e decisões técnicas: out-briefing §9.
 
-**O que o repo corrigiu no briefing (validação de 21/12):**
-- **Vínculo em tabela própria:** a importação do Cadastro (`importar_clientes_corp`, 0307:149) apaga as linhas
-  `origem='planilha'` e recria com id novo. O vínculo da D7 vive chaveado por `norm_nome(empresa)` e sobrevive à
-  reimportação e ao "Apagar todos".
-- **`buscar_pessoas` no ramo `api`:** o faturamento só carrega o nome da planilha, então a RPC faz nome → Cadastro →
-  vínculo → pessoa e devolve **sob o nome consultado** (`mapaPorNome`). O ramo `upload` fica intocado.
-- **Combobox novo:** não existe componente de seleção com busca em `src/components/ui/`. Entra um, mais a RPC de
-  candidatos (gate `financeiro/faturamento-corp`, campos com máscara da D7).
-- **Processo novo = ampliar CHECK = destrutivo:** entra no MESMO patch destrutivo das 5 linhas da lista nominal (D10),
-  um único ato do Yan em TTY. A passada de Pessoas ganha modo e cron próprios num minuto livre da API.
-- **Espelho em tabela nova:** `monde.pessoa` (cache de nomes, entra no hash da sombra, 0324:1152) não é estendida.
-- **D8:** a marca de "visto" vai para tabela auxiliar sem log, zerada a cada passada; só item novo, mudado ou que
-  faltou é gravado.
-- **D9:** `mudou_em` em `dem_venda_produto`, preservado quando o valor não muda; o trânsito passa a olhar para ele.
-- **Webhook:** evento desconhecido já volta 200 e é ignorado (route.ts:130). A rota ganha despacho evento → RPC. A M2
-  confere o formato do id de reembolso, porque `AvisoSchema` exige uuid.
-
-**Missões:**
-- **M2:** sondagem só `GET` — FEITA (c9594152, `docs/specs/v6-6-5-desenho.md`).
-- **M3:** Demonstrativo (0331) — FEITA (4d1727b2). **0331 APLICADA** 21/12 16:32 UTC. Pós-push: Desconto 35/35, Carta
-  17/17; conferência 4 reais (resíduos da D10), 29 na lista nominal. Webhook `refunds.*` NÃO testado por REST (marcaria
-  `dem_reemb_webhook_desde` para sempre): só no ensaio revertido.
-- **M4:** Pessoas no banco — FEITA (c5fd0cb9). **0332 APLICADA** 21/12 17:17 UTC (backup-gate verde). Revisor-db: 0
-  CRÍTICO/ALTO; M1–M4 e B2/B3/B4/B6/B9/B10 corrigidos antes de aplicar. Pós-push por REST: chave `pessoas` em upload,
-  cron `monde-pessoas` (1/16/31/46) INATIVO, ramo upload de `buscar_pessoas` igual (70 linhas, 68 nomes), aba com 251
-  "aguardando a 1ª leitura". Webhook `people.*` NÃO testado por REST (marcaria `pessoa_webhook_desde` para sempre).
-- **Patch destrutivo 0333:** em `supabase/migrations/0333_ingestao_processo_pessoas_e_lista_nominal.sql` (da15b161),
-  **PENDENTE — Yan roda na worktree `npm run db:migrate -- --destrutiva`**. Enquanto pendente, nenhuma aditiva nova
-  passa (o wrapper classifica o conjunto). Ensaio revertido OK (lista 34 → 29, conferência inalterada).
-- **M5:** tick de Pessoas, conferência diária, webhook `people.*` — FEITA (8ef9b80c).
-- **M6:** aba Cadastro (coluna "Pessoa no Monde" + combobox) — FEITA (8ca7f242).
-- **M7:** medição, revisores, visual pelo Chrome, gates e fechamento.
+- **Banco:**
+  - **0331** (Demonstrativo: regras 1 e 2, D8, D9) e **0332** (Pessoas) APLICADAS em 21/12, com backup-gate verde.
+  - **0333 DESTRUTIVA PENDENTE** (processo `monde-pessoas` no vigia + 5 linhas da lista nominal), em
+    `supabase/migrations/`, revisada pelo `revisor-db` e reensaiada. **Yan roda na worktree:**
+    `npm run db:migrate -- --destrutiva`. Depois o agente regenera o baseline e commita.
+  - Enquanto a 0333 estiver pendente, nenhuma aditiva nova passa (o wrapper classifica o conjunto) e o tick de
+    Pessoas roda sem registro de execução.
+  - Numeração: banco na 0332, livre 0334. ADR livre **0191**.
+- **Nada muda no boleto, na NF nem nas telas de número.** A chave `pessoas` está em `upload`, e o cron `monde-pessoas`
+  (1/16/31/46) está **inativo**. A única tela alterada é a aba Cadastro, com a coluna "Pessoa no Monde".
+- **🔴 Yan, antes do merge:**
+  1. aplicar a 0333;
+  2. conferir a aba Cadastro no preview da Vercel. A conferência visual não foi feita: o Playwright não conectou e
+     o login local é contra a produção.
+- **🔴 Yan, depois do deploy, nesta ordem:**
+  1. `select public.monde_pessoa_cron_definir(true);` (service_role);
+  2. acrescentar `people.changed`, `people.deleted`, `refunds.changed` e `refunds.deleted` ao webhook `1b18e1f6` no
+     Monde;
+  3. subir o export completo de Pessoas no dia em que a 1ª releitura terminar (~11 ticks);
+  4. fazer os vínculos manuais na aba Cadastro;
+  5. com a 1ª execução de Pessoas registrada, rodar `SELECT public.ingestao_expectativa_definir('monde-pessoas', true);`.
+- **🔴 Yan, sem prazo:**
+  - **D10:** abrir as faturas 221867, 223625 e 207897. O alarme do Demonstrativo fica aberto com 4 reais sem causa,
+    e a chave dele não liga.
+  - Confirmar a classe `vinculo_auto` (extensão da D5).
+  - Painel da Supabase do incidente de 17→18/12.
 
 ---
 
@@ -58,7 +53,7 @@ Briefing APROVADO `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md` (PR #330
 Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312**–**0318** TODAS
 APLICADAS (0314 destrutiva, pelo Yan em TTY em 04/12; 0315–0318 aditivas em 11/12, achados da conferência real).
-Banco na **0330** (da v6.6.4), livre **0331**. ADR livre **0190** (0189 = v6.6.4).
+Numeração atual: ver a v6.6.5 acima.
 
 - Espelho PARALELO de contas (`monde.conta` e filhos, `movimentacao`, `categoria`) conferido contra Em aberto,
   Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` e crons `monde-contas`/
@@ -94,7 +89,7 @@ Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` · out-brie
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-4_Fonte_API_Demonstrativo.md` · ADR-0189 · spec
 `docs/specs/v6-6-4-m4-m6-desenho.md`.
 - **Migrations:** **0326**–**0330**, todas aditivas e APLICADAS em 17/12.
-- **Numeração:** banco na **0330**, livre **0331**; ADR livre **0190**.
+- **Numeração:** ver a v6.6.5 (banco na 0332, livre 0334; ADR livre 0191).
 - **Deploy:** Vercel concluído 18/12 às 15:11 UTC.
 
 - O Demonstrativo por competência é remontado pela API em três blocos: categorias do espelho de contas com 18 regras,
