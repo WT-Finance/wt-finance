@@ -29,34 +29,6 @@ export type Database = {
         }
         Returns: Json
       }
-      monde_dem_promocoes_desde: { Args: { p_id: number }; Returns: Json }
-      monde_dem_reembolso_aplicar: {
-        Args: { p_excluidos: string[]; p_inicio_leitura: string; p_itens: Json }
-        Returns: Json
-      }
-      monde_dem_reembolso_fechar_passada: {
-        Args: { p_paginas: number; p_passada: number }
-        Returns: Json
-      }
-      monde_dem_reembolso_gravar: {
-        Args: { p_itens: Json; p_passada: number }
-        Returns: Json
-      }
-      monde_dem_reembolso_pendencias: { Args: { p_limite: number }; Returns: Json }
-      monde_dem_venda_pendencias: { Args: { p_limite?: number }; Returns: Json }
-      monde_dem_venda_substituir: {
-        Args: {
-          p_ate: string
-          p_de: string
-          p_inicio_leitura: string
-          p_linhas: Json
-        }
-        Returns: Json
-      }
-      monde_sb_ciclo_demonstrativo: { Args: never; Returns: Json }
-      monde_sb_conferir_demonstrativo: { Args: never; Returns: Json }
-      monde_sb_dem_ano_fechado: { Args: never; Returns: Json }
-      monde_sb_regenerar_demonstrativo: { Args: never; Returns: Json }
     }
     Enums: {
       [_ in never]: never
@@ -1035,12 +1007,27 @@ export type Database = {
         }
         Returns: Json
       }
-      monde_webhook_registrar: {
+      monde_dem_promocoes_desde: { Args: { p_id: number }; Returns: Json }
+      monde_dem_reembolso_aplicar: {
+        Args: { p_excluidos: string[]; p_inicio_leitura: string; p_itens: Json }
+        Returns: Json
+      }
+      monde_dem_reembolso_fechar_passada: {
+        Args: { p_paginas: number; p_passada: number }
+        Returns: Json
+      }
+      monde_dem_reembolso_gravar: {
+        Args: { p_itens: Json; p_passada: number }
+        Returns: Json
+      }
+      monde_dem_reembolso_pendencias: { Args: { p_limite: number }; Returns: Json }
+      monde_dem_venda_pendencias: { Args: { p_limite?: number }; Returns: Json }
+      monde_dem_venda_substituir: {
         Args: {
-          p_entrega_id: string
-          p_evento: string
-          p_ids: string[]
-          p_ocorrida_em: string
+          p_ate: string
+          p_de: string
+          p_inicio_leitura: string
+          p_linhas: Json
         }
         Returns: Json
       }
@@ -1085,13 +1072,16 @@ export type Database = {
       monde_pessoa_registrar: { Args: { p_pessoas: Json }; Returns: number }
       monde_refresh_mv: { Args: never; Returns: undefined }
       monde_sb_ciclo: { Args: never; Returns: Json }
+      monde_sb_ciclo_demonstrativo: { Args: never; Returns: Json }
       monde_sb_conferencia_gravar: {
         Args: { p_base: string; p_resultado: Json }
         Returns: Json
       }
       monde_sb_conferir: { Args: { p_base: string }; Returns: Json }
-      monde_sb_conferir_pessoas: { Args: never; Returns: Json }
+      monde_sb_conferir_demonstrativo: { Args: never; Returns: Json }
       monde_sb_conferir_operacao: { Args: never; Returns: Json }
+      monde_sb_conferir_pessoas: { Args: never; Returns: Json }
+      monde_sb_dem_ano_fechado: { Args: never; Returns: Json }
       monde_sb_fonte_definir: {
         Args: {
           p_base: string
@@ -1130,6 +1120,7 @@ export type Database = {
         Returns: Json
       }
       monde_sb_regenerar: { Args: never; Returns: Json }
+      monde_sb_regenerar_demonstrativo: { Args: never; Returns: Json }
       monde_sb_regenerar_operacao: { Args: never; Returns: Json }
       monde_sb_saude: { Args: never; Returns: Json }
       monde_sb_vendas_ausentes_pendentes: {
@@ -1172,6 +1163,15 @@ export type Database = {
           p_de: string
           p_inicio_leitura: string
           p_linhas: Json
+        }
+        Returns: Json
+      }
+      monde_webhook_registrar: {
+        Args: {
+          p_entrega_id: string
+          p_evento: string
+          p_ids: string[]
+          p_ocorrida_em: string
         }
         Returns: Json
       }
