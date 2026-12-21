@@ -41,6 +41,7 @@ export const ROTULO_PROCESSO: Record<ProcessoAgendado, string> = {
   'monde-vendas-conferencia': 'Conferência Vendas API × upload',
   'monde-contas':          'Espelho de contas (Monde)',
   'monde-contas-conferencia': 'Conferência contas API × upload',
+  'monde-pessoas':         'Espelho de Pessoas (Monde)',
 }
 
 export function rotuloProcesso(processo: string): string {

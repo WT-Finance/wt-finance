@@ -14,6 +14,7 @@
 //   • vendas-produto — um tick da carga da base de Vendas pela API (v6.6.0, ADR-0186).
 //   • vendas-conferencia — um tick da carga + a conferência contra o upload (e o alarme de divergência).
 //   • contas — um tick do espelho de contas do Monde (v6.6.2, ADR-0187); `?historico_paginas=0..500` opcional.
+//   • pessoas — um tick do espelho de Pessoas (v6.6.5): pendências do webhook, cache de cidades e a passada diária de /people.
 //   • contas-anterior — carga AVULSA (v6.6.3, D9): contas de 10/2022–12/2023 que a base Operação cita; `?paginas=1..500`, `?segundos=20..230`.
 //   • contas-conferencia — confere o espelho contra Em aberto, Movimentação e Contas a receber (e o alarme de estado);
 //     depois, o passo diário da SOMBRA (v6.6.3): saúde da regeneração/promoção, conferência das 4 bases da sombra
@@ -62,6 +63,8 @@ import { executarCargaContas, executarCargaContasAnterior } from '@/lib/monde/co
 import { executarConferenciaContas, statusDaExecucao, type ApiConferencia } from '@/lib/monde/contas/conferencia'
 import { criarApiConferencia } from '@/lib/monde/contas/api-conferencia'
 import { executarConferenciaSombra, statusDaSombra, type ResumoSombra } from '@/lib/monde/contas/conferencia-sombra'
+import { executarCargaPessoas } from '@/lib/monde/pessoas/carga'
+import { executarConferenciaPessoas, type ResumoConferenciaPessoas } from '@/lib/monde/pessoas/conferencia'
 import { executarLeiturasDemonstrativo } from '@/lib/monde/demonstrativo/carga'
 import { executarConferenciaDemonstrativo, type ResumoConferenciaDemonstrativo } from '@/lib/monde/demonstrativo/conferencia'
 
@@ -71,8 +74,17 @@ type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unkno
 /** Modos aceitos em `?mode=` (ausente = `incremental`). */
 const MODOS = [
   'incremental', 'reconciliacao', 'auditoria', 'window', 'backfill', 'vendas-produto', 'vendas-conferencia', 'contas',
-  'contas-conferencia', 'contas-anterior',
+  'contas-conferencia', 'contas-anterior', 'pessoas',
 ] as const
+
+/**
+ * Orçamento da API do tick `pessoas` (v6.6.5): 160 s do início da invocação (o `maxDuration` é 300 s e o pg_net do cron
+ * `monde-pessoas` espera 320 s; sobram ~130 s para a espera do lock e as RPCs). Não há outro passo no tick. A passada de
+ * Pessoas é dividida entre os ticks pelo cursor; o orçamento esgotado não é erro.
+ */
+const PRAZO_API_PESSOAS_MS = 160_000
+/** Espera da trava no tick de Pessoas: o incremental de :00/:15/:30/:45 às vezes passa de 1 min (p95 224 s). */
+const ESPERA_LOCK_PESSOAS_MS = 45_000
 
 /**
  * Orçamento de chamadas à API por invocação. A 1 chamada / 1,3 s cabem ~175 chamadas; o resto do
@@ -527,6 +539,37 @@ async function handle(req: NextRequest): Promise<Response> {
       }
     }
 
+    // ── pessoas (v6.6.5, desenho §3) ──────────────────────────────────────────────────────────
+    // Espelho de /people: pendências do webhook, cache de cidades e a passada diária dividida entre os ticks. Mesmo lock (o
+    // RITMO da API é compartilhado); prazo próprio de 160 s a partir do início da invocação e espera da trava até 45 s
+    // (cron 1/16/31/46: acaba antes da conferência de :05 — medido na M4). `abrirExecucao` devolve `null`
+    // até o banco aceitar o processo (patch aplicado pelo Yan): sem registro, mas a rota funciona. Resposta e `resultado`
+    // SÓ com contagens — nenhum nome, documento, e-mail, telefone nem cursor.
+    if (mode === 'pessoas') {
+      const execIdPessoas = await abrirExecucao('monde-pessoas')
+      try {
+        const saida = await comLock('pessoas', async () => {
+          const cliente = criarClienteMonde({ prazo: inicio + PRAZO_API_PESSOAS_MS })
+          const carga = await executarCargaPessoas({ db, cliente, onLog })
+          return { carga, api: { chamadas: cliente.metricas.chamadas, c429: cliente.metricas.c429 } }
+        }, ESPERA_LOCK_PESSOAS_MS)
+        if (saida === null) {
+          await concluirExecucao(execIdPessoas, 'pulado', { motivo: 'lock_ocupado' })
+          return NextResponse.json({ mode, pulado: 'lock', log })
+        }
+        // `OrcamentoEsgotado` não é erro (o resto fica para o próximo tick); erro de conteúdo/API é.
+        if (saida.carga.erros.length > 0) {
+          await concluirExecucao(execIdPessoas, 'erro', saida, saida.carga.erros.join(' | ').slice(0, 500))
+        } else {
+          await concluirExecucao(execIdPessoas, 'ok', saida)
+        }
+        return NextResponse.json({ mode, ...saida, log })
+      } catch (e) {
+        await concluirExecucao(execIdPessoas, 'erro', null, e instanceof Error ? e.message : String(e))
+        throw e
+      }
+    }
+
     // ── contas-anterior (v6.6.3, D9) ─────────────────────────────────────────────────────────
     // Carga AVULSA e supervisionada: estende o espelho a 10/2022–12/2023 com SÓ as contas que a base Operação cita.
     // `?paginas=` (1–500, padrão 20) = páginas de LISTA por chamada; `?segundos=` (20–230) = prazo da API desta chamada.
@@ -631,7 +674,23 @@ async function handle(req: NextRequest): Promise<Response> {
           msgs.push(`demonstrativo: ${m}`)
         }
 
-        const corpo = { bases, api, sombra, demonstrativo }
+        // v6.6.5: conferência diária de Pessoas (só banco; nunca lança, mas o try/catch isola qualquer surpresa). Só contagens.
+        let pessoas: ResumoConferenciaPessoas | { erro: string }
+        try {
+          pessoas = await executarConferenciaPessoas({ db, onLog })
+          if (pessoas.erros.length > 0) {
+            status = 'erro'
+            msgs.push(`pessoas: ${pessoas.erros.join(' | ')}`.slice(0, 300))
+          }
+        } catch (e) {
+          const m = e instanceof Error ? e.message : String(e)
+          onLog(`[pessoas/conferencia] passo de Pessoas falhou: ${m}`)
+          pessoas = { erro: m.slice(0, 300) }
+          status = 'erro'
+          msgs.push(`pessoas: ${m}`)
+        }
+
+        const corpo = { bases, api, sombra, demonstrativo, pessoas }
         if (status === 'erro') {
           const msg = msgs.join(' | ')
           await concluirExecucao(execIdConf, 'erro', corpo, msg.slice(0, 500))

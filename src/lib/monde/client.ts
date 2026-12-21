@@ -1,8 +1,9 @@
 import 'server-only'
 import { z } from 'zod'
 import {
-  zPaginaVendas, zVendaDetalhe, zPessoa, zProdutoCatalogoDetalhe, zPaginaCatalogo, zCamposPersonalizados,
-  type PaginaVendas, type VendaDetalhe, type Pessoa,
+  zPaginaVendas, zVendaDetalhe, zPessoa, zProdutoCatalogoDetalhe, zPaginaCatalogo, zCamposPersonalizados, zReembolsoDetalhe,
+  zCidadeMonde,
+  type PaginaVendas, type VendaDetalhe, type Pessoa, type CidadeMonde,
 } from './schemas'
 
 // Cliente HTTP da API OFICIAL do Monde, versão 3 (v6.2.0). SERVER-ONLY: a chave nunca pode chegar ao
@@ -122,6 +123,14 @@ export interface ClienteMonde {
   relatorioVendasDemonstrativo(de: string, ate: string, cursor: string | null): Promise<PaginaRelatorioVendas>
   /** v6.6.4: página de `/refunds` (sem filtro incremental; a passada completa é dividida entre os ticks). */
   reembolsos(cursor: string | null): Promise<PaginaLista>
+  /** v6.6.5: `/refunds/{id}` (item solto, sem envelope); `null` em 404 (reembolso excluído). Itens validados no transform. */
+  reembolso(id: string): Promise<Record<string, unknown> | null>
+  /** v6.6.5: página de `/people` (passada diária de Pessoas; sem filtro). Itens validados na carga (`pessoas/carga.ts`). */
+  listarPessoas(cursor: string | null): Promise<PaginaLista>
+  /** v6.6.5: `/people/{id}` (item solto); `null` em 404 (pessoa excluída). Item validado na carga. */
+  pessoaPorId(id: string): Promise<Record<string, unknown> | null>
+  /** v6.6.5: `/cities/{id}`; `null` em 404. */
+  cidade(id: string): Promise<CidadeMonde | null>
   detalheVenda(id: string): Promise<{ detalhe: VendaDetalhe; raw: unknown }>
   /** `null` quando o Monde não tem a pessoa (404). */
   pessoa(id: string): Promise<Pessoa | null>
@@ -207,6 +216,14 @@ export function queryRelatorioVendasDemonstrativo(de: string, ate: string, curso
  * página, `cursor` nas demais.
  */
 export function queryReembolsos(cursor: string | null): string {
+  return cursor ? `size=${TAMANHO_PAGINA}&cursor=${encodeURIComponent(cursor)}` : `size=${TAMANHO_PAGINA}&page=1`
+}
+
+/**
+ * Query de `/people` (v6.6.5). Tamanho é `size` (NÃO `page[size]`, que dá 400); `page=1` na 1ª página, `cursor` nas demais.
+ * ⚠️ O cursor é o NOME da pessoa em base64: nunca vai a log, erro ou resumo.
+ */
+export function queryPessoas(cursor: string | null): string {
   return cursor ? `size=${TAMANHO_PAGINA}&cursor=${encodeURIComponent(cursor)}` : `size=${TAMANHO_PAGINA}&page=1`
 }
 
@@ -449,6 +466,27 @@ export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
       const json = await get(`/refunds?${queryReembolsos(cursor)}`, 'refunds')
       if (json === null) throw new ErroMonde(404, 'refunds')
       return validar(zPaginaLista, json, 'refunds')
+    },
+
+    async reembolso(id) {
+      const json = await get(`/refunds/${encodeURIComponent(id)}`, 'refunds')
+      return json === null ? null : validar(zReembolsoDetalhe, json, 'refunds')
+    },
+
+    async listarPessoas(cursor) {
+      const json = await get(`/people?${queryPessoas(cursor)}`, 'people')
+      if (json === null) throw new ErroMonde(404, 'people')
+      return validar(zPaginaLista, json, 'people')
+    },
+
+    async pessoaPorId(id) {
+      const json = await get(caminhoPorId('/people', id, 'people'), 'people')
+      return json === null ? null : validar(zObjeto, json, 'people')
+    },
+
+    async cidade(id) {
+      const json = await get(caminhoPorId('/cities', id, 'cities'), 'cities')
+      return json === null ? null : validar(zCidadeMonde, json, 'cities')
     },
 
     async detalheVenda(id) {

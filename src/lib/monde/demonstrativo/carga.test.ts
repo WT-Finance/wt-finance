@@ -7,6 +7,7 @@ import { OrcamentoEsgotado, ErroMonde, ErroTransitorio, ErroFormato, type Client
 import type { MondeDb } from '../ingest'
 import {
   executarLeiturasDemonstrativo, CONTROLE_REEMB_PASSADA, CONTROLE_REEMB_CURSOR, CONTROLE_REEMB_PAGINAS,
+  CONTROLE_REEMB_WEBHOOK_DESDE, CONTROLE_REEMB_PASSADA_COMPLETA_EM,
 } from './carga'
 
 const AGORA = new Date('2026-12-17T17:30:00Z')
@@ -50,7 +51,13 @@ function criarDb(inicial: Record<string, string> = {}, handlers: Record<string, 
         }
         case 'monde_dem_reembolso_gravar': {
           const n = (args.p_itens as unknown[]).length
-          return { data: { gravados: n, novos: n, mudados: 0 }, error: null }
+          return { data: { gravados: n, novos: n, mudados: 0, inalterados: 0 }, error: null }
+        }
+        case 'monde_dem_reembolso_pendencias': return { data: { ids: [], total: 0 }, error: null }
+        case 'monde_dem_reembolso_aplicar': {
+          const n = (args.p_itens as unknown[]).length
+          const x = (args.p_excluidos as unknown[]).length
+          return { data: { novos: n, mudados: 0, inalterados: 0, removidos: x, pendencias_limpas: n + x }, error: null }
         }
         case 'monde_dem_reembolso_fechar_passada': return { data: { situacao: 'ok', removidos: 0, vistos: 3, total: 3 }, error: null }
         default: return { data: null, error: { message: `rpc inesperada ${fn}` } }
@@ -64,6 +71,8 @@ function criarDb(inicial: Record<string, string> = {}, handlers: Record<string, 
 interface ClienteFalso {
   relatorio?: (de: string, ate: string, cursor: string | null) => Pagina | Error
   reembolsos?: (cursor: string | null) => Pagina | Error
+  /** `GET /refunds/{id}`: objeto = 200, `null` = 404, Error = falha. */
+  reembolso?: (id: string) => Record<string, unknown> | null | Error
   resta?: () => number
 }
 function criarCliente(f: ClienteFalso = {}) {
@@ -77,12 +86,18 @@ function criarCliente(f: ClienteFalso = {}) {
     if (r instanceof Error) throw r
     return r
   })
+  const reembolsoPorId = vi.fn(async (id: string) => {
+    const r = (f.reembolso ?? (() => null))(id)
+    if (r instanceof Error) throw r
+    return r
+  })
   const cliente = {
     relatorioVendasDemonstrativo: relatorio,
     reembolsos,
+    reembolso: reembolsoPorId,
     restaMs: f.resta ?? (() => 200_000),
   } as unknown as ClienteMonde
-  return { cliente, relatorio, reembolsos }
+  return { cliente, relatorio, reembolsos, reembolsoPorId }
 }
 
 const rodar = (db: MondeDb, cliente: ClienteMonde) =>
@@ -227,6 +242,148 @@ describe('orçamento', () => {
     expect(relatorio).toHaveBeenCalledTimes(1)
     expect(de('monde_dem_venda_substituir')).toHaveLength(0)
     expect(r.orcamento_esgotado).toBe(true)
+  })
+})
+
+describe('passo 2 — reembolsos pelo webhook (v6.6.5)', () => {
+  const ID_A = '11111111-1111-4111-8111-111111111111'
+  const ID_B = '22222222-2222-4222-8222-222222222222'
+  const ID_C = '33333333-3333-4333-8333-333333333333'
+  const ID_D = '44444444-4444-4444-8444-444444444444'
+  const pendentes = (ids: string[], total = ids.length) => ({ monde_dem_reembolso_pendencias: () => ({ ids, total }) })
+
+  it('200 vira item, 404 e item sem issue_date viram excluídos; aplica UMA vez com o início capturado ANTES das leituras', async () => {
+    const { db, de, chamadas } = criarDb({}, pendentes([ID_A, ID_B, ID_C], 7))
+    const ordem: string[] = []
+    const { cliente, reembolsoPorId } = criarCliente({
+      reembolso: (id) => {
+        ordem.push(`ler:${id}`)
+        if (id === ID_A) return reembolso(id)
+        if (id === ID_B) return null
+        return { ...reembolso(id), issue_date: null }
+      },
+    })
+    const r = await executarLeiturasDemonstrativo({
+      db, cliente, reservaMs: RESERVA, agora: () => { ordem.push('agora'); return AGORA },
+    })
+    expect(reembolsoPorId).toHaveBeenCalledTimes(3)
+    expect(ordem.indexOf('agora')).toBeLessThan(ordem.indexOf(`ler:${ID_A}`))
+    const ap = de('monde_dem_reembolso_aplicar')
+    expect(ap).toHaveLength(1)
+    expect(ap[0].args.p_inicio_leitura).toBe(AGORA.toISOString())
+    expect((ap[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([ID_A])
+    expect(ap[0].args.p_excluidos).toEqual([ID_B, ID_C])
+    const fns = chamadas.map((c) => c.fn)
+    expect(fns.indexOf('monde_dem_reembolso_pendencias')).toBeLessThan(fns.indexOf('monde_dem_reembolso_aplicar'))
+    expect(r.reembolsos.webhook).toEqual({ pendentes: 7, lidos: 1, excluidos: 2 })
+    expect(r.erros).toEqual([])
+  })
+
+  it('ErroDemonstrativo num id não impede os outros; a mensagem leva só o id e o tipo', async () => {
+    const { db, de } = criarDb({}, pendentes([ID_A, ID_B, ID_C]))
+    const { cliente } = criarCliente({
+      reembolso: (id) => id === ID_B ? { ...reembolso(id), refund_type: null, description: 'SEGREDO' } : reembolso(id),
+    })
+    const r = await rodar(db, cliente)
+    expect((de('monde_dem_reembolso_aplicar')[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([ID_A, ID_C])
+    expect(r.erros).toHaveLength(1)
+    expect(r.erros[0]).toContain(ID_B)
+    expect(r.erros[0]).not.toContain('SEGREDO')
+    expect(r.reembolsos.webhook.lidos).toBe(2)
+  })
+
+  it('API fora (transitório) para a leitura, aplica o que já leu e encerra o passo (sem passada)', async () => {
+    const { db, de } = criarDb({}, pendentes([ID_A, ID_B, ID_C]))
+    const { cliente, reembolsoPorId, reembolsos } = criarCliente({
+      reembolso: (id) => id === ID_B ? new ErroTransitorio(503, 'refunds') : reembolso(id),
+    })
+    const r = await rodar(db, cliente)
+    expect(reembolsoPorId).toHaveBeenCalledTimes(2)
+    expect(reembolsos).not.toHaveBeenCalled()
+    expect((de('monde_dem_reembolso_aplicar')[0].args.p_itens as { id: string }[]).map((i) => i.id)).toEqual([ID_A])
+    expect(r.erros[0]).toContain(ID_B)
+  })
+
+  it('OrcamentoEsgotado no meio: aplica o lido, marca orcamento_esgotado e não começa a passada', async () => {
+    const { db, de } = criarDb({}, pendentes([ID_A, ID_B]))
+    const { cliente, reembolsos } = criarCliente({
+      reembolso: (id) => id === ID_B ? new OrcamentoEsgotado() : reembolso(id),
+    })
+    const r = await rodar(db, cliente)
+    expect(de('monde_dem_reembolso_aplicar')).toHaveLength(1)
+    expect(r.orcamento_esgotado).toBe(true)
+    expect(r.erros).toEqual([])
+    expect(reembolsos).not.toHaveBeenCalled()
+  })
+
+  it('sem pendências não chama aplicar nem lê por id', async () => {
+    const { db, de } = criarDb()
+    const { cliente, reembolsoPorId } = criarCliente()
+    await rodar(db, cliente)
+    expect(reembolsoPorId).not.toHaveBeenCalled()
+    expect(de('monde_dem_reembolso_aplicar')).toHaveLength(0)
+  })
+
+  it('pendência não lida por falta de id válido (só erros) não chama aplicar', async () => {
+    const { db, de } = criarDb({}, pendentes([ID_D]))
+    const { cliente } = criarCliente({ reembolso: () => ({ refund_type: 'x' }) }) // sem id
+    const r = await rodar(db, cliente)
+    expect(de('monde_dem_reembolso_aplicar')).toHaveLength(0)
+    expect(r.erros).toHaveLength(1)
+  })
+})
+
+describe('passo 2 — cadência da passada com o webhook ativo (v6.6.5)', () => {
+  const WEBHOOK = { [CONTROLE_REEMB_WEBHOOK_DESDE]: '2026-12-10 09:00:00.123456-03' }
+  const HA_2H = '2026-12-17 12:30:00.123456-03'   // AGORA = 17:30Z = 14:30 em -03 ⇒ 2 h antes
+  const HA_30H = '2026-12-16 08:30:00.5-03'       // 30 h antes
+
+  it('webhook ativo + passada completa há 2 h + cursor vazio ⇒ NÃO lê /refunds (passada_adiada)', async () => {
+    const { db } = criarDb({ ...WEBHOOK, [CONTROLE_REEMB_PASSADA_COMPLETA_EM]: HA_2H })
+    const { cliente, reembolsos } = criarCliente()
+    const r = await rodar(db, cliente)
+    expect(reembolsos).not.toHaveBeenCalled()
+    expect(r.reembolsos.passada_adiada).toBe(true)
+    expect(r.erros).toEqual([])
+  })
+
+  it('webhook ativo + passada completa há 30 h ⇒ lê a passada', async () => {
+    const { db } = criarDb({ ...WEBHOOK, [CONTROLE_REEMB_PASSADA_COMPLETA_EM]: HA_30H })
+    const { cliente, reembolsos } = criarCliente()
+    const r = await rodar(db, cliente)
+    expect(reembolsos).toHaveBeenCalledTimes(1)
+    expect(r.reembolsos.passada_adiada).toBe(false)
+  })
+
+  it('sem a chave do webhook ⇒ lê como hoje, mesmo com passada completa recente', async () => {
+    const { db } = criarDb({ [CONTROLE_REEMB_PASSADA_COMPLETA_EM]: HA_2H })
+    const { cliente, reembolsos } = criarCliente()
+    const r = await rodar(db, cliente)
+    expect(reembolsos).toHaveBeenCalledTimes(1)
+    expect(r.reembolsos.passada_adiada).toBe(false)
+  })
+
+  it('passada em curso (cursor preenchido) continua mesmo com webhook e passada completa recente', async () => {
+    const { db } = criarDb({ ...WEBHOOK, [CONTROLE_REEMB_PASSADA_COMPLETA_EM]: HA_2H, [CONTROLE_REEMB_CURSOR]: 'k1', [CONTROLE_REEMB_PASSADA]: '4' })
+    const { cliente, reembolsos } = criarCliente()
+    const r = await rodar(db, cliente)
+    expect(reembolsos).toHaveBeenCalledTimes(1)
+    expect(reembolsos.mock.calls[0][0]).toBe('k1')
+    expect(r.reembolsos.passada_adiada).toBe(false)
+  })
+
+  it('data de passada completa ilegível ⇒ trata como "sem passada recente" e lê', async () => {
+    const { db } = criarDb({ ...WEBHOOK, [CONTROLE_REEMB_PASSADA_COMPLETA_EM]: 'ontem' })
+    const { cliente, reembolsos } = criarCliente()
+    await rodar(db, cliente)
+    expect(reembolsos).toHaveBeenCalledTimes(1)
+  })
+
+  it('webhook ativo sem nenhuma passada completa registrada ⇒ lê', async () => {
+    const { db } = criarDb({ ...WEBHOOK })
+    const { cliente, reembolsos } = criarCliente()
+    await rodar(db, cliente)
+    expect(reembolsos).toHaveBeenCalledTimes(1)
   })
 })
 

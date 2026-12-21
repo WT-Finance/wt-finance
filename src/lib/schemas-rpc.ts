@@ -601,3 +601,40 @@ export type IngestaoCarga = z.infer<typeof ingestaoCargaSchema>
 export type IngestaoExecucao = z.infer<typeof ingestaoExecucaoSchema>
 export type IngestaoAlarme = z.infer<typeof ingestaoAlarmeSchema>
 export type IngestaoExpectativa = z.infer<typeof ingestaoExpectativaSchema>
+
+// ── Faturamento Corp · vínculo Cadastro × pessoa do Monde (v6.6.5, D7, migration 0332) ──────────
+// Leitura NÃO estrita: `situacao`/`origem`/`fonte` são z.string() (nunca z.enum — o front só ROTULA o
+// valor; enum literal na leitura derruba o payload inteiro quando o banco ganha valor novo, v6.6.1).
+// `documento` já chega MASCARADO do banco (monde.mascarar_documento) — nunca o completo.
+
+export const vinculoPessoaSchema = z.object({
+  id:        z.string(),
+  codigo:    z.number().nullable().optional(),
+  nome:      z.string(),
+  documento: z.string().nullable().optional(),
+  cidade:    z.string().nullable().optional(),
+  uf:        z.string().nullable().optional(),
+}).passthrough()
+
+export const vinculoClienteSchema = z.object({
+  empresa:     z.string(),
+  situacao:    z.string(),
+  origem:      z.string().nullable().optional(),
+  definido_em: z.string().nullable().optional(),
+  candidatos:  z.number().nullable().optional(),
+  pessoa:      vinculoPessoaSchema.nullable().optional(),
+}).passthrough()
+
+/** faturamento_vinculos → { fonte, passada_completa_em, clientes[] } */
+export const faturamentoVinculosSchema = z.object({
+  fonte:               z.string().nullable().optional(),
+  passada_completa_em: z.string().nullable().optional(),
+  clientes:            z.array(vinculoClienteSchema).nullable().transform(v => v ?? []),
+}).passthrough()
+
+/** faturamento_pessoa_candidatos → pessoa[] ('[]' quando nada casa; tolera NULL) */
+export const faturamentoPessoaCandidatosSchema = z.array(vinculoPessoaSchema).nullable().transform(v => v ?? [])
+
+export type VinculoPessoa = z.infer<typeof vinculoPessoaSchema>
+export type VinculoCliente = z.infer<typeof vinculoClienteSchema>
+export type FaturamentoVinculos = z.infer<typeof faturamentoVinculosSchema>

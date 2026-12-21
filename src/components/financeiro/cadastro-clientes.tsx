@@ -17,8 +17,11 @@ import { parseClientesCorpFile } from '@/lib/faturamento/parse-clientes-corp'
 import { SITUACOES_CLIENTE, CONTRATO_OPCOES, diasFaturamento, faturaNoDia, type SituacaoCliente } from '@/lib/faturamento/situacao-cliente'
 import {
   inserirClienteCorp, atualizarClienteCorp, excluirClienteCorp, apagarClientesCorp,
-  importarClientesCorp, type ResultadoImportClientes,
+  importarClientesCorp, listarVinculosPessoa, type ResultadoImportClientes,
 } from '@/app/financeiro/faturamento-corp/cadastro-actions'
+import { VinculoPessoaCell } from '@/components/financeiro/vinculo-pessoa'
+import { chaveEmpresa } from '@/lib/faturamento/vinculo'
+import type { VinculoCliente } from '@/lib/schemas-rpc'
 
 export interface ClienteCorp {
   id:            number
@@ -152,9 +155,41 @@ export default function CadastroClientes({ clientes: inicial }: Props) {
   // Sombra sob o cabeçalho fixo só quando a lista está ROLADA (refino v4.34.1).
   const [rolado, setRolado] = useState(false)
 
+  const [revVinculos, setRevVinculos] = useState(0) // sobe quando o cadastro muda → relê os vínculos
+
   // Re-sincroniza com o servidor após mutações (router.refresh). Padrão "ajustar na renderização".
   const [prevInicial, setPrevInicial] = useState(inicial)
-  if (inicial !== prevInicial) { setPrevInicial(inicial); setItens(inicial); setSelecionados(new Set()) }
+  if (inicial !== prevInicial) { setPrevInicial(inicial); setItens(inicial); setSelecionados(new Set()); setRevVinculos(r => r + 1) }
+
+  // Vínculo com a pessoa do Monde (v6.6.5, D7): lido AO ABRIR a aba por Server Action (não atrasa o SSR da
+  // página). Item casado pelo nome normalizado da empresa. Relê quando o cadastro muda (import, refresh) ou
+  // um cliente é renomeado; durante a releitura os vínculos anteriores continuam na tela.
+  const [vinculos, setVinculos]         = useState<Map<string, VinculoCliente>>(() => new Map())
+  const [vincFonte, setVincFonte]       = useState<string | null>(null)
+  const [vincRespondeu, setVincRespondeu] = useState(false)
+  const [vincFalhou, setVincFalhou]     = useState(false)
+  useEffect(() => {
+    let cancelado = false
+    void (async () => {
+      let ok = false
+      try {
+        const r = await listarVinculosPessoa()
+        if (cancelado) return
+        if (r.ok) {
+          ok = true
+          setVinculos(new Map(r.dados.clientes.map(i => [chaveEmpresa(i.empresa), i] as const)))
+          setVincFonte(r.dados.fonte ?? null)
+        }
+      } catch {
+        if (cancelado) return
+      }
+      setVincFalhou(!ok)
+      setVincRespondeu(true)
+    })()
+    return () => { cancelado = true }
+  }, [revVinculos])
+  const atualizarVinculo = (item: VinculoCliente) =>
+    setVinculos(prev => new Map(prev).set(chaveEmpresa(item.empresa), item))
 
   const filtrados = useMemo(() => itens
     .filter(c => situacaoFiltro === 'todos' || (c.situacao ?? '') === situacaoFiltro)
@@ -210,6 +245,7 @@ export default function CadastroClientes({ clientes: inicial }: Props) {
     const res = await atualizarClienteCorp(id, campo, valor)
     if (res.ok) {
       setItens(prev => prev.map(c => c.id === id ? { ...c, [campo]: valor || null } : c))
+      if (campo === 'empresa') setRevVinculos(r => r + 1) // o vínculo casa pelo nome: renomear muda a chave
       return true
     }
     return false
@@ -336,17 +372,18 @@ export default function CadastroClientes({ clientes: inicial }: Props) {
           VAZAM pelo cabeçalho ao rolar. Em separate, cada CÉLULA pinta fundo + borda e
           tudo gruda junto — por isso as bordas ficam nos th/td, nunca no <tr>.
           min-w (v5.1.9): sem ela as colunas de texto (Contato/Destinatários/Observações) colapsavam
-          e os CABEÇALHOS se sobrepunham em telas menores; com `min-w-[1232px]` (1160 + 72 do Contrato, v6.5.2) as colunas mantêm
+          e os CABEÇALHOS se sobrepunham em telas menores; com `min-w-[1560px]` (1232 + 240 da Pessoa no Monde, v6.6.5, + 88 porque Empresa é 22% e cresce junto — assim as 3 colunas de texto livre seguem com ~108px) as colunas mantêm
           largura legível e o ScrollAutoHide (eixo both) rola na horizontal abaixo desse limite —
           acima, a tabela preenche o container sem scroll (o objetivo original do refino v4.34.1). */}
       <ScrollAutoHide eixo="both" className={telaCheia ? 'max-h-[calc(100vh-9rem)]' : 'max-h-[70vh]'} onScroll={e => setRolado(e.currentTarget.scrollTop > 0)}>
-        <table className="w-full min-w-[1232px] text-sm table-fixed border-separate border-spacing-0">
+        <table className="w-full min-w-[1560px] text-sm table-fixed border-separate border-spacing-0">
           <thead className={`sticky top-0 z-20 [&_tr:first-child_th:first-child]:rounded-tl-lg [&_tr:first-child_th:last-child]:rounded-tr-lg [&_th]:bg-zinc-50 [&_tr:first-child_th]:border-b [&_tr:first-child_th]:border-zinc-100 [&_tr:last-child_th]:border-b [&_tr:last-child_th]:border-zinc-200 ${rolado ? '[&_tr:last-child_th]:shadow-[0_6px_8px_-6px_rgba(28,25,23,0.22)]' : ''}`}>
             <tr className="text-left text-xs font-medium text-zinc-400">
               <th className="py-2 px-2 w-[32px] text-center">
                 <input type="checkbox" checked={todosSel} onChange={toggleTodos} className="accent-[var(--setor-corporativo)] cursor-pointer" aria-label="Selecionar todos os visíveis" />
               </th>
               <th className="py-2 px-2 w-[22%]">Empresa</th>
+              <th className="py-2 px-2 w-[240px]">Pessoa no Monde</th>
               <th className="py-2 px-2 w-[92px]">Situação</th>
               <th className="py-2 px-2 w-[72px] text-center">Contrato</th>
               <th className="py-2 px-2 w-[88px]">Faturar em</th>
@@ -362,6 +399,7 @@ export default function CadastroClientes({ clientes: inicial }: Props) {
             <tr>
               <th className="py-1.5 px-2"></th>
               <th className="py-1.5 px-2"><input type="text" placeholder="Empresa…" value={fEmpresa} onChange={e => setFEmpresa(e.target.value)} className={FILTRO_INPUT} aria-label="Filtrar por empresa" /></th>
+              <th className="py-1.5 px-2"></th>
               <th className="py-1.5 px-2">
                 <select value={situacaoFiltro} onChange={e => setSituacao(e.target.value as SituacaoFiltro)} className={FILTRO_INPUT} aria-label="Filtrar por situação">
                   <option value="todos">Todos</option>
@@ -383,6 +421,7 @@ export default function CadastroClientes({ clientes: inicial }: Props) {
               <tr className="[&>td]:border-b [&>td]:border-[var(--setor-corporativo)] bg-action-soft/30">
                 <td className="py-1 px-2"></td>
                 <td className="py-1 px-2"><input autoFocus type="text" placeholder="Empresa *" value={novo.empresa ?? ''} onChange={e => setNovo(p => ({ ...p, empresa: e.target.value }))} className="w-full text-xs border border-zinc-200 rounded px-1 py-0.5" /></td>
+                <td className="py-1 px-2 text-3xs text-zinc-400">definido após salvar</td>
                 <td className="py-1 px-2">
                   <select value={novo.situacao ?? ''} onChange={e => setNovo(p => ({ ...p, situacao: e.target.value || null }))} className="w-full text-xs border border-zinc-200 rounded px-1 py-0.5 bg-white">
                     <option value="">—</option>{SITUACOES_CLIENTE.map(s => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
@@ -409,12 +448,14 @@ export default function CadastroClientes({ clientes: inicial }: Props) {
               </tr>
             )}
             {erroNovo && criando && (
-              <tr><td colSpan={13} className="px-2 py-1 text-3xs text-danger">{erroNovo}</td></tr>
+              <tr><td colSpan={14}className="px-2 py-1 text-3xs text-danger">{erroNovo}</td></tr>
             )}
 
             {filtrados.map(c => (
               <ClienteRow key={c.id} cliente={c} makeSaver={makeSaver} onDelete={() => handleDelete(c.id)}
-                selecionado={selecionados.has(c.id)} onToggleSel={() => toggleSel(c.id)} />
+                selecionado={selecionados.has(c.id)} onToggleSel={() => toggleSel(c.id)}
+                vinculo={vinculos.get(chaveEmpresa(c.empresa))} vincCarregando={!vincRespondeu} vincFalhou={vincFalhou}
+                onVinculo={atualizarVinculo} />
             ))}
           </tbody>
         </table>
@@ -425,6 +466,12 @@ export default function CadastroClientes({ clientes: inicial }: Props) {
         {selecionados.size > 0 && <> · {selecionados.size} selecionado(s)</>}
         {' '}· o cadastro é referência (a emissão não aplica as regras automaticamente).
       </p>
+      {vincFonte === 'upload' && (
+        <p className="text-3xs text-zinc-400">
+          O vínculo com a pessoa do Monde só passa a valer para boletos e NF quando a fonte de Pessoas for ligada na API;
+          por enquanto o faturamento segue a planilha (o nome nos documentos é o da planilha).
+        </p>
+      )}
 
       {confirmBulk && (
         <ConfirmModal
@@ -444,12 +491,16 @@ export default function CadastroClientes({ clientes: inicial }: Props) {
   )
 }
 
-function ClienteRow({ cliente: c, makeSaver, onDelete, selecionado, onToggleSel }: {
+function ClienteRow({ cliente: c, makeSaver, onDelete, selecionado, onToggleSel, vinculo, vincCarregando, vincFalhou, onVinculo }: {
   cliente: ClienteCorp
   makeSaver: (id: number, campo: CampoEditavel) => (v: string) => Promise<boolean>
   onDelete: () => void
   selecionado: boolean
   onToggleSel: () => void
+  vinculo: VinculoCliente | undefined
+  vincCarregando: boolean
+  vincFalhou: boolean
+  onVinculo: (item: VinculoCliente) => void
 }) {
   const [isPending, startDelete] = useTransition()
   const [confirmDel, setConfirmDel] = useState(false)
@@ -466,6 +517,9 @@ function ClienteRow({ cliente: c, makeSaver, onDelete, selecionado, onToggleSel 
         <input type="checkbox" checked={selecionado} onChange={onToggleSel} className="accent-[var(--setor-corporativo)] cursor-pointer" aria-label="Selecionar linha" />
       </td>
       <EditableCell value={c.empresa} onSave={makeSaver(c.id, 'empresa')} />
+      <td className="py-1 px-2 align-middle">
+        <VinculoPessoaCell empresa={c.empresa} item={vinculo} carregando={vincCarregando} falhou={vincFalhou} onAtualizado={onVinculo} />
+      </td>
       {/* Situação: badge no display, select ao editar */}
       <td className="py-1 px-2"><SituacaoCell cliente={c} onSave={makeSaver(c.id, 'situacao')} /></td>
       <td className="py-1 px-2 text-center"><ContratoCell cliente={c} onSave={makeSaver(c.id, 'contrato')} /></td>

@@ -49,13 +49,18 @@ import { rotuloProcesso } from '@/components/admin/ingestao/tipos'
 //   • `monde-contas` e `monde-contas-conferencia` entram nos mesmos três lugares do banco pela destrutiva
 //     `0314_ingestao_processos_contas.sql` (patch em supabase/patches/ até a hora; `git mv` e aplicação pelo Yan
 //     em TTY, 04/12) — 8 processos; a 0311 fica com a lista de 6, como registro. Ramo `base` IDÊNTICO.
+//
+// v6.6.5 (Pessoas pela API — mais um PROCESSO, nenhuma base nova):
+//   • `monde-pessoas` entra nos mesmos três lugares pela destrutiva `0333_ingestao_processo_pessoas_e_lista_nominal.sql`
+//     (nasceu em supabase/patches/; movida para migrations/ com a 0332 aplicada, para o Yan aplicar em TTY) — 9
+//     processos; a 0314 fica com a lista de 8.
 const RAIZ = join(__dirname, '..', '..', '..')
 const PASTA_MIGRATIONS = join(RAIZ, 'supabase/migrations')
 const SQL = readFileSync(join(PASTA_MIGRATIONS, '0274_role_ingestor_e_escopo_api_chave.sql'), 'utf8')
-/** Os CHECKs VIGENTES do vigia (expectativa e execução) — a 0314 recriou os dois (a 0280 os criou; a 0311 os
- *  recriou antes). Sem os comentários: o DOWN, comentado no fim do arquivo, repete os CHECKs com a lista antiga. */
+/** Os CHECKs VIGENTES do vigia (expectativa e execução) — a 0333 recriou os dois (a 0280 os criou; a 0311 e a 0314 os
+ *  recriaram antes). Sem os comentários: o DOWN, comentado no fim do arquivo, repete os CHECKs com a lista antiga. */
 const SQL_VIGIA = semComentariosSql(
-  readFileSync(join(PASTA_MIGRATIONS, '0314_ingestao_processos_contas.sql'), 'utf8'),
+  readFileSync(join(PASTA_MIGRATIONS, '0333_ingestao_processo_pessoas_e_lista_nominal.sql'), 'utf8'),
 )
 const SQL_PATCH = semComentariosSql(
   readFileSync(join(PASTA_MIGRATIONS, '0305_centro_custo_checks_ingestao.sql'), 'utf8'),
@@ -221,7 +226,7 @@ describe('paridade — bases do contrato de ingestão: bases.ts ↔ ingestao.pro
 // a 1ª execução de `monde-vendas-produto` em produção derrubou a tela /admin/ingestao inteira. Desde a
 // v6.6.1 o schema não guarda lista nenhuma (texto + rótulo com fallback). O último caso abaixo prende essa
 // tolerância: nenhum processo, conhecido ou não, pode recusar o painel.
-describe('paridade — bases e processos da ingestão: 0314 (expectativa, execução, ingestao_execucao_abrir)', () => {
+describe('paridade — bases e processos da ingestão: 0333 (expectativa, execução, ingestao_execucao_abrir)', () => {
   function listaDoRamo(ramo: 'processo' | 'base'): string[] {
     const m = SQL_VIGIA.match(
       new RegExp(`CONSTRAINT ingestao_expectativa_alvo_valido CHECK \\([\\s\\S]*?WHEN '${ramo}' THEN alvo IN \\(([\\s\\S]*?)\\)`),
@@ -241,7 +246,7 @@ describe('paridade — bases e processos da ingestão: 0314 (expectativa, execu�
     const m = SQL_VIGIA.match(/CONSTRAINT ingestao_execucao_processo_valido CHECK \(\s*processo IN \(([\s\S]*?)\)\s*\)/)
     expect(m, 'CHECK ingestao_execucao_processo_valido não encontrado').not.toBeNull()
     const daExecucao = [...m![1].matchAll(/'([a-z-]+)'/g)].map(x => x[1])
-    expect(daExecucao).toHaveLength(8)
+    expect(daExecucao).toHaveLength(9)
     expect(listaDoRamo('processo')).toEqual(daExecucao)
     expect([...PROCESSOS_AGENDADOS]).toEqual(daExecucao)
   })
@@ -255,7 +260,7 @@ describe('paridade — bases e processos da ingestão: 0314 (expectativa, execu�
       .filter(x => abertura.test(x.sql))
     expect(vigentes.length, 'nenhuma migration cria ingestao_execucao_abrir').toBeGreaterThan(0)
     const { arquivo, sql } = vigentes[vigentes.length - 1]
-    expect(arquivo >= '0314', `vigente: ${arquivo} — a 0314 trouxe os processos do espelho de contas`).toBe(true)
+    expect(arquivo >= '0333', `vigente: ${arquivo} — a 0333 trouxe o processo de Pessoas`).toBe(true)
     const corpo = sql.slice(sql.search(abertura))
     const m = corpo.match(/p_processo\s*=\s*ANY\s*\(\s*ARRAY\[([\s\S]*?)\]::text\[\]\s*\)/)
     expect(m, `lista ARRAY[…] de ingestao_execucao_abrir não encontrada (${arquivo})`).not.toBeNull()

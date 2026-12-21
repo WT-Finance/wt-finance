@@ -9,7 +9,40 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-18 (v6.6.4 em produção desde 18/12 12:09; conferência do Demonstrativo: 2 causas com regra aguardam o OK do patch, 3 resíduos sem causa aguardam o Yan).
+Última atualização: 2026-12-21 (v6.6.5 fechada em PR draft — 0331, 0332 e 0333 APLICADAS; falta o visual no preview e o merge).
+
+---
+
+## Em voo — v6.6.5 "Fonte API, etapa 5: Pessoas pela API" (branch `feat/v6-6-5-fonte-api-pessoas`) — FECHADA, PR #331 (draft)
+
+Briefing APROVADO `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md` (PR #330) · out-briefing
+`docs/briefings/WT_Finance_Out_Briefing_v6-6-5_Fonte_API_Pessoas.md` · spec `docs/specs/v6-6-5-desenho.md` · ADR-0190.
+Divergências briefing × repo e decisões técnicas: out-briefing §9.
+
+- **Banco:**
+  - **0331** (Demonstrativo: regras 1 e 2, D8, D9) e **0332** (Pessoas) APLICADAS em 21/12, com backup-gate verde.
+  - **0333 DESTRUTIVA APLICADA** pelo Yan em TTY em 21/12 (processo `monde-pessoas` no vigia + 5 linhas a menos na
+    lista nominal, 34 → 29). Conferida só leitura e baseline regenerado.
+  - Numeração: banco na **0333**, livre **0334**. ADR livre **0191**.
+- **Nada muda no boleto, na NF nem nas telas de número.** A chave `pessoas` está em `upload`, e o cron `monde-pessoas`
+  (1/16/31/46) está **inativo**. A única tela alterada é a aba Cadastro, com a coluna "Pessoa no Monde".
+- **🔴 Yan, antes do merge:**
+  1. conferir a aba Cadastro no preview da Vercel. A conferência visual não foi feita: o Playwright não conectou e
+     o login local é contra a produção.
+- **🔴 Yan, depois do deploy, nesta ordem:**
+  1. `select public.monde_pessoa_cron_definir(true);` (service_role);
+  2. acrescentar `people.changed`, `people.deleted`, `refunds.changed` e `refunds.deleted` ao webhook `1b18e1f6` no
+     Monde;
+  3. subir o export completo de Pessoas no dia em que a 1ª releitura terminar (~11 ticks);
+  4. fazer os vínculos manuais na aba Cadastro;
+  5. com a 1ª execução de Pessoas registrada, rodar `SELECT public.ingestao_expectativa_definir('monde-pessoas', true);`.
+  6. conferir o teclado na escolha da aba Cadastro (escolher, Esc, Cancelar devolvem o foco; Esc inerte ao salvar),
+     que nunca rodou em browser: a escolha só existe depois da 1ª releitura.
+- **🔴 Yan, sem prazo:**
+  - **D10:** abrir as faturas 221867, 223625 e 207897. O alarme do Demonstrativo fica aberto com 4 reais sem causa,
+    e a chave dele não liga.
+  - Confirmar a classe `vinculo_auto` (extensão da D5).
+  - Painel da Supabase do incidente de 17→18/12.
 
 ---
 
@@ -18,7 +51,7 @@
 Briefing `docs/briefings/briefing-v6-6-2-fonte-api-contas.md` · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-2_Fonte_API_Contas.md` · ADR-0187. Migrations **0312**–**0318** TODAS
 APLICADAS (0314 destrutiva, pelo Yan em TTY em 04/12; 0315–0318 aditivas em 11/12, achados da conferência real).
-Banco na **0330** (da v6.6.4), livre **0331**. ADR livre **0190** (0189 = v6.6.4).
+Numeração atual: ver a v6.6.5 acima.
 
 - Espelho PARALELO de contas (`monde.conta` e filhos, `movimentacao`, `categoria`) conferido contra Em aberto,
   Movimentação e Contas a receber; nenhuma tela troca de fonte. Webhook `bills.*` e crons `monde-contas`/
@@ -54,7 +87,7 @@ Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` · out-brie
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-4_Fonte_API_Demonstrativo.md` · ADR-0189 · spec
 `docs/specs/v6-6-4-m4-m6-desenho.md`.
 - **Migrations:** **0326**–**0330**, todas aditivas e APLICADAS em 17/12.
-- **Numeração:** banco na **0330**, livre **0331**; ADR livre **0190**.
+- **Numeração:** ver a v6.6.5 (banco na 0333, livre 0334; ADR livre 0191).
 - **Deploy:** Vercel concluído 18/12 às 15:11 UTC.
 
 - O Demonstrativo por competência é remontado pela API em três blocos: categorias do espelho de contas com 18 regras,
@@ -81,11 +114,9 @@ Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` · out-brie
   - Apuração de Baixas C mar/26 +0,01 (conta 201300, fornecedor avulso).
 
 🔴 **Yan:**
-1. Autorizar o patch com as 2 regras (Desconto sem produto operação; Carta de Crédito × `sale_payment` em
-   `dem_regra_exclusao`). Rota C, migration aditiva. Sem ele o alarme `divergencia:demonstrativo` fica aberto e a D2
-   não fecha.
-2. Decidir os 3 sem causa (Acréscimos set/abr, Prejuízos set, Apuração mar): causa achada no Monde, ou lista nominal
-   por decisão. A D3 pede causa para 2026.
+1. ~~Patch das 2 regras~~ → entram na **v6.6.5** (decisão de 18/12, sem patch próprio).
+2. Os 3 sem causa (Acréscimos set/abr, Prejuízos set, Apuração mar): **sem causa não entram** (D10 da v6.6.5). O Yan
+   abre as faturas 221867, 223625 e 207897 no Monde; o alarme do Demonstrativo fica aberto e mudo até haver causa.
 3. Ligar a chave só depois das 2 semanas da D2: `node scripts/monde/fonte-base.mjs --base demonstrativo-competencia`.
 4. Raiz e worktree (a sessão isolada não alcança a raiz), depois do merge do PR de pós-merge, na raiz:
    `git pull --ff-only`, `git worktree remove .claude/worktrees/feat+v6-6-4-fonte-api-demonstrativo --force`,
