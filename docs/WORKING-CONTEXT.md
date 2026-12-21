@@ -9,7 +9,40 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-18 (v6.6.4 em produção desde 18/12 12:09; conferência do Demonstrativo: 2 causas com regra aguardam o OK do patch, 3 resíduos sem causa aguardam o Yan).
+Última atualização: 2026-12-21 (v6.6.5 aberta: Pessoas pela API + as 2 regras do Demonstrativo; plano aprovado, M2 em curso).
+
+---
+
+## Em voo — v6.6.5 "Fonte API, etapa 5: Pessoas pela API" (branch `feat/v6-6-5-fonte-api-pessoas`)
+
+Briefing APROVADO `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md` (PR #330, mergeado 21/12; o §4-bis vale sobre o
+§4). Migrations a partir de **0331**; ADR **0190**. Plano aprovado pelo Yan em 21/12.
+
+**O que o repo corrigiu no briefing (validação de 21/12):**
+- **Vínculo em tabela própria:** a importação do Cadastro (`importar_clientes_corp`, 0307:149) apaga as linhas
+  `origem='planilha'` e recria com id novo. O vínculo da D7 vive chaveado por `norm_nome(empresa)` e sobrevive à
+  reimportação e ao "Apagar todos".
+- **`buscar_pessoas` no ramo `api`:** o faturamento só carrega o nome da planilha, então a RPC faz nome → Cadastro →
+  vínculo → pessoa e devolve **sob o nome consultado** (`mapaPorNome`). O ramo `upload` fica intocado.
+- **Combobox novo:** não existe componente de seleção com busca em `src/components/ui/`. Entra um, mais a RPC de
+  candidatos (gate `financeiro/faturamento-corp`, campos com máscara da D7).
+- **Processo novo = ampliar CHECK = destrutivo:** entra no MESMO patch destrutivo das 5 linhas da lista nominal (D10),
+  um único ato do Yan em TTY. A passada de Pessoas ganha modo e cron próprios num minuto livre da API.
+- **Espelho em tabela nova:** `monde.pessoa` (cache de nomes, entra no hash da sombra, 0324:1152) não é estendida.
+- **D8:** a marca de "visto" vai para tabela auxiliar sem log, zerada a cada passada; só item novo, mudado ou que
+  faltou é gravado.
+- **D9:** `mudou_em` em `dem_venda_produto`, preservado quando o valor não muda; o trânsito passa a olhar para ele.
+- **Webhook:** evento desconhecido já volta 200 e é ignorado (route.ts:130). A rota ganha despacho evento → RPC. A M2
+  confere o formato do id de reembolso, porque `AvisoSchema` exige uuid.
+
+**Missões:**
+- **M2:** sondagem só `GET`.
+- **M3:** Demonstrativo (0331).
+- **M4:** Pessoas no banco (0332+).
+- **Patch destrutivo:** Yan em TTY, depois da M3 regenerada.
+- **M5:** carga e webhooks.
+- **M6:** `buscar_pessoas`, vínculo e aba Cadastro.
+- **M7:** medição, revisores, visual pelo Chrome, gates e fechamento.
 
 ---
 
@@ -81,11 +114,9 @@ Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` · out-brie
   - Apuração de Baixas C mar/26 +0,01 (conta 201300, fornecedor avulso).
 
 🔴 **Yan:**
-1. Autorizar o patch com as 2 regras (Desconto sem produto operação; Carta de Crédito × `sale_payment` em
-   `dem_regra_exclusao`). Rota C, migration aditiva. Sem ele o alarme `divergencia:demonstrativo` fica aberto e a D2
-   não fecha.
-2. Decidir os 3 sem causa (Acréscimos set/abr, Prejuízos set, Apuração mar): causa achada no Monde, ou lista nominal
-   por decisão. A D3 pede causa para 2026.
+1. ~~Patch das 2 regras~~ → entram na **v6.6.5** (decisão de 18/12, sem patch próprio).
+2. Os 3 sem causa (Acréscimos set/abr, Prejuízos set, Apuração mar): **sem causa não entram** (D10 da v6.6.5). O Yan
+   abre as faturas 221867, 223625 e 207897 no Monde; o alarme do Demonstrativo fica aberto e mudo até haver causa.
 3. Ligar a chave só depois das 2 semanas da D2: `node scripts/monde/fonte-base.mjs --base demonstrativo-competencia`.
 4. Raiz e worktree (a sessão isolada não alcança a raiz), depois do merge do PR de pós-merge, na raiz:
    `git pull --ff-only`, `git worktree remove .claude/worktrees/feat+v6-6-4-fonte-api-demonstrativo --force`,
