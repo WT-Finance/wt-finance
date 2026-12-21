@@ -720,6 +720,22 @@
       "security_definer": false,
       "volatilidade": "STABLE"
     },
+    "monde.dem_reembolso_upsert(jsonb, bigint)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "65a0005c7cbe9aa2f2beacd53d9d5e9f3fcdfeb22a0d1f525398362226f51e58",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": false,
+      "volatilidade": "VOLATILE"
+    },
     "monde.dem_venda_pendencia_espelhar()": {
       "acl": {
         "postgres": {
@@ -6522,7 +6538,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "e94edeacff93dd5d38ab77ba754eb8c9e3ce8ead3f785033a9118d50743297f9",
+      "hash_corpo": "570cee73a9be04a2920c8183033db21aa2fbbe8e164c06879f366da68002659d",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -6683,6 +6699,25 @@
       "security_definer": true,
       "volatilidade": "STABLE"
     },
+    "public.monde_dem_reembolso_aplicar(jsonb, uuid[], timestamp with time zone)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "7d8e35a6b0feabda23e610061c6d59c2f3da5006ec37bd838f67994d1c5a6b38",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
     "public.monde_dem_reembolso_fechar_passada(bigint, integer)": {
       "acl": {
         "postgres": {
@@ -6693,7 +6728,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "58459b30c524bcfdca9a51378644fafeebf812d5d6f1fd6ab41bb65b2c1ef55a",
+      "hash_corpo": "d2090fc433bb608fb475a577fc2bdd0a14aef5f82f56793383397d63665b4660",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -6712,7 +6747,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "459cae06ed98b99b542a143fab2254d1cf1d4b2735ccb9e14f28f7145026ecdb",
+      "hash_corpo": "327acae6ba997d6044c57fbd497d5eb8661694dbea90f26e3694309ead7c264f",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -6720,6 +6755,25 @@
       "retorno": "jsonb",
       "security_definer": true,
       "volatilidade": "VOLATILE"
+    },
+    "public.monde_dem_reembolso_pendencias(integer)": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "a6a0618991d360e5351569535a69d1509c5c1cfb34b62d7c0449f5cec2df3df5",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "STABLE"
     },
     "public.monde_dem_venda_pendencias(integer)": {
       "acl": {
@@ -6750,7 +6804,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "df75edabc36f86c5a52acd59e2923a5b80146a416dd98b0ca411dc8d0735e344",
+      "hash_corpo": "42f44662ace5df6e32c721ea42c8099d7dfb08b89b715aedc53b1215982e5e0e",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -7076,7 +7130,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "933631528f0de7d4b0ca6f6691949b37688f75d79840013efdf1a8ee346ace16",
+      "hash_corpo": "ef523bd5e51a31b6caf4c930c7c0bab5d6aefe8fc8bd3b5e49b06fcfa39c8ea6",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -7361,7 +7415,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "90717093cc71268e147d8d049f654a6c75d607f6065456f05482d2e28db588c6",
+      "hash_corpo": "f9ff851eac6332ca5254eef74f59d51c92448905ae988a2839f65621bd3acbf5",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -7593,6 +7647,25 @@
       },
       "dono": "postgres",
       "hash_corpo": "2f0dfdcd2d13c20362cf582ce4b58f24e9e312000488b8cf09cb2ef83f87d9c1",
+      "linguagem": "plpgsql",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "retorno": "jsonb",
+      "security_definer": true,
+      "volatilidade": "VOLATILE"
+    },
+    "public.monde_webhook_registrar(text, text, timestamp with time zone, uuid[])": {
+      "acl": {
+        "postgres": {
+          "EXECUTE": false
+        },
+        "service_role": {
+          "EXECUTE": false
+        }
+      },
+      "dono": "postgres",
+      "hash_corpo": "3c4805514a777044161421ad96fdc99adb9d0882fa7bdefc86d38ef6bcbfcce2",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -17691,6 +17764,13 @@
           "not_null": true,
           "tipo": "date"
         },
+        "faltas": {
+          "default": "0",
+          "generated": null,
+          "identity": null,
+          "not_null": false,
+          "tipo": "smallint"
+        },
         "id": {
           "default": null,
           "generated": null,
@@ -17748,6 +17828,147 @@
       "indices": {
         "dem_reembolso_pkey": "CREATE UNIQUE INDEX dem_reembolso_pkey ON monde.dem_reembolso USING btree (id)",
         "idx_dem_reembolso_emissao": "CREATE INDEX idx_dem_reembolso_emissao ON monde.dem_reembolso USING btree (emissao)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.dem_reembolso_excluido": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "emissao": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "date"
+        },
+        "excluido_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        }
+      },
+      "constraints": {
+        "dem_reembolso_excluido_pkey": "PRIMARY KEY (id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "dem_reembolso_excluido_pkey": "CREATE UNIQUE INDEX dem_reembolso_excluido_pkey ON monde.dem_reembolso_excluido USING btree (id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.dem_reembolso_pendencia": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "evento": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "marcado_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        }
+      },
+      "constraints": {
+        "dem_reembolso_pendencia_pkey": "PRIMARY KEY (id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "dem_reembolso_pendencia_pkey": "CREATE UNIQUE INDEX dem_reembolso_pendencia_pkey ON monde.dem_reembolso_pendencia USING btree (id)",
+        "idx_monde_dem_reembolso_pendencia_marcado": "CREATE INDEX idx_monde_dem_reembolso_pendencia_marcado ON monde.dem_reembolso_pendencia USING btree (marcado_em)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
+    "monde.dem_reembolso_visto": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "passada": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "bigint"
+        }
+      },
+      "constraints": {
+        "dem_reembolso_visto_pkey": "PRIMARY KEY (passada, id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "dem_reembolso_visto_pkey": "CREATE UNIQUE INDEX dem_reembolso_visto_pkey ON monde.dem_reembolso_visto USING btree (passada, id)"
       },
       "policies": {},
       "rls_forcado": false,
@@ -17901,6 +18122,13 @@
           "generated": null,
           "identity": null,
           "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "mudou_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": false,
           "tipo": "timestamp with time zone"
         },
         "over_valor": {
@@ -22039,6 +22267,70 @@
         "trg_dem_venda_pendencia_espelhar": "CREATE TRIGGER trg_dem_venda_pendencia_espelhar AFTER INSERT OR UPDATE ON monde.vendas_produto_pendencia FOR EACH ROW EXECUTE FUNCTION monde.dem_venda_pendencia_espelhar()"
       }
     },
+    "monde.webhook_entrega": {
+      "acl": {
+        "postgres": {
+          "DELETE": false,
+          "INSERT": false,
+          "MAINTAIN": false,
+          "REFERENCES": false,
+          "SELECT": false,
+          "TRIGGER": false,
+          "TRUNCATE": false,
+          "UPDATE": false
+        }
+      },
+      "colunas": {
+        "entrega_id": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "evento": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "text"
+        },
+        "ids": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "integer"
+        },
+        "ocorrida_em": {
+          "default": null,
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        },
+        "recebida_em": {
+          "default": "now()",
+          "generated": null,
+          "identity": null,
+          "not_null": true,
+          "tipo": "timestamp with time zone"
+        }
+      },
+      "constraints": {
+        "webhook_entrega_pkey": "PRIMARY KEY (entrega_id)"
+      },
+      "dono": "postgres",
+      "indices": {
+        "idx_monde_webhook_entrega_recebida": "CREATE INDEX idx_monde_webhook_entrega_recebida ON monde.webhook_entrega USING btree (recebida_em)",
+        "webhook_entrega_pkey": "CREATE UNIQUE INDEX webhook_entrega_pkey ON monde.webhook_entrega USING btree (entrega_id)"
+      },
+      "policies": {},
+      "rls_forcado": false,
+      "rls_habilitado": true,
+      "tipo": "tabela",
+      "triggers": {}
+    },
     "patrimonio.area": {
       "acl": {
         "postgres": {
@@ -24637,7 +24929,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0330",
+  "ultima_migration": "0331",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {

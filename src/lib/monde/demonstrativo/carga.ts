@@ -1,8 +1,8 @@
 import { OrcamentoEsgotado, ErroTransitorio, ErroMonde, ErroFormato, type ClienteMonde } from '../client'
 import type { MondeDb } from '../ingest'
 import {
-  ErroDemonstrativo, transformarPaginaVendasDemonstrativo, transformarPaginaReembolsos, somaCentavosDem,
-  type LinhaDemVenda,
+  ErroDemonstrativo, transformarPaginaVendasDemonstrativo, transformarPaginaReembolsos, transformarReembolso, somaCentavosDem,
+  type LinhaDemVenda, type LinhaDemReembolso,
 } from './transform'
 
 // Leituras do Demonstrativo pela API (v6.6.4, spec M4–M6 §1): passo do tick `vendas-produto`, DEPOIS de
@@ -14,12 +14,24 @@ import {
 //      da faixa (vendas fechadas, produtos ativos e cancelados) e substitui o intervalo atomicamente.
 //   2. REEMBOLSOS — `/refunds` não tem filtro incremental: manter em dia = reler a lista inteira (~208 páginas),
 //      DIVIDIDA entre os ticks (D7). Cursor, nº da passada e páginas da passada vivem em `monde.ingest_control`.
+//      v6.6.5 (D8): o webhook `refunds.changed`/`refunds.deleted` avisa os ids; ANTES da passada o tick relê cada id
+//      em `GET /refunds/{id}` (200 = grava se mudou; 404 ou sem emissão = apaga) e aplica numa chamada
+//      (`monde_dem_reembolso_aplicar`). Vista a 1ª entrega (`dem_reemb_webhook_desde`), a passada completa cai para
+//      1 por dia: não começa uma nova se a última fechou há menos de 23 h.
 //
 // NUNCA lança: tudo vira `erros`; a rota decide o que fazer (aqui os erros NÃO mudam o status da execução).
 
 export const CONTROLE_REEMB_PASSADA = 'dem_reemb_passada'
 export const CONTROLE_REEMB_CURSOR = 'dem_reemb_cursor'
 export const CONTROLE_REEMB_PAGINAS = 'dem_reemb_paginas'
+/** v6.6.5: gravada pelo banco na 1ª entrega de `refunds.*`; presente ⇒ o webhook está vivo e a passada espaça. */
+export const CONTROLE_REEMB_WEBHOOK_DESDE = 'dem_reemb_webhook_desde'
+/** v6.6.5: quando a última passada completa fechou (texto de timestamptz; gravada pelo banco no fechamento). */
+export const CONTROLE_REEMB_PASSADA_COMPLETA_EM = 'dem_reemb_passada_completa_em'
+/** Com o webhook ativo, não começa passada nova se a última completa tem menos que isto. */
+export const INTERVALO_PASSADA_COM_WEBHOOK_MS = 23 * 3_600_000
+/** Ids de reembolso relidos por tick (a 1,3 s por chamada; o resto fica pendente para o próximo). */
+const LIMITE_PENDENCIAS_REEMB_WEBHOOK = 100
 /** Faixas pedidas ao banco por tick. */
 export const LIMITE_PENDENCIAS_DEM = 30
 /** Teto de páginas por faixa — uma faixa cabe num mês (~1.500 linhas ≈ 30 páginas); estourou ⇒ filtro ignorado. */
@@ -56,6 +68,10 @@ export interface ResumoLeiturasDemonstrativo {
     /** Número da passada que FECHOU neste tick (`null` = nenhuma). */
     passada_concluida: number | null
     fechamento?: Record<string, unknown>
+    /** v6.6.5: reembolsos avisados pelo webhook — `pendentes` = total na fila ao início; lidos/excluídos = aplicados neste tick. */
+    webhook: { pendentes: number; lidos: number; excluidos: number }
+    /** v6.6.5: a passada completa não começou porque a última é recente e o webhook está ativo. */
+    passada_adiada: boolean
   }
   erros: string[]
   orcamento_esgotado: boolean
@@ -180,13 +196,104 @@ async function passoVendas(op: OpcoesLeiturasDemonstrativo, agora: () => Date, r
 }
 
 // ── Passo 2: reembolsos ─────────────────────────────────────────────────────────────────────
-async function passoReembolsos(op: OpcoesLeiturasDemonstrativo, resumo: ResumoLeiturasDemonstrativo): Promise<void> {
+/** Mensagem de erro de UM reembolso: só o id (uuid) e o tipo do erro — nunca conteúdo do item (pessoa, descrição). */
+function erroDoReembolso(id: string, e: unknown): string {
+  if (e instanceof ErroDemonstrativo) return `reembolso ${id}: ${e.name} (${e.codigo})`
+  if (e instanceof ErroMonde) return `reembolso ${id}: ${e.name} (HTTP ${e.status})`
+  return `reembolso ${id}: ${e instanceof Error ? e.name : 'erro desconhecido'}`
+}
+
+/**
+ * Sub-passo do webhook (v6.6.5, D8): relê, por id, os reembolsos avisados (`refunds.changed`/`refunds.deleted`) e aplica
+ * numa chamada só. 200 = item (grava se mudou); 404 ou sem `issue_date` = fora do Demonstrativo (apaga). A pendência só é
+ * limpa pelo banco até `p_inicio_leitura` (capturado ANTES da 1ª leitura): aviso que chegou durante a leitura vira releitura.
+ * Devolve `false` quando o tick deve parar (orçamento esgotado ou API fora do ar: a passada repetiria a falha); o erro de
+ * conteúdo de UM id só registra e deixa os outros e a passada seguirem.
+ */
+async function passoPendenciasWebhook(op: OpcoesLeiturasDemonstrativo, agora: () => Date, resumo: ResumoLeiturasDemonstrativo): Promise<boolean> {
   const { db, cliente } = op
+  const pend = objeto(await rpc(db, 'monde_dem_reembolso_pendencias', { p_limite: LIMITE_PENDENCIAS_REEMB_WEBHOOK }))
+  const bruto: unknown = pend?.ids
+  const ids = Array.isArray(bruto) ? bruto.filter((x): x is string => typeof x === 'string') : []
+  resumo.reembolsos.webhook.pendentes = typeof pend?.total === 'number' ? pend.total : ids.length
+  if (ids.length === 0) return true
+
+  const inicio = agora().toISOString()
+  const itens: LinhaDemReembolso[] = []
+  const excluidos: string[] = []
+  let continuar = true
+  for (const id of ids) {
+    if (cliente.restaMs() <= op.reservaMs) { resumo.orcamento_esgotado = true; continuar = false; break }
+    try {
+      const obj = await cliente.reembolso(id)
+      const item = obj === null ? null : transformarReembolso(obj)
+      if (item === null) excluidos.push(id)
+      else itens.push(item)
+    } catch (e) {
+      if (e instanceof OrcamentoEsgotado) { resumo.orcamento_esgotado = true; continuar = false; break }
+      resumo.erros.push(erroDoReembolso(id, e))
+      // Conteúdo do id (guarda do transform): só ele fica pendente, os outros seguem. Qualquer outra (API fora, 5xx): para.
+      if (!(e instanceof ErroDemonstrativo || e instanceof ErroFormato)) { continuar = false; break }
+    }
+  }
+
+  if (itens.length === 0 && excluidos.length === 0) return continuar
+  try {
+    const r = objeto(await rpc(db, 'monde_dem_reembolso_aplicar', { p_itens: itens, p_excluidos: excluidos, p_inicio_leitura: inicio }))
+    resumo.reembolsos.webhook.lidos += itens.length
+    resumo.reembolsos.webhook.excluidos += excluidos.length
+    if (!r) resumo.erros.push('reembolsos (webhook): retorno de monde_dem_reembolso_aplicar ilegível.')
+    op.onLog?.(`demonstrativo: webhook de reembolsos: ${itens.length} lido(s), ${excluidos.length} excluído(s)`)
+  } catch (e) {
+    resumo.erros.push(`reembolsos (webhook): ${msg(e)}`)
+  }
+  return continuar
+}
+
+/**
+ * `timestamptz` em texto do Postgres (ex.: `2026-12-21 12:23:21.787991-03`) → epoch ms; `null` se não reconhece.
+ * `Date.parse` não aceita espaço, fração de 6 dígitos nem offset de 2 dígitos, então normaliza antes. Sem offset ⇒ UTC.
+ */
+function instanteDeControle(texto: string | null): number | null {
+  if (texto === null) return null
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d+))?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/.exec(texto.trim())
+  if (!m) return null
+  const fracao = (m[3] ?? '0').slice(0, 3).padEnd(3, '0')
+  let off = m[4] ?? 'Z'
+  if (off !== 'Z') {
+    const d = off.replace(':', '')
+    off = `${d.slice(0, 3)}:${d.length > 3 ? d.slice(3, 5) : '00'}`
+  }
+  const ms = Date.parse(`${m[1]}T${m[2]}.${fracao}${off}`)
+  return Number.isNaN(ms) ? null : ms
+}
+
+async function passoReembolsos(op: OpcoesLeiturasDemonstrativo, agora: () => Date, resumo: ResumoLeiturasDemonstrativo): Promise<void> {
+  const { db, cliente } = op
+  // Antes da passada: o que o webhook avisou. Falha aqui (inclui a RPC) não impede a passada.
+  try {
+    if (!(await passoPendenciasWebhook(op, agora, resumo))) return
+  } catch (e) {
+    resumo.erros.push(`reembolsos (webhook): ${msg(e)}`)
+  }
+
   let passada = inteiroPositivo(await controle(db, CONTROLE_REEMB_PASSADA)) ?? 1
   let cursor = await controle(db, CONTROLE_REEMB_CURSOR)
   let paginas = Number(await controle(db, CONTROLE_REEMB_PAGINAS) ?? '0')
   if (!Number.isInteger(paginas) || paginas < 0) paginas = 0
   resumo.reembolsos.passada = passada
+
+  // Cadência (D8): com o webhook ativo, a passada completa cai para 1 por dia. Passada em curso sempre continua.
+  if (cursor === null) {
+    const desde = await controle(db, CONTROLE_REEMB_WEBHOOK_DESDE)
+    if (desde !== null) {
+      const completaEm = instanteDeControle(await controle(db, CONTROLE_REEMB_PASSADA_COMPLETA_EM))
+      if (completaEm !== null && agora().getTime() - completaEm < INTERVALO_PASSADA_COM_WEBHOOK_MS) {
+        resumo.reembolsos.passada_adiada = true
+        return
+      }
+    }
+  }
   const vistos = new Set<string>()
 
   for (;;) {
@@ -254,12 +361,14 @@ export async function executarLeiturasDemonstrativo(op: OpcoesLeiturasDemonstrat
   const agora = op.agora ?? (() => new Date())
   const resumo: ResumoLeiturasDemonstrativo = {
     vendas: { faixas: 0, paginas: 0, inseridas: 0, removidas: 0 },
-    reembolsos: { paginas: 0, itens: 0, duplicados: 0, sem_emissao: 0, passada: 1, passada_concluida: null },
+    reembolsos: { paginas: 0, itens: 0, duplicados: 0, sem_emissao: 0, passada: 1, passada_concluida: null,
+      webhook: { pendentes: 0, lidos: 0, excluidos: 0 }, passada_adiada: false,
+    },
     erros: [], orcamento_esgotado: false,
   }
   try {
     const seguir = await passoVendas(op, agora, resumo)
-    if (seguir) await passoReembolsos(op, resumo)
+    if (seguir) await passoReembolsos(op, agora, resumo)
   } catch (e) {
     if (e instanceof OrcamentoEsgotado) resumo.orcamento_esgotado = true
     else resumo.erros.push(msg(e))

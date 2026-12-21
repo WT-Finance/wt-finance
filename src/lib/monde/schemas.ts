@@ -139,6 +139,9 @@ export const zPaginaCatalogo = z.object({
   }).passthrough(),
 }).passthrough()
 
+/** v6.6.5: `GET /refunds/{id}` devolve o item SOLTO (sem envelope `data`). Só a forma mínima; o resto passa ao transform. */
+export const zReembolsoDetalhe = z.object({ id: z.string() }).passthrough()
+
 export const zCamposPersonalizados = z.object({
   data: z.array(z.object({ id: z.coerce.number(), name: z.string() }).passthrough()),
 }).passthrough()

@@ -1,7 +1,7 @@
 import 'server-only'
 import { z } from 'zod'
 import {
-  zPaginaVendas, zVendaDetalhe, zPessoa, zProdutoCatalogoDetalhe, zPaginaCatalogo, zCamposPersonalizados,
+  zPaginaVendas, zVendaDetalhe, zPessoa, zProdutoCatalogoDetalhe, zPaginaCatalogo, zCamposPersonalizados, zReembolsoDetalhe,
   type PaginaVendas, type VendaDetalhe, type Pessoa,
 } from './schemas'
 
@@ -122,6 +122,8 @@ export interface ClienteMonde {
   relatorioVendasDemonstrativo(de: string, ate: string, cursor: string | null): Promise<PaginaRelatorioVendas>
   /** v6.6.4: página de `/refunds` (sem filtro incremental; a passada completa é dividida entre os ticks). */
   reembolsos(cursor: string | null): Promise<PaginaLista>
+  /** v6.6.5: `/refunds/{id}` (item solto, sem envelope); `null` em 404 (reembolso excluído). Itens validados no transform. */
+  reembolso(id: string): Promise<Record<string, unknown> | null>
   detalheVenda(id: string): Promise<{ detalhe: VendaDetalhe; raw: unknown }>
   /** `null` quando o Monde não tem a pessoa (404). */
   pessoa(id: string): Promise<Pessoa | null>
@@ -449,6 +451,11 @@ export function criarClienteMonde(opcoes: OpcoesCliente = {}): ClienteMonde {
       const json = await get(`/refunds?${queryReembolsos(cursor)}`, 'refunds')
       if (json === null) throw new ErroMonde(404, 'refunds')
       return validar(zPaginaLista, json, 'refunds')
+    },
+
+    async reembolso(id) {
+      const json = await get(`/refunds/${encodeURIComponent(id)}`, 'refunds')
+      return json === null ? null : validar(zReembolsoDetalhe, json, 'refunds')
     },
 
     async detalheVenda(id) {

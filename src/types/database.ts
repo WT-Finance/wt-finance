@@ -30,6 +30,10 @@ export type Database = {
         Returns: Json
       }
       monde_dem_promocoes_desde: { Args: { p_id: number }; Returns: Json }
+      monde_dem_reembolso_aplicar: {
+        Args: { p_excluidos: string[]; p_inicio_leitura: string; p_itens: Json }
+        Returns: Json
+      }
       monde_dem_reembolso_fechar_passada: {
         Args: { p_paginas: number; p_passada: number }
         Returns: Json
@@ -38,6 +42,7 @@ export type Database = {
         Args: { p_itens: Json; p_passada: number }
         Returns: Json
       }
+      monde_dem_reembolso_pendencias: { Args: { p_limite: number }; Returns: Json }
       monde_dem_venda_pendencias: { Args: { p_limite?: number }; Returns: Json }
       monde_dem_venda_substituir: {
         Args: {
@@ -1011,6 +1016,15 @@ export type Database = {
       }
       monde_ct_varredura_concluir: { Args: { p_id: number }; Returns: Json }
       monde_ct_webhook_registrar: {
+        Args: {
+          p_entrega_id: string
+          p_evento: string
+          p_ids: string[]
+          p_ocorrida_em: string
+        }
+        Returns: Json
+      }
+      monde_webhook_registrar: {
         Args: {
           p_entrega_id: string
           p_evento: string
