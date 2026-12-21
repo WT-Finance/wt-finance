@@ -11,6 +11,10 @@ import { requireAreaAction } from '@/lib/auth/sessao'
 import type { ClienteCorpRaw } from '@/lib/faturamento/parse-clientes-corp'
 import { normalizarSituacaoCliente, normalizarContrato } from '@/lib/faturamento/situacao-cliente'
 import { normalizarPctEntrada } from '@/lib/faturamento/juros-multa'
+import {
+  parseRpc, faturamentoVinculosSchema, faturamentoPessoaCandidatosSchema, vinculoClienteSchema,
+  type FaturamentoVinculos, type VinculoPessoa, type VinculoCliente,
+} from '@/lib/schemas-rpc'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */ // RPCs fora dos tipos gerados (padrão do projeto)
 
@@ -107,6 +111,83 @@ export async function excluirClienteCorp(id: number): Promise<{ ok: boolean }> {
     revalidar()
     return { ok: true }
   } catch { return { ok: false } }
+}
+
+// ── Vínculo Cadastro × pessoa do Monde (v6.6.5, D7; RPCs da migration 0332) ─────────────────────
+// Retorno em { ok, motivo } (nunca lança para a UI). Erro de RPC vira mensagem amigável em pt-BR; o log
+// leva só o CÓDIGO do erro — nada de nome de cliente/pessoa nem documento no console.
+
+type RespostaVinculo<T> = ({ ok: true } & T) | { ok: false; motivo: string }
+
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function motivoVinculo(msg: string | undefined): string {
+  const m = msg ?? ''
+  if (m.includes('BUSCA_INVALIDA')) return 'Digite de 3 a 120 caracteres para buscar.'
+  if (m.includes('CLIENTE_INEXISTENTE')) return 'Esse cliente não está mais no Cadastro. Recarregue a página.'
+  if (m.includes('PESSOA_INEXISTENTE')) return 'Essa pessoa não está mais no espelho do Monde. Busque de novo.'
+  if (m.includes('EMPRESA_INVALIDA')) return 'Nome de cliente inválido.'
+  return 'Não foi possível concluir agora. Tente de novo.'
+}
+
+function codigoErro(msg: string | undefined): string {
+  return /^[A-Z_]{4,}/.exec(msg ?? '')?.[0] ?? 'ERRO'
+}
+
+export async function listarVinculosPessoa(): Promise<RespostaVinculo<{ dados: FaturamentoVinculos }>> {
+  await requireAreaAction('financeiro/faturamento-corp')
+  try {
+    const db = await getServerClient()
+    const res = await db.rpc('faturamento_vinculos')
+    if (res.error) {
+      console.error(`[faturamento_vinculos] ${codigoErro(res.error.message)}`)
+      return { ok: false, motivo: motivoVinculo(res.error.message) }
+    }
+    const dados = parseRpc(faturamentoVinculosSchema, res, 'faturamento_vinculos')
+    if (!dados) return { ok: false, motivo: 'Resposta inesperada do servidor.' }
+    return { ok: true, dados }
+  } catch {
+    return { ok: false, motivo: 'Não foi possível carregar os vínculos.' }
+  }
+}
+
+export async function buscarPessoasMonde(busca: string): Promise<RespostaVinculo<{ pessoas: VinculoPessoa[] }>> {
+  await requireAreaAction('financeiro/faturamento-corp')
+  const termo = typeof busca === 'string' ? busca.trim() : ''
+  if (termo.length < 3 || termo.length > 120) return { ok: false, motivo: motivoVinculo('BUSCA_INVALIDA') }
+  try {
+    const db = await getServerClient()
+    const res = await db.rpc('faturamento_pessoa_candidatos', { p_busca: termo })
+    if (res.error) {
+      console.error(`[faturamento_pessoa_candidatos] ${codigoErro(res.error.message)}`)
+      return { ok: false, motivo: motivoVinculo(res.error.message) }
+    }
+    const pessoas = parseRpc(faturamentoPessoaCandidatosSchema, res, 'faturamento_pessoa_candidatos')
+    if (!pessoas) return { ok: false, motivo: 'Resposta inesperada do servidor.' }
+    return { ok: true, pessoas }
+  } catch {
+    return { ok: false, motivo: 'Não foi possível buscar agora.' }
+  }
+}
+
+/** pessoaId = uuid da pessoa escolhida; null/omitido = DESFAZ o vínculo manual (o automático volta, se houver). */
+export async function definirVinculoPessoa(empresa: string, pessoaId?: string | null): Promise<RespostaVinculo<{ item: VinculoCliente }>> {
+  await requireAreaAction('financeiro/faturamento-corp')
+  if (typeof empresa !== 'string' || !empresa.trim() || empresa.length > 300) return { ok: false, motivo: motivoVinculo('EMPRESA_INVALIDA') }
+  if (pessoaId != null && !RE_UUID.test(pessoaId)) return { ok: false, motivo: motivoVinculo('PESSOA_INEXISTENTE') }
+  try {
+    const db = await getServerClient()
+    const res = await db.rpc('faturamento_vinculo_definir', pessoaId ? { p_empresa: empresa, p_pessoa_id: pessoaId } : { p_empresa: empresa })
+    if (res.error) {
+      console.error(`[faturamento_vinculo_definir] ${codigoErro(res.error.message)}`)
+      return { ok: false, motivo: motivoVinculo(res.error.message) }
+    }
+    const item = parseRpc(vinculoClienteSchema, res, 'faturamento_vinculo_definir')
+    if (!item) return { ok: false, motivo: 'Resposta inesperada do servidor.' }
+    return { ok: true, item }
+  } catch {
+    return { ok: false, motivo: 'Não foi possível salvar o vínculo agora.' }
+  }
 }
 
 export async function apagarClientesCorp(ids: number[]): Promise<{ ok: boolean; removidos: number }> {

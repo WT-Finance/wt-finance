@@ -51,6 +51,7 @@ import { rateioCscSchema } from './dre-centro/rateio'
 import { tokenMaquina, credencialConfigurada } from './auth/credencial-maquina'
 import { BASES_COM_FONTE } from './ingestao/fonte-bases'
 import { fonteBasesSchema } from './ingestao/fonte-bases-rpc'
+import { faturamentoVinculosSchema, faturamentoPessoaCandidatosSchema } from './schemas-rpc'
 
 // CONTRATO das RPCs críticas (números que a diretoria vê). Bate via REST com a
 // credencial de VERIFICAÇÃO (`verificador`, v6.0.0 — antes era a service role) e valida SHAPE + INVARIANTES de
@@ -3950,9 +3951,12 @@ describe.skipIf(!ON || !DB_URL)('contrato RBAC — DRE de caixa por centro: usu�
 // fonte. O schema do app tem de validar o retorno REAL, e a ordem/o conjunto das bases tem de ser o que o front conhece
 // (`BASES_COM_FONTE`): base nova no banco sem par no front some do carimbo em silêncio (o parser a ignora).
 describe.skipIf(!ON)('contrato RPC — fonte_bases (carimbo D3, 0325)', () => {
-  it('fonteBasesSchema valida o retorno real: as 5 bases, em ordem, fonte upload|api, sem data quando upload', async () => {
+  it('fonteBasesSchema valida o retorno real: as bases com carimbo, em ordem, + as declaradas sem carimbo; upload sem data', async () => {
     const itens = fonteBasesSchema.parse(await rpc('fonte_bases', {}))
-    expect(itens.map(i => i.base)).toEqual([...BASES_COM_FONTE])
+    // v6.6.5: `pessoas` tem chave de fonte (0332) mas NENHUMA tela com carimbo — só alimenta o faturamento (buscar_pessoas).
+    // Exceção DECLARADA: fora de BASES_COM_FONTE (o parser a ignora de propósito), por último no payload.
+    const BASES_FONTE_SEM_CARIMBO = ['pessoas']
+    expect(itens.map(i => i.base)).toEqual([...BASES_COM_FONTE, ...BASES_FONTE_SEM_CARIMBO])
     for (const i of itens) {
       expect(['upload', 'api']).toContain(i.fonte)
       if (i.fonte === 'upload') {
@@ -3960,5 +3964,47 @@ describe.skipIf(!ON)('contrato RPC — fonte_bases (carimbo D3, 0325)', () => {
         expect(i.promovida_em ?? null).toBeNull()
       }
     }
+  })
+})
+
+// v6.6.5 (0332, D7) — aba Cadastro: vínculo cliente → pessoa do Monde. Os schemas do app (não estritos, `situacao` como
+// texto) têm de validar o retorno REAL. Por `pg` com sessão READ ONLY e claims de service_role (o `verificador` não tem a
+// área `financeiro/faturamento-corp`, e a RPC nasce fora da allowlist dele — molde do caso ingestao_operacoes_vigentes).
+describe.skipIf(!ON || !DB_URL)('contrato RPC — vínculo do Cadastro com a pessoa do Monde (0332)', () => {
+  type Cli = { query: (q: string, p?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> }
+  async function comCliente<T>(f: (c: Cli) => Promise<T>): Promise<T> {
+    const { createRequire } = await import('node:module')
+    const pg = createRequire(process.cwd() + '/')('pg')
+    const c = new pg.Client({ connectionString: DB_URL })
+    await c.connect()
+    await c.query('SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY')
+    try {
+      await c.query(`SELECT set_config('request.jwt.claims', '{"role":"service_role"}', false)`)
+      return await f(c)
+    } finally { await c.end() }
+  }
+
+  it('faturamento_vinculos: o schema valida; um item por cliente do Cadastro; documento sempre mascarado', async () => {
+    const { v, clientes } = await comCliente(async c => ({
+      v: (await c.query(`SELECT public.faturamento_vinculos() AS v`)).rows[0]?.v,
+      clientes: (await c.query(`SELECT count(*)::int AS n FROM app.cliente_corporativo`)).rows[0]?.n as number,
+    }))
+    const r = faturamentoVinculosSchema.safeParse(v)
+    expect(r.success, r.success ? '' : JSON.stringify(r.error.issues).slice(0, 400)).toBe(true)
+    if (!r.success) return
+    expect(r.data.clientes.length).toBe(clientes)
+    for (const it of r.data.clientes) {
+      const doc = it.pessoa?.documento
+      if (doc) expect(doc, 'documento sem máscara na aba Cadastro').toMatch(/\*/)
+    }
+  })
+
+  it('faturamento_pessoa_candidatos: o schema valida; no máximo 20; documento mascarado', async () => {
+    const v = await comCliente(async c => (await c.query(`SELECT public.faturamento_pessoa_candidatos('ltda', 20) AS v`)).rows[0]?.v)
+    const r = faturamentoPessoaCandidatosSchema.safeParse(v)
+    expect(r.success, r.success ? '' : JSON.stringify(r.error.issues).slice(0, 400)).toBe(true)
+    if (!r.success) return
+    expect(r.data.length).toBeLessThanOrEqual(20)
+    for (const p of r.data) if (p.documento) expect(p.documento).toMatch(/\*/)
   })
 })
