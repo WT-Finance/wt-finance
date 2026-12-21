@@ -43,7 +43,7 @@
       "username": "postgres"
     },
     "monde-pessoas": {
-      "active": false,
+      "active": true,
       "database": "postgres",
       "hash_comando": "74950de40aec2a177ea929709c9555644bd198c4fd47424b6b3c50d290984bcd",
       "schedule": "1,16,31,46 * * * *",
