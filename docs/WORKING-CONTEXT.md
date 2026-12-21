@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-21 (v6.6.5 aberta: Pessoas pela API + as 2 regras do Demonstrativo; plano aprovado, M2 em curso).
+Última atualização: 2026-12-21 (v6.6.5: M2–M6 feitas — 0331 e 0332 APLICADAS; 0333 destrutiva aguardando o Yan; M7 a seguir).
 
 ---
 
@@ -36,12 +36,19 @@ Briefing APROVADO `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md` (PR #330
   confere o formato do id de reembolso, porque `AvisoSchema` exige uuid.
 
 **Missões:**
-- **M2:** sondagem só `GET`.
-- **M3:** Demonstrativo (0331).
-- **M4:** Pessoas no banco (0332+).
-- **Patch destrutivo:** Yan em TTY, depois da M3 regenerada.
-- **M5:** carga e webhooks.
-- **M6:** `buscar_pessoas`, vínculo e aba Cadastro.
+- **M2:** sondagem só `GET` — FEITA (c9594152, `docs/specs/v6-6-5-desenho.md`).
+- **M3:** Demonstrativo (0331) — FEITA (4d1727b2). **0331 APLICADA** 21/12 16:32 UTC. Pós-push: Desconto 35/35, Carta
+  17/17; conferência 4 reais (resíduos da D10), 29 na lista nominal. Webhook `refunds.*` NÃO testado por REST (marcaria
+  `dem_reemb_webhook_desde` para sempre): só no ensaio revertido.
+- **M4:** Pessoas no banco — FEITA (c5fd0cb9). **0332 APLICADA** 21/12 17:17 UTC (backup-gate verde). Revisor-db: 0
+  CRÍTICO/ALTO; M1–M4 e B2/B3/B4/B6/B9/B10 corrigidos antes de aplicar. Pós-push por REST: chave `pessoas` em upload,
+  cron `monde-pessoas` (1/16/31/46) INATIVO, ramo upload de `buscar_pessoas` igual (70 linhas, 68 nomes), aba com 251
+  "aguardando a 1ª leitura". Webhook `people.*` NÃO testado por REST (marcaria `pessoa_webhook_desde` para sempre).
+- **Patch destrutivo 0333:** em `supabase/migrations/0333_ingestao_processo_pessoas_e_lista_nominal.sql` (da15b161),
+  **PENDENTE — Yan roda na worktree `npm run db:migrate -- --destrutiva`**. Enquanto pendente, nenhuma aditiva nova
+  passa (o wrapper classifica o conjunto). Ensaio revertido OK (lista 34 → 29, conferência inalterada).
+- **M5:** tick de Pessoas, conferência diária, webhook `people.*` — FEITA (8ef9b80c).
+- **M6:** aba Cadastro (coluna "Pessoa no Monde" + combobox) — FEITA (8ca7f242).
 - **M7:** medição, revisores, visual pelo Chrome, gates e fechamento.
 
 ---
