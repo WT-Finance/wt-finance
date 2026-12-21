@@ -14,7 +14,7 @@ conferido todo dia contra ele, com a chave de fonte em `upload`. Também entram 
 id da pessoa (aba Cadastro) e duas regras novas do Demonstrativo. Briefing
 `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md`; out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-5_Fonte_API_Pessoas.md`; spec `docs/specs/v6-6-5-desenho.md`.
-Migrations **0331** e **0332** (aditivas, APLICADAS em 21/12) e **0333** (destrutiva, aplicada pelo Yan em TTY).
+Migrations **0331** e **0332** (aditivas, APLICADAS em 21/12) e **0333** (destrutiva, aplicada pelo Yan em TTY em 21/12).
 ADR-0190. **Nada muda no boleto, na NF nem nas telas de número:** ligar a chave é ato do Yan, fora desta versão.
 
 ### Adicionado

@@ -9,7 +9,7 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-21 (v6.6.5 fechada em PR draft — 0331 e 0332 APLICADAS; 0333 destrutiva revisada aguardando o Yan em TTY).
+Última atualização: 2026-12-21 (v6.6.5 fechada em PR draft — 0331, 0332 e 0333 APLICADAS; falta o visual no preview e o merge).
 
 ---
 
@@ -21,17 +21,13 @@ Divergências briefing × repo e decisões técnicas: out-briefing §9.
 
 - **Banco:**
   - **0331** (Demonstrativo: regras 1 e 2, D8, D9) e **0332** (Pessoas) APLICADAS em 21/12, com backup-gate verde.
-  - **0333 DESTRUTIVA PENDENTE** (processo `monde-pessoas` no vigia + 5 linhas da lista nominal), em
-    `supabase/migrations/`, revisada pelo `revisor-db` e reensaiada. **Yan roda na worktree:**
-    `npm run db:migrate -- --destrutiva`. Depois o agente regenera o baseline e commita.
-  - Enquanto a 0333 estiver pendente, nenhuma aditiva nova passa (o wrapper classifica o conjunto) e o tick de
-    Pessoas roda sem registro de execução.
-  - Numeração: banco na 0332, livre 0334. ADR livre **0191**.
+  - **0333 DESTRUTIVA APLICADA** pelo Yan em TTY em 21/12 (processo `monde-pessoas` no vigia + 5 linhas a menos na
+    lista nominal, 34 → 29). Conferida só leitura e baseline regenerado.
+  - Numeração: banco na **0333**, livre **0334**. ADR livre **0191**.
 - **Nada muda no boleto, na NF nem nas telas de número.** A chave `pessoas` está em `upload`, e o cron `monde-pessoas`
   (1/16/31/46) está **inativo**. A única tela alterada é a aba Cadastro, com a coluna "Pessoa no Monde".
 - **🔴 Yan, antes do merge:**
-  1. aplicar a 0333;
-  2. conferir a aba Cadastro no preview da Vercel. A conferência visual não foi feita: o Playwright não conectou e
+  1. conferir a aba Cadastro no preview da Vercel. A conferência visual não foi feita: o Playwright não conectou e
      o login local é contra a produção.
 - **🔴 Yan, depois do deploy, nesta ordem:**
   1. `select public.monde_pessoa_cron_definir(true);` (service_role);
@@ -91,7 +87,7 @@ Briefing `docs/briefings/briefing-v6-6-4-fonte-api-demonstrativo.md` · out-brie
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-4_Fonte_API_Demonstrativo.md` · ADR-0189 · spec
 `docs/specs/v6-6-4-m4-m6-desenho.md`.
 - **Migrations:** **0326**–**0330**, todas aditivas e APLICADAS em 17/12.
-- **Numeração:** ver a v6.6.5 (banco na 0332, livre 0334; ADR livre 0191).
+- **Numeração:** ver a v6.6.5 (banco na 0333, livre 0334; ADR livre 0191).
 - **Deploy:** Vercel concluído 18/12 às 15:11 UTC.
 
 - O Demonstrativo por competência é remontado pela API em três blocos: categorias do espelho de contas com 18 regras,

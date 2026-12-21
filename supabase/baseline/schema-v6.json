@@ -5556,7 +5556,7 @@
         }
       },
       "dono": "postgres",
-      "hash_corpo": "b95aadbf193902b52d6e54db45909bda0719efafe9e317c88e955e68203b4a41",
+      "hash_corpo": "b51ca8b8a96536d7d48542ab84c44a042324fa92e1278b12d1b06a3a0294001c",
       "linguagem": "plpgsql",
       "proconfig": [
         "search_path=\"\""
@@ -15821,7 +15821,7 @@
       },
       "constraints": {
         "execucao_pkey": "PRIMARY KEY (id)",
-        "ingestao_execucao_processo_valido": "CHECK (processo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text, 'monde-contas'::text, 'monde-contas-conferencia'::text]))",
+        "ingestao_execucao_processo_valido": "CHECK (processo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text, 'monde-contas'::text, 'monde-contas-conferencia'::text, 'monde-pessoas'::text]))",
         "ingestao_execucao_status_valido": "CHECK (status = ANY (ARRAY['em_curso'::text, 'ok'::text, 'pulado'::text, 'erro'::text]))"
       },
       "dono": "postgres",
@@ -15918,7 +15918,7 @@
         "expectativa_alterado_por_fkey": "FOREIGN KEY (alterado_por) REFERENCES auth.users(id)",
         "expectativa_pkey": "PRIMARY KEY (id)",
         "ingestao_expectativa_alvo_unico": "UNIQUE (alvo)",
-        "ingestao_expectativa_alvo_valido": "CHECK (\nCASE tipo\n    WHEN 'processo'::text THEN alvo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text, 'monde-contas'::text, 'monde-contas-conferencia'::text])\n    WHEN 'base'::text THEN alvo = ANY (ARRAY['demonstrativo-competencia'::text, 'vendas-produto'::text, 'lancamentos-movimentacao'::text, 'lancamentos-aberto'::text, 'lancamentos-operacao'::text])\n    ELSE false\nEND)",
+        "ingestao_expectativa_alvo_valido": "CHECK (\nCASE tipo\n    WHEN 'processo'::text THEN alvo = ANY (ARRAY['monde-incremental'::text, 'monde-reconciliacao'::text, 'cdi-mensal'::text, 'ingestao-vigia'::text, 'monde-vendas-produto'::text, 'monde-vendas-conferencia'::text, 'monde-contas'::text, 'monde-contas-conferencia'::text, 'monde-pessoas'::text])\n    WHEN 'base'::text THEN alvo = ANY (ARRAY['demonstrativo-competencia'::text, 'vendas-produto'::text, 'lancamentos-movimentacao'::text, 'lancamentos-aberto'::text, 'lancamentos-operacao'::text])\n    ELSE false\nEND)",
         "ingestao_expectativa_tipo_valido": "CHECK (tipo = ANY (ARRAY['processo'::text, 'base'::text]))",
         "ingestao_expectativa_tolerancia_se_ativo": "CHECK (NOT ativo OR tolerancia IS NOT NULL)"
       },
@@ -25695,7 +25695,7 @@
       "triggers": {}
     }
   },
-  "ultima_migration": "0332",
+  "ultima_migration": "0333",
   "views": {
     "analytics.mv_ranking_produtos_mensal": {
       "acl": {

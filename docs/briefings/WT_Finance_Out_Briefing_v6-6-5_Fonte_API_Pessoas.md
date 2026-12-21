@@ -5,7 +5,7 @@
 - **Branch:** `feat/v6-6-5-fonte-api-pessoas`, base `main` (o briefing veio no PR #330, mergeado em 21/12).
 - **Briefing:** `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md` (APROVADO 21/12; o §4-bis vale sobre o §4).
 - **Spec:** `docs/specs/v6-6-5-desenho.md`.
-- **Migrations:** **0331** e **0332**, aditivas, **APLICADAS** em 21/12 (backup-gate verde). **0333 DESTRUTIVA, pendente: o Yan aplica em TTY** (§3).
+- **Migrations:** **0331** e **0332**, aditivas, **APLICADAS** em 21/12 (backup-gate verde). **0333 DESTRUTIVA, APLICADA pelo Yan em TTY em 21/12** (§3).
 - **ADR:** **0190** (inclui a emenda ao ADR-0189 com as duas regras do Demonstrativo).
 - **Numeração:** banco na **0332** (0333 na pasta, aguardando o Yan); livre **0334**. ADR livre **0191**.
 
@@ -101,9 +101,14 @@ regenerado e `schema-baseline` verde.
     do `revisor-db` (§7).
   - Ensaios revertidos (17:03 e 17:51 UTC): lista 34 → 29; reais do Demonstrativo inalterados (4); a 2ª execução
     aborta sem apagar nada; um nome errado na lista aborta na guarda.
-  - **Comando do Yan, na worktree:** `npm run db:migrate -- --destrutiva`.
-  - Enquanto ela não for aplicada, o tick de Pessoas roda sem registro de execução (`abrirExecucao` devolve `null`).
-    O vigia não o acompanha, e nenhuma aditiva nova passa, porque o wrapper classifica o conjunto pendente.
+  - **APLICADA pelo Yan em TTY em 21/12** (`npm run db:migrate -- --destrutiva`, backup-gate verde). Conferência
+    só leitura logo depois (~18:24 UTC):
+    - o CHECK de `ingestao.execucao` tem os 9 processos; o de `expectativa` tem `monde-pessoas` e o `ELSE false`;
+    - a função aceita `monde-pessoas`, o comentário cita os 9 e a ACL é só `postgres`/`service_role`;
+    - a expectativa `monde-pessoas` existe, inativa, com 2 h;
+    - a lista nominal tem 29 linhas e as 5 saíram;
+    - os outros processos seguem registrando execuções, e o cron `monde-pessoas` segue inativo.
+  - Baseline regenerado na 0333; `schema-baseline` e `bases-paridade` verdes.
 - **Tipos (`src/types/database.ts`):**
   - As RPCs novas entraram no formato do arquivo.
   - **Achado:** 11 RPCs do Demonstrativo (v6.6.4) estavam no bloco `graphql_public` e foram movidas para `public`.
@@ -310,8 +315,7 @@ Pontos levantados e o que foi feito:
 
 ## 10. 🔴 Pendências do Yan
 
-1. 🔴 **Aplicar a 0333 destrutiva**, na worktree da versão, antes do merge: `npm run db:migrate -- --destrutiva`
-   (confirmação em TTY). Depois disso eu regenero o baseline e commito.
+1. ✅ ~~Aplicar a 0333 destrutiva~~: aplicada em 21/12, conferida e com o baseline regenerado.
 2. 🔴 **Conferência visual da aba Cadastro** no preview da Vercel do PR (§6).
 3. 🔴 **Merge do PR** e `/pos-merge`.
 4. 🔴 **Depois do deploy, nesta ordem:**
@@ -348,7 +352,7 @@ Pontos levantados e o que foi feito:
 **Banco:**
 - `supabase/migrations/0331_monde_demonstrativo_regras_d8_d9.sql`
 - `0332_monde_pessoas_api.sql`
-- `0333_ingestao_processo_pessoas_e_lista_nominal.sql` (destrutiva, pendente)
+- `0333_ingestao_processo_pessoas_e_lista_nominal.sql` (destrutiva, aplicada pelo Yan em 21/12)
 - `supabase/patches/0331-rollback-corpos-vivos.sql`, `0332-rollback-corpos-vivos.sql`
 - `supabase/baseline/schema-v6.json`
 
