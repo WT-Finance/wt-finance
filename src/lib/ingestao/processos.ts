@@ -16,6 +16,8 @@ export const PROCESSOS_AGENDADOS = [
   // v6.6.2 — espelho de contas (ADR-0187): CHECKs alargados pela destrutiva 0314 (supabase/patches/ até o Yan aplicar
   // em TTY; o `bases-paridade.test.ts` só fica verde depois dela em supabase/migrations/).
   'monde-contas', 'monde-contas-conferencia',
+  // v6.6.5 — tick de Pessoas pela API: CHECKs alargados pela destrutiva 0333 (aplicada pelo Yan em TTY).
+  'monde-pessoas',
 ] as const
 
 export type ProcessoAgendado = (typeof PROCESSOS_AGENDADOS)[number]
