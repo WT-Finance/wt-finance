@@ -5,7 +5,8 @@
 > - **Divergem da recomendação:** D6 (homônimo só atrás da chave), D7 (Cadastro por id **nesta versão**, com tela),
 >   D8 (mais os webhooks de reembolsos), D10 (sem causa não aceita; as 5 linhas de 2024–25 serão apagadas, pelo Yan em
 >   TTY) e D11 (não mexer no upload).
-> - **Leituras do agente a confirmar** estão marcadas no §4-bis e repetidas no §8.
+> - **As 3 leituras do agente foram confirmadas pelo Yan em 21/12:** a classe "vínculo manual" (D5), os campos da
+>   escolha da pessoa e o nome nos documentos (D7).
 
 **PATCH** da série "Fonte API" (v6.6.0 Vendas → v6.6.2 espelho de contas → v6.6.3 bases financeiras → v6.6.4
 Demonstrativo → **v6.6.5 Pessoas** → v7.0.0 desliga uploads).
@@ -51,14 +52,15 @@ Referências obrigatórias:
      - Prova: a linha Desconto passa de **28/35 para 35/35** meses iguais ao upload. "Operação própria" já bate em
        34/35 (nov/26 era trânsito), e nenhuma outra linha muda.
      - Na função: uma linha do `VALUES` do CTE `ven` em `monde_sb_regenerar_demonstrativo` (0329:145), no molde da
-       Taxa de Serviço (0329:143).
+       Taxa de Serviço (0329:143). A conferência do bloco da venda (0329:369–373) não depende desse cálculo (conferido
+       em 21/12); só a D9 mexe nela.
   2. **Carta de Crédito × "pagamento de venda"**: linha nova em `monde.dem_regra_exclusao`
      (`'Reembolso / Carta de Crédito'`, `'sale_payment'`).
      - Por quê: são recebimentos de cliente pagos em parte com carta de crédito, isto é, o uso de um crédito cuja
        dedução já foi lançada na emissão. A mesma regra já vale para a categoria irmã "Carta de Crédito".
      - Prova: a linha passa de 16/18 para 18/18; só 2 contas em quase três anos (abr/24 R$ 3,18; mar/26 R$ 857).
        "Pagamento de venda" continua contando nas outras categorias.
-- **Protocolo da série:** Fase A em sombra, sem tela mudar. Ligar a chave é **ato do Yan, fora de versão**, depois do
+- **Protocolo da série:** Fase A em sombra, sem tela mudar (exceção desta versão: a aba Cadastro, D7 no §4-bis). Ligar a chave é **ato do Yan, fora de versão**, depois do
   critério (o desta base é a D5).
 - **Invariantes da série:**
   - só `GET` na API, e a chave nunca vai ao cliente;
@@ -154,7 +156,7 @@ Referências obrigatórias:
 
 ## 3. Proposta de escopo — duas fases (molde da série)
 
-**Fase A — sombra (nenhuma tela muda).**
+**Fase A — sombra (nenhuma tela muda, exceto a aba Cadastro pela D7 do §4-bis).**
 1. **Regras do Demonstrativo (decididas)**, mais o que as D8–D10 aprovarem. Independente do resto: pode ser a primeira
    entrega.
 2. **Espelho de Pessoas** no schema `monde`:
@@ -259,11 +261,11 @@ chave.
 - **D5 — Export completo no dia da 1ª passada, depois 2 semanas nos nomes que o faturamento consulta.**
   - **População medida em 21/12:** 68 nomes faturados em produção (62 estão no Cadastro, 6 fora), mais os clientes
     do Cadastro com par.
-  - **Obriga, por causa da D7** *(leitura do agente, a confirmar)*: a conferência compara **o que o faturamento
+  - **Obriga, por causa da D7** *(confirmado pelo Yan em 21/12)*: a conferência compara **o que o faturamento
     receberia com a chave ligada**, ou seja, pelo id para quem tem vínculo e pelo nome para os demais.
-  - **Classe própria para vínculo manual** *(leitura do agente, a confirmar)*: se o vínculo manual escolhe uma pessoa
-    diferente da que o upload devolve pelo nome (homônimo ou sem par pelo nome), a diferença é "vínculo manual", não
-    divergência real. Sem essa classe, a chave nunca liga, e o "primeiro que aparece" do upload nem é estável.
+  - **Classe própria para vínculo manual** *(confirmado em 21/12)*: se o vínculo manual escolhe uma pessoa diferente da
+    que o upload devolve pelo nome (homônimo ou sem par pelo nome), a diferença é "vínculo manual", não divergência
+    real e não trava a chave.
 - **D6 — Regra fixa de homônimo só atrás da chave** *(diverge da recomendação)*.
   - Com a chave em `upload`, o faturamento segue com "o primeiro que aparece", e boleto e NF não mudam.
   - Obriga: a regra (cadastro completo primeiro; no empate, o mais recente) só vale no ramo `api`. Com a D7, ela só
@@ -278,11 +280,16 @@ chave.
     e 52).
     - O gate é o mesmo da tela (`financeiro/faturamento-corp`), que hoje já recebe as 17 colunas por
       `buscar_pessoas`, então não abre dado novo.
-    - Campos mostrados na escolha *(leitura do agente, a confirmar)*: nome, código do Monde, CPF/CNPJ com máscara
-      parcial e cidade/UF.
+    - Campos mostrados na escolha *(confirmado em 21/12)*: nome, código do Monde, CPF/CNPJ com máscara parcial e
+      cidade/UF.
     - **É a exceção a "nenhuma tela muda"** e pede `verificador-visual` no fechamento.
   - **A ligação planilha → Cadastro continua pelo nome.** O id vale só para quem está no Cadastro (62 dos 68
     faturados); os 6 de fora seguem pelo nome.
+  - **Nome nos documentos: o da planilha, como hoje** *(confirmado em 21/12)*. Boleto, NF e cliente do Asaas já usam o
+    nome da planilha (`pessoa || cadastro.nome`, actions.ts:178/406); Pessoas só fornece CPF/CNPJ, endereço e e-mail.
+    - Obriga: o app casa a resposta pelo nome devolvido (`mapaPorNome`, classificar.ts:70). No ramo `api`,
+      `buscar_pessoas` devolve a pessoa vinculada **sob o nome consultado**, senão o cliente cujo nome no Monde difere
+      ficaria "não identificado" em silêncio. Os 17 campos e o formato não mudam.
   - **Pessoa vinculada que some do Monde:** a emissão **falha fechada**, como hoje quando a RPC erra. Nunca cai calada
     para o nome.
   - **Com a chave em `upload`, nada muda no faturamento.**
@@ -299,6 +306,8 @@ chave.
     alarmes. A chave do Demonstrativo não liga até haver causa.
   - **Quem investiga:** o Yan ou a controladoria abre as 3 faturas no Monde; os +2,00 de Prejuízos e o +0,01 da
     Apuração o agente investiga pelos dados na M2.
+  - **Consequência para a v7.0.0:** desligar o upload do Demonstrativo pede a chave dele ligada antes, então a v7.0.0
+    também espera a causa dos 3 resíduos.
 - **D10, as 5 linhas de 2024–25 — Apagar** (Yan em TTY, 21/12).
   - Obriga: migration **destrutiva** própria, escrita na pasta só na hora de aplicar. Isso só acontece **depois** de as
     regras estarem aplicadas e de uma regeneração mostrar diferença zero nas 5 linhas.
@@ -362,14 +371,15 @@ chave.
 
 ## 8. Ações do Yan
 
-1. ✅ D1–D11 respondidas (21/12). Confirmar as leituras do agente marcadas no §4-bis: a classe "vínculo manual" e a
-   comparação pelo caminho da chave ligada (D5); os campos mostrados na escolha da pessoa (D7).
+1. ✅ D1–D11 respondidas e as 3 leituras do agente confirmadas (21/12).
 2. Até a M2: abrir no Monde as 3 faturas dos Acréscimos Cobrados (221867, 223625, 207897) e dizer se há causa (D10).
 3. Fora da versão, mas antes da carga inicial: ver no painel da Supabase o Disk IO e a CPU do incidente de 17→18/12
    (19:00–07:00 em SP); e conferir a máquina do robô, que não subiu nenhuma base em 18/12.
 4. Mergear o PR deste briefing e abrir a versão com `/nova-versao v6-6-5-fonte-api-pessoas`.
 5. Durante a versão: rodar no terminal a migration destrutiva das 5 linhas, quando o agente entregar o comando (D10).
 6. Depois do deploy:
-   - cadastrar no Monde os webhooks `people.changed`, `people.deleted`, `refunds.changed` e `refunds.deleted` (D4, D8);
+   - acrescentar os eventos `people.changed`, `people.deleted`, `refunds.changed` e `refunds.deleted` ao webhook já
+     cadastrado no Monde (`1b18e1f6`, hoje só `bills.*`), mantendo o mesmo segredo (D4, D8). A M2 confirma se o Monde
+     deixa editar; se exigir webhook novo, o segredo novo vai para a Vercel;
    - subir o export completo de Pessoas no dia em que a 1ª passada terminar (D5);
    - escolher na aba Cadastro a pessoa dos clientes sem vínculo automático (D7).
