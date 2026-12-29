@@ -9,11 +9,11 @@
 > skill, pela régua de 5 destinos. Como o sistema funciona é `docs/estado-do-projeto.md`; o que
 > ficou para a v6 é `docs/backlog-v6.md`.
 
-Última atualização: 2026-12-21 (v6.6.5 fechada em PR draft — 0331, 0332 e 0333 APLICADAS; falta o visual no preview e o merge).
+Última atualização: 2026-12-21 (v6.6.5 EM PRODUÇÃO — PR #331 mergeado 15:27, deploy 15:28; cron de Pessoas LIGADO 15:32, 1ª releitura em curso).
 
 ---
 
-## Em voo — v6.6.5 "Fonte API, etapa 5: Pessoas pela API" (branch `feat/v6-6-5-fonte-api-pessoas`) — FECHADA, PR #331 (draft)
+## Em produção — v6.6.5 "Fonte API, etapa 5: Pessoas pela API" (PR #331, mergeado 21/12 às 15:27)
 
 Briefing APROVADO `docs/briefings/briefing-v6-6-5-fonte-api-pessoas.md` (PR #330) · out-briefing
 `docs/briefings/WT_Finance_Out_Briefing_v6-6-5_Fonte_API_Pessoas.md` · spec `docs/specs/v6-6-5-desenho.md` · ADR-0190.
@@ -24,13 +24,18 @@ Divergências briefing × repo e decisões técnicas: out-briefing §9.
   - **0333 DESTRUTIVA APLICADA** pelo Yan em TTY em 21/12 (processo `monde-pessoas` no vigia + 5 linhas a menos na
     lista nominal, 34 → 29). Conferida só leitura e baseline regenerado.
   - Numeração: banco na **0333**, livre **0334**. ADR livre **0191**.
-- **Nada muda no boleto, na NF nem nas telas de número.** A chave `pessoas` está em `upload`, e o cron `monde-pessoas`
-  (1/16/31/46) está **inativo**. A única tela alterada é a aba Cadastro, com a coluna "Pessoa no Monde".
-- **🔴 Yan, antes do merge:**
-  1. conferir a aba Cadastro no preview da Vercel. A conferência visual não foi feita: o Playwright não conectou e
-     o login local é contra a produção.
-- **🔴 Yan, depois do deploy, nesta ordem:**
-  1. `select public.monde_pessoa_cron_definir(true);` (service_role);
+- **Deploy:** Vercel concluído 21/12 às 18:28 UTC (15:28 SP). A aba Cadastro foi conferida pelo Yan no preview.
+- **Nada muda no boleto, na NF nem nas telas de número.** A chave `pessoas` está em `upload`. A única tela alterada é a
+  aba Cadastro, com a coluna "Pessoa no Monde".
+- **Cron `monde-pessoas` (1/16/31/46) LIGADO** em 21/12 às 18:32 UTC, pelo agente a pedido do Yan. O baseline foi
+  regenerado (`active: true`).
+  - **1º tick (18:46 UTC):** `ok` em 161 s, 123 páginas, 6.150 pessoas e 0 fora da forma, sem erros. O orçamento
+    acabou e o cursor ficou guardado.
+  - **Vizinhos:** incremental, Contas e Vendas por produto seguiram `ok`, sem "pulado" novo.
+  - **1ª releitura completa:** ~66 mil pessoas, estimada para ~13–15 ticks (hoje, por volta de 19h–20h SP). As
+    cidades entram a partir do 2º tick (até 40 por tick e 30% do orçamento).
+- **🔴 Yan, agora que o deploy saiu, nesta ordem:**
+  1. ~~ligar o cron~~ ✅ (21/12 18:32 UTC);
   2. acrescentar `people.changed`, `people.deleted`, `refunds.changed` e `refunds.deleted` ao webhook `1b18e1f6` no
      Monde;
   3. subir o export completo de Pessoas no dia em que a 1ª releitura terminar (~11 ticks);
